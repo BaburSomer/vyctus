@@ -13,21 +13,23 @@ import java.util.UUID;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.RoleService;
+import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.repository.RoleRepository;
 
 public class RoleServiceImpl implements RoleService {
 
 	private final RoleRepository repository;
-	
-	public RoleServiceImpl(RoleRepository repository) {
+	private final RoleMapper     mapper;
+
+	public RoleServiceImpl(RoleRepository repository, RoleMapper mapper) {
 		super();
 		this.repository = repository;
+		this.mapper = mapper;
 	}
 
 	@Override
 	public List<RoleDTO> listRoles() {
-		// TODO Auto-generated method stub
-		return null;
+		return this.repository.findAll().stream().map(mapper::toDto).toList();
 	}
 
 	@Override
