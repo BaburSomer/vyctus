@@ -30,7 +30,7 @@ import com.vyctus.localization.internal.repository.TranslationRepository;
 class TranslationServiceImplTest {
 
    @Autowired
-   private TranslationRepository repository;
+   private TranslationRepository repo;
 
    @Autowired
    private TestEntityManager entityManager;
@@ -59,7 +59,7 @@ class TranslationServiceImplTest {
        entityManager.clear();
 
        // Act
-       Optional<Translation> result = repository.findById(
+       Optional<Translation> result = repo.findById(
            new TranslationId("FOOD_CATEGORY_FRUITS", "tr")
        );
 
@@ -69,8 +69,8 @@ class TranslationServiceImplTest {
    }
    
    @Test
-	void testFindById() {
-      Optional<Translation> result = repository.findById(
+	void testFindByOid() {
+      Optional<Translation> result = repo.findById(
             new TranslationId("UNKNOWN_KEY", "en")
         );
 

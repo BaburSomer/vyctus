@@ -17,15 +17,15 @@ public interface RoleService {
 
 	List<RoleDTO> listRoles();
 
-	Optional<RoleDTO> getRoleByOid(UUID oid);
+	Optional<RoleDTO> findRoleByOid(UUID oid);
 
-	RoleDTO insert(RoleDTO role);
+	RoleDTO insert(RoleDTO dto);
 
-	Optional<RoleDTO> update(UUID oid, RoleDTO role);
+	Optional<RoleDTO> update(UUID oid, RoleDTO dto);
 
-	Boolean deleteById(UUID oid);
+	Boolean deleteByOid(UUID oid);
 
-	Optional<RoleDTO> patchById(UUID oid, RoleDTO role);
+	Optional<RoleDTO> patchByOid(UUID oid, RoleDTO dto);
 
 	List<UserDTO> listUsersForRole(UUID oid);
 

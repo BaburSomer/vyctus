@@ -13,59 +13,91 @@ import java.util.UUID;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.RoleService;
+import com.vyctus.auth.internal.entity.Role;
+import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
+import com.vyctus.auth.internal.mapper.UserMapper;
 import com.vyctus.auth.internal.repository.RoleRepository;
 
 public class RoleServiceImpl implements RoleService {
 
-	private final RoleRepository repository;
+	private final RoleRepository repo;
 	private final RoleMapper     mapper;
+	private final UserMapper     userMapper;
 
-	public RoleServiceImpl(RoleRepository repository, RoleMapper mapper) {
+	public RoleServiceImpl(RoleRepository repository, RoleMapper mapper, UserMapper userMapper) {
 		super();
-		this.repository = repository;
-		this.mapper = mapper;
+		this.repo       = repository;
+		this.mapper     = mapper;
+		this.userMapper = userMapper;
 	}
 
 	@Override
 	public List<RoleDTO> listRoles() {
-		return this.repository.findAll().stream().map(mapper::toDto).toList();
+		return this.repo.findAll().stream().map(this.mapper::toDto).toList();
 	}
 
 	@Override
-	public Optional<RoleDTO> getRoleByOid(UUID oid) {
-		// TODO Auto-generated method stub
-		return Optional.empty();
+	public Optional<RoleDTO> findRoleByOid(UUID oid) {
+		return this.repo.findById(oid).map(this.mapper::toDto);
 	}
 
 	@Override
-	public RoleDTO insert(RoleDTO role) {
-		// TODO Auto-generated method stub
-		return null;
+	public RoleDTO insert(RoleDTO dto) {
+		return this.mapper.toDto(this.repo.save(this.mapper.toEntity(dto)));
 	}
 
 	@Override
-	public Optional<RoleDTO> update(UUID oid, RoleDTO role) {
-		// TODO Auto-generated method stub
-		return Optional.empty();
+	public Optional<RoleDTO> update(UUID oid, RoleDTO dto) {
+		return repo.findById(oid).map(role -> {
+			role.setName(dto.getName());
+			role.setDescription(dto.getDescription());
+
+			Role updated = repo.save(role);
+
+			return mapper.toDto(updated);
+		});
 	}
 
 	@Override
-	public Boolean deleteById(UUID oid) {
-		// TODO Auto-generated method stub
-		return null;
+	public Boolean deleteByOid(UUID oid) {
+		if (!repo.existsById(oid)) {
+			return false;
+		}
+
+		repo.deleteById(oid);
+		return true;
 	}
 
 	@Override
-	public Optional<RoleDTO> patchById(UUID oid, RoleDTO role) {
-		// TODO Auto-generated method stub
-		return Optional.empty();
+	public Optional<RoleDTO> patchByOid(UUID oid, RoleDTO dto) {
+		return repo.findById(oid).map(role -> {
+
+			if (dto.getName() != null) {
+				role.setName(dto.getName());
+			}
+
+			if (dto.getDescription() != null) {
+				role.setDescription(dto.getDescription());
+			}
+
+			Role updated = repo.save(role);
+
+			return mapper.toDto(updated);
+		});
 	}
 
 	@Override
 	public List<UserDTO> listUsersForRole(UUID oid) {
-		// TODO Auto-generated method stub
-		return null;
+		Optional<Role> roleOptional = repo.findById(oid);
+
+		if (roleOptional.isEmpty()) {
+			return List.of();
+		}
+
+		Role role = roleOptional.get();
+
+		return role.getUserRoles().stream().map(UserRole::getUser).map(user -> userMapper.toDto(user)).toList();
 	}
 
 }

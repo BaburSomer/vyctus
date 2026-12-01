@@ -41,9 +41,7 @@ class UserRepositoryTest {
 
 	private User user;
 	private Role role;
-	/**
-	 * @throws java.lang.Exception
-	 */
+
 	@BeforeEach
 	void setUp() throws Exception {
 		this.user = User.builder()
