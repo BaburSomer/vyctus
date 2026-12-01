@@ -99,5 +99,4 @@ public class RoleServiceImpl implements RoleService {
 
 		return role.getUserRoles().stream().map(UserRole::getUser).map(user -> userMapper.toDto(user)).toList();
 	}
-
 }
