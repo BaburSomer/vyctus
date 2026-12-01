@@ -1,0 +1,341 @@
+/**
+ * @Autor: 	 Babür Somer
+ * @Date:	 01.December 2026
+ * @Version: 1.0
+ *
+ */
+package com.vyctus.auth.api.service.impl;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.vyctus.auth.api.model.RoleDTO;
+import com.vyctus.auth.api.model.UserDTO;
+import com.vyctus.auth.internal.entity.Role;
+import com.vyctus.auth.internal.entity.User;
+import com.vyctus.auth.internal.entity.UserRole;
+import com.vyctus.auth.internal.mapper.RoleMapper;
+import com.vyctus.auth.internal.mapper.UserMapper;
+import com.vyctus.auth.internal.repository.UserRepository;
+
+@ExtendWith(MockitoExtension.class)
+class UserServiceImplTest {
+
+	@Mock
+	private UserRepository repo;
+
+	@Mock
+	private UserMapper mapper;
+
+	@Mock
+	private RoleMapper roleMapper;
+
+	@InjectMocks
+	private UserServiceImpl service;
+
+	private User entity1;
+	private User entity2;
+
+	private UserDTO dto1;
+	private UserDTO dto2;
+
+	@BeforeEach
+	void setUp() throws Exception {
+		this.entity1 = User.builder().firstName("Bab").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1963, 11, 18)))
+				.height(new BigDecimal("169.3")).createdBy("The Tester").oid(UUID.randomUUID()).build();
+		this.entity2 = User.builder().firstName("Elf").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1966, 4, 6))).height(new BigDecimal("163.3"))
+				.createdBy("The Tester").oid(UUID.randomUUID()).build();
+
+		this.dto1 = new UserDTO();
+		this.dto1.setOid(entity1.getOid());
+		this.dto1.setFirstName(entity1.getFirstName());
+		this.dto1.setLastName(entity1.getLastName());
+		
+		this.dto2 = new UserDTO();
+		this.dto2.setOid(entity2.getOid());
+		this.dto2.setFirstName(entity2.getFirstName());
+		this.dto2.setLastName(entity2.getLastName());
+	}
+
+	@Test
+	void shouldListAllUsers() {
+		when(repo.findAll()).thenReturn(List.of(entity1, entity2));
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+		when(mapper.toDto(entity2)).thenReturn(dto2);
+
+		List<UserDTO> result = service.listUsers();
+
+		assertThat(result).hasSize(2);
+		assertThat(result).extracting(UserDTO::getFirstName).containsExactly("Bab", "Elf");
+
+		verify(repo).findAll();
+	}
+
+	@Test
+	void shouldFindUserByOid() {
+		UUID uuid = entity1.getOid();
+
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		Optional<UserDTO> result = service.getUserByOid(uuid);
+
+		assertThat(result).isPresent();
+		assertThat(result.get().getFirstName()).isEqualTo("Bab");
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUserDoesNotExist() {
+		UUID uuid = UUID.randomUUID();
+
+		when(repo.findById(uuid)).thenReturn(Optional.empty());
+
+		Optional<UserDTO> result = service.getUserByOid(uuid);
+
+		assertThat(result).isEmpty();
+		verify(repo).findById(uuid);
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldInsertUser() {
+
+		User savedEntity = User.builder().oid(entity1.getOid()).firstName(entity1.getFirstName()).lastName(entity1.getLastName()).build();
+
+		UserDTO expected = new UserDTO();
+		expected.setOid(dto1.getOid());
+		expected.setFirstName(dto1.getFirstName());
+		expected.setLastName(dto1.getLastName());
+
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+		when(repo.save(entity1)).thenReturn(savedEntity);
+		when(mapper.toDto(savedEntity)).thenReturn(expected);
+
+		UserDTO result = service.insert(dto1);
+
+		assertThat(result).isNotNull();
+		assertThat(result.getOid()).isEqualTo(expected.getOid());
+		assertThat(result.getFirstName()).isEqualTo(expected.getFirstName());
+		assertThat(result.getLastName()).isEqualTo(expected.getLastName());
+
+		verify(mapper).toEntity(dto1);
+		verify(repo).save(entity1);
+		verify(mapper).toDto(savedEntity);
+	}
+
+	@Test
+	void shouldUpdateUser() {
+
+		UUID uuid = entity1.getOid();
+
+		UserDTO input = new UserDTO();
+		input.setFirstName("Tester");
+		input.setLastName("The Tester");
+
+		UserDTO expected = new UserDTO();
+		expected.setOid(uuid);
+		expected.setFirstName(input.getFirstName());
+		expected.setLastName(input.getLastName());
+
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(expected);
+
+		Optional<UserDTO> result = service.update(uuid, input);
+
+		assertThat(result).isPresent();
+		assertThat(result.get().getFirstName()).isEqualTo("Tester");
+		assertThat(result.get().getLastName()).isEqualTo("The Tester");
+
+		verify(repo).findById(uuid);
+		verify(repo).save(entity1);
+		verify(mapper).toDto(entity1);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUpdatingNonExistingUser() {
+
+		UUID uuid = UUID.randomUUID();
+
+		UserDTO input = new UserDTO();
+		input.setFirstName("Tester");
+
+		when(repo.findById(uuid)).thenReturn(Optional.empty());
+
+		Optional<UserDTO> result = service.update(uuid, input);
+
+		assertThat(result).isEmpty();
+
+		verify(repo).findById(uuid);
+		verify(repo, never()).save(any());
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldPatchRole() {
+
+		UUID uuid = entity1.getOid();
+
+		entity1.setFirstName("Tester");
+		entity1.setLastName("The Tester");
+
+		UserDTO input = new UserDTO();
+		input.setFirstName("Another Tester");
+		// LastName intentionally omitted.
+
+		UserDTO expected = new UserDTO();
+		expected.setOid(uuid);
+		expected.setFirstName("Another Tester");
+		expected.setLastName("The Tester");
+
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(expected);
+
+		Optional<UserDTO> result = service.patchByOid(uuid, input);
+
+		assertThat(result).isPresent();
+		assertThat(result.get().getFirstName()).isEqualTo("Another Tester");
+		assertThat(result.get().getLastName()).isEqualTo("The Tester");
+
+		verify(repo).findById(uuid);
+		verify(repo).save(entity1);
+		verify(mapper).toDto(entity1);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenPatchingNonExistingUser() {
+
+		UUID uuid = UUID.randomUUID();
+
+		UserDTO input = new UserDTO();
+		input.setFirstName("The Tester");
+
+		when(repo.findById(uuid)).thenReturn(Optional.empty());
+
+		Optional<UserDTO> result = service.patchByOid(uuid, input);
+
+		assertThat(result).isEmpty();
+
+		verify(repo).findById(uuid);
+		verify(repo, never()).save(any());
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldDeleteUser() {
+
+		UUID uuid = entity1.getOid();
+
+		when(repo.existsById(uuid)).thenReturn(true);
+
+		Boolean result = service.deleteByOid(uuid);
+
+		assertThat(result).isTrue();
+
+		verify(repo).existsById(uuid);
+		verify(repo).deleteById(uuid);
+	}
+
+	@Test
+	void shouldReturnFalseWhenDeletingNonExistingUser() {
+
+		UUID uuid = UUID.randomUUID();
+
+		when(repo.existsById(uuid)).thenReturn(false);
+
+		Boolean result = service.deleteByOid(uuid);
+
+		assertThat(result).isFalse();
+
+		verify(repo).existsById(uuid);
+		verify(repo, never()).deleteById(any());
+	}
+
+	@Test
+	void shouldListRolesForUser() {
+		UUID userOid = entity1.getOid();
+
+		Role r1 = Role.builder().name("Role 1").description("The role number 1").oid(UUID.randomUUID()).build();
+		Role r2 = Role.builder().name("Role 2").description("The role number 2").oid(UUID.randomUUID()).build();
+		
+		UserRole assignment1 = new UserRole();
+		assignment1.setUser(entity1);
+		assignment1.setRole(r1);
+		
+		UserRole assignment2 = new UserRole();
+		assignment2.setUser(entity1);
+		assignment2.setRole(r2);
+
+		entity1.getUserRoles().add(assignment1);
+		entity1.getUserRoles().add(assignment2);
+
+		RoleDTO dto1 = new RoleDTO();
+		dto1.setOid(r1.getOid());
+
+		RoleDTO dto2 = new RoleDTO();
+		dto2.setOid(r2.getOid());
+
+		when(repo.findById(userOid)).thenReturn(Optional.of(entity1));
+		when(roleMapper.toDto(r1)).thenReturn(dto1);
+		when(roleMapper.toDto(r2)).thenReturn(dto2);
+
+		List<RoleDTO> result = service.listRolesForUser(userOid);
+
+		assertThat(result).hasSize(2);
+		assertThat(result).extracting(RoleDTO::getOid).containsExactlyInAnyOrder(r1.getOid(), r2.getOid());
+
+		verify(repo).findById(userOid);
+		verify(roleMapper).toDto(r1);
+		verify(roleMapper).toDto(r2);
+	}
+
+	@Test
+	void shouldReturnEmptyListWhenUserHasNoRoles() {
+
+		UUID uuid = entity1.getOid();
+
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+
+		List<RoleDTO> result = service.listRolesForUser(uuid);
+
+		assertThat(result).isEmpty();
+
+		verify(repo).findById(uuid);
+		verifyNoInteractions(roleMapper);
+	}
+
+	@Test
+	void shouldReturnEmptyListWhenUserDoesNotExist() {
+
+		UUID uuid = UUID.randomUUID();
+
+		when(repo.findById(uuid)).thenReturn(Optional.empty());
+
+		List<RoleDTO> result = service.listRolesForUser(uuid);
+
+		assertThat(result).isEmpty();
+
+		verify(repo).findById(uuid);
+		verifyNoInteractions(roleMapper);
+	}
+
+}

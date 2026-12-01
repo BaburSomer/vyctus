@@ -96,7 +96,7 @@ class RoleServiceImplTest {
 		when(repo.findById(uuid)).thenReturn(Optional.of(role1));
 		when(mapper.toDto(role1)).thenReturn(dto1);
 
-		Optional<RoleDTO> result = service.findRoleByOid(uuid);
+		Optional<RoleDTO> result = service.getRoleByOid(uuid);
 
 		assertThat(result).isPresent();
 		assertThat(result.get().getName()).isEqualTo("ADMIN");
@@ -108,7 +108,7 @@ class RoleServiceImplTest {
 
 		when(repo.findById(uuid)).thenReturn(Optional.empty());
 
-		Optional<RoleDTO> result = service.findRoleByOid(uuid);
+		Optional<RoleDTO> result = service.getRoleByOid(uuid);
 
 		assertThat(result).isEmpty();
 		verify(repo).findById(uuid);

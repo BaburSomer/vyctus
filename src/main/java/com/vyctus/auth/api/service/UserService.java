@@ -21,12 +21,12 @@ public interface UserService {
 
 	List<RoleDTO> listRolesForUser(UUID oid);
 
-	UserDTO insert(UserDTO user);
+	UserDTO insert(UserDTO dto);
 
-	Optional<UserDTO> update(UUID oid, UserDTO user);
+	Optional<UserDTO> update(UUID oid, UserDTO dto);
 
-	Boolean deleteById(UUID oid);
+	Boolean deleteByOid(UUID oid);
 
-	Optional<UserDTO> patchById(UUID oid, UserDTO user);
+	Optional<UserDTO> patchByOid(UUID oid, UserDTO dto);
 
 }
