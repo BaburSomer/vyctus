@@ -1,0 +1,355 @@
+package com.vyctus.auth.api.service.impl;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.vyctus.auth.api.model.UserPreferenceDTO;
+import com.vyctus.auth.internal.entity.User;
+import com.vyctus.auth.internal.entity.UserPreference;
+import com.vyctus.auth.internal.mapper.UserMapper;
+import com.vyctus.auth.internal.mapper.UserPreferenceMapper;
+import com.vyctus.auth.internal.repository.UserPreferenceRepository;
+
+@ExtendWith(MockitoExtension.class)
+class UserPreferenceServiceImplTest {
+
+	@Mock
+	private UserPreferenceRepository repo;
+
+	@Mock
+	private UserPreferenceMapper mapper;
+
+	@Mock
+	private UserMapper userMapper;
+
+	@InjectMocks
+	private UserPreferenceServiceImpl service;
+
+	private User user1;
+	private User user2;
+
+	private UserPreference entity1;
+	private UserPreference entity2;
+
+	private UserPreferenceDTO dto1;
+	private UserPreferenceDTO dto2;
+
+	@BeforeEach
+	void setUp() throws Exception {
+
+		this.user1 = User.builder().firstName("Bab").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1963, 11, 18))).height(new BigDecimal("169.3"))
+				.createdBy("The Tester").oid(UUID.randomUUID()).build();
+		this.user2 = User.builder().firstName("Elf").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1966, 4, 6))).height(new BigDecimal("163.3"))
+				.createdBy("The Tester").oid(UUID.randomUUID()).build();
+
+		this.entity1 = UserPreference.builder().energyUnit("kcal").localeId("tr").measurementSystem("metric").timezone("GMT+3").user(user1)
+				.oid(UUID.randomUUID()).createdBy("The Tester").build();
+		this.entity2 = UserPreference.builder().energyUnit("joule").localeId("en").measurementSystem("english").timezone("GMT+0").user(user2)
+				.oid(UUID.randomUUID()).createdBy("The Tester").build();
+
+		this.dto1 = new UserPreferenceDTO();
+		this.dto1.setOid(entity1.getOid());
+		this.dto1.setEnergyUnit(entity1.getEnergyUnit());
+		this.dto1.setLocaleId(entity1.getLocaleId());
+		this.dto1.setMeasurementSystem(entity1.getMeasurementSystem());
+		this.dto1.setTimezone(entity1.getTimezone());
+		this.dto1.setUserOid(entity1.getUser().getOid());
+
+		this.dto2 = new UserPreferenceDTO();
+		this.dto2.setOid(entity2.getOid());
+		this.dto2.setEnergyUnit(entity2.getEnergyUnit());
+		this.dto2.setLocaleId(entity2.getLocaleId());
+		this.dto2.setMeasurementSystem(entity2.getMeasurementSystem());
+		this.dto2.setTimezone(entity2.getTimezone());
+		this.dto2.setUserOid(entity2.getUser().getOid());
+
+	}
+
+	@Test
+	void shouldReturnAllUserPreferences() {
+		when(repo.findAll()).thenReturn(List.of(entity1, entity2));
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+		when(mapper.toDto(entity2)).thenReturn(dto2);
+
+		List<UserPreferenceDTO> result = this.service.listUserPreferences();
+
+		assertThat(result).hasSize(2);
+		assertThat(result).extracting(UserPreferenceDTO::getOid).containsExactlyInAnyOrder(entity1.getOid(), entity2.getOid());
+
+		verify(repo).findAll();
+	}
+
+	@Test
+	void shouldFindUserPreferenceByOid() {
+		UUID uuid = entity1.getOid();
+
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		Optional<UserPreferenceDTO> result = service.getUserPreferenceByOid(uuid);
+
+		assertThat(result).isPresent();
+		assertThat(result.get().getLocaleId()).isEqualTo(entity1.getLocaleId());
+		assertThat(result.get().getUserOid()).isEqualTo(entity1.getUser().getOid());
+
+		verify(repo).findById(uuid);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUserPreferenceDoesNotExist() {
+		UUID uuid = UUID.randomUUID();
+
+		when(repo.findById(uuid)).thenReturn(Optional.empty());
+
+		Optional<UserPreferenceDTO> result = service.getUserPreferenceByOid(uuid);
+
+		assertThat(result).isEmpty();
+		verify(repo).findById(uuid);
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldInsertUserPreference() {
+		UserPreference savedEntity = UserPreference.builder().oid(entity1.getOid()).user(entity1.getUser()).localeId(entity1.getLocaleId()).build();
+
+		UserPreferenceDTO expected = new UserPreferenceDTO();
+		expected.setOid(dto1.getOid());
+		expected.setUserOid(dto1.getUserOid());
+		expected.setLocaleId(dto1.getLocaleId());
+
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+		when(repo.save(entity1)).thenReturn(savedEntity);
+		when(mapper.toDto(savedEntity)).thenReturn(expected);
+
+		UserPreferenceDTO result = service.insert(dto1);
+
+		assertThat(result).isNotNull();
+		assertThat(result.getOid()).isEqualTo(expected.getOid());
+		assertThat(result.getUserOid()).isEqualTo(expected.getUserOid());
+		assertThat(result.getLocaleId()).isEqualTo(expected.getLocaleId());
+
+		verify(mapper).toEntity(dto1);
+		verify(repo).save(entity1);
+		verify(mapper).toDto(savedEntity);
+	}
+
+	@Test
+	void shouldUpdateUserPreference() {
+
+		UUID uuid = entity1.getOid();
+
+		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setUserOid(dto1.getUserOid());
+		input.setLocaleId(dto1.getLocaleId());
+
+		UserPreferenceDTO expected = new UserPreferenceDTO();
+		expected.setOid(uuid);
+		expected.setUserOid(input.getUserOid());
+		expected.setLocaleId(input.getLocaleId());
+
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(expected);
+
+		Optional<UserPreferenceDTO> result = service.update(uuid, input);
+
+		assertThat(result).isPresent();
+		assertThat(result.get().getUserOid()).isEqualTo(entity1.getUser().getOid());
+		assertThat(result.get().getLocaleId()).isEqualTo(entity1.getLocaleId());
+
+		verify(repo).findById(uuid);
+		verify(repo).save(entity1);
+		verify(mapper).toDto(entity1);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUpdatingNonExistingUserPreference() {
+
+		UUID uuid = UUID.randomUUID();
+
+		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setUserOid(dto1.getUserOid());
+
+		when(repo.findById(uuid)).thenReturn(Optional.empty());
+
+		Optional<UserPreferenceDTO> result = service.update(uuid, input);
+
+		assertThat(result).isEmpty();
+
+		verify(repo).findById(uuid);
+		verify(repo, never()).save(any());
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldDeleteUserPreference() {
+
+		UUID uuid = entity1.getOid();
+
+		when(repo.existsById(uuid)).thenReturn(true);
+
+		Boolean result = service.deleteByOid(uuid);
+
+		assertThat(result).isTrue();
+
+		verify(repo).existsById(uuid);
+		verify(repo).deleteById(uuid);
+	}
+
+	@Test
+	void shouldReturnFalseWhenDeletingNonExistingUserPreference() {
+
+		UUID uuid = UUID.randomUUID();
+
+		when(repo.existsById(uuid)).thenReturn(false);
+
+		Boolean result = service.deleteByOid(uuid);
+
+		assertThat(result).isFalse();
+
+		verify(repo).existsById(uuid);
+		verify(repo, never()).deleteById(any());
+	}
+
+	@Test
+	void shouldPatchUserPreference() {
+
+		UUID uuid = entity1.getOid();
+
+		entity1.setMeasurementSystem("TEST");
+		entity1.setTimezone("GMT-TEST");
+
+		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setMeasurementSystem("Another TEST");
+		// Timezone intentionally omitted.
+
+		UserPreferenceDTO expected = new UserPreferenceDTO();
+		expected.setOid(uuid);
+		expected.setMeasurementSystem("Another Tester");
+		expected.setTimezone("GMT-TEST");
+
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(expected);
+
+		Optional<UserPreferenceDTO> result = service.patchByOid(uuid, input);
+
+		assertThat(result).isPresent();
+		assertThat(result.get().getMeasurementSystem()).isEqualTo("Another Tester");
+		assertThat(result.get().getTimezone()).isEqualTo("GMT-TEST");
+
+		verify(repo).findById(uuid);
+		verify(repo).save(entity1);
+		verify(mapper).toDto(entity1);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenPatchingNonExistingUserPreference() {
+
+		UUID uuid = UUID.randomUUID();
+
+		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setMeasurementSystem("TEST");
+
+		when(repo.findById(uuid)).thenReturn(Optional.empty());
+
+		Optional<UserPreferenceDTO> result = service.patchByOid(uuid, input);
+
+		assertThat(result).isEmpty();
+
+		verify(repo).findById(uuid);
+		verify(repo, never()).save(any());
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldListUserPreferencesForUser() {
+
+		UUID userOid = entity1.getOid();
+
+		UserPreference preference1 = new UserPreference();
+		preference1.setOid(UUID.randomUUID());
+		preference1.setUser(user1);
+		preference1.setLocaleId("tr");
+
+		UserPreference preference2 = new UserPreference();
+		preference2.setOid(UUID.randomUUID());
+		preference2.setUser(user1);
+		preference2.setLocaleId("de");
+
+		UserPreferenceDTO dto1 = new UserPreferenceDTO();
+		dto1.setOid(preference1.getOid());
+		dto1.setUserOid(user1.getOid());
+		dto1.setLocaleId("en");
+
+		UserPreferenceDTO dto2 = new UserPreferenceDTO();
+		dto2.setOid(preference2.getOid());
+		dto2.setUserOid(user1.getOid());
+		dto2.setLocaleId("de");
+
+		when(repo.findByUser_Oid(userOid)).thenReturn(List.of(preference1, preference2));
+		when(mapper.toDto(preference1)).thenReturn(dto1);
+		when(mapper.toDto(preference2)).thenReturn(dto2);
+
+		List<UserPreferenceDTO> result = service.listUserPreferencesForUser(userOid);
+
+		assertThat(result).hasSize(2);
+		assertThat(result).extracting(UserPreferenceDTO::getLocaleId).containsExactly("en", "de");
+
+		verify(repo).findByUser_Oid(userOid);
+		verify(mapper).toDto(preference1);
+		verify(mapper).toDto(preference2);
+	}
+	
+	@Test
+	void shouldReturnEmptyListWhenUserHasNoUserPreference() {
+
+	    UUID userOid = UUID.randomUUID();
+
+	    when(repo.findByUser_Oid(userOid))
+	            .thenReturn(List.of());
+
+	    List<UserPreferenceDTO> result =
+	            service.listUserPreferencesForUser(userOid);
+
+	    assertThat(result).isEmpty();
+
+	    verify(repo).findByUser_Oid(userOid);
+	    verifyNoInteractions(mapper);
+	}
+	
+	@Test
+	void shouldReturnEmptyListWhenUserPreferenceDoesNotExist() {
+
+	    UUID oid = UUID.randomUUID();
+
+	    when(repo.findById(oid))
+	            .thenReturn(Optional.empty());
+
+	    Optional<UserPreferenceDTO> result =
+	            service.getUserPreferenceByOid(oid);
+
+	    assertThat(result).isEmpty();
+
+	    verify(repo).findById(oid);
+	    verifyNoInteractions(mapper);
+	}
+}

@@ -18,13 +18,13 @@ public interface UserPreferenceService {
 
 	Optional<UserPreferenceDTO> getUserPreferenceByOid(UUID oid);
 
-	UserPreferenceDTO insert(UserPreferenceDTO preference);
+	UserPreferenceDTO insert(UserPreferenceDTO dto);
 
-	Optional<UserPreferenceDTO> update(UUID oid, UserPreferenceDTO preference);
+	Optional<UserPreferenceDTO> update(UUID oid, UserPreferenceDTO dto);
 
-	Boolean deleteById(UUID oid);
+	Boolean deleteByOid(UUID oid);
 
-	Optional<UserPreferenceDTO> patchById(UUID oid, UserPreferenceDTO preference);
+	Optional<UserPreferenceDTO> patchByOid(UUID oid, UserPreferenceDTO dto);
 
 	List<UserPreferenceDTO> listUserPreferencesForUser(UUID userOid);
 

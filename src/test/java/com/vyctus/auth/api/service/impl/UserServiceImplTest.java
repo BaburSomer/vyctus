@@ -190,7 +190,7 @@ class UserServiceImplTest {
 	}
 
 	@Test
-	void shouldPatchRole() {
+	void shouldPatchUser() {
 
 		UUID uuid = entity1.getOid();
 
@@ -337,5 +337,4 @@ class UserServiceImplTest {
 		verify(repo).findById(uuid);
 		verifyNoInteractions(roleMapper);
 	}
-
 }
