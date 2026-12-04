@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -177,4 +178,28 @@ class UserPreferenceRepositoryTest {
 				.energyUnit("KCAL")
 				.createdBy("The Tester").build();
 	}
+	
+	@Test
+	void shouldFindUserPreferencesByUserOid() {
+
+		User user2 = userRepo.saveAndFlush(User.builder().firstName("Elf").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1967, 3, 5)))
+				.height(new BigDecimal("165.3")).createdBy("The Tester").build());
+
+		UserPreference preference1 = createUserPreference(this.user, "en");
+
+		UserPreference preference2 = createUserPreference(this.user, "de");
+
+		UserPreference preference3 = createUserPreference(user2, "tr");
+
+		repo.saveAndFlush(preference1);
+		repo.saveAndFlush(preference2);
+		repo.saveAndFlush(preference3);
+
+		List<UserPreference> result = repo.findByUser_Oid(this.user.getOid());
+
+		assertThat(result).hasSize(2);
+
+		assertThat(result).extracting(UserPreference::getLocaleId).containsExactlyInAnyOrder("en", "de");
+	}
+
 }
