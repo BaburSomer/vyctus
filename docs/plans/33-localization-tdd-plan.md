@@ -116,9 +116,11 @@ Annotations: `@DataJpaTest`
 - `shouldRetrieveTranslationsForKey`
 
 Production changes:
-- `LocaleRepository`: `List<Locale> findByActiveTrue()`
-- `TranslationRepository`: `List<Translation> findByIdLocaleId(String localeId)`,
-  `List<Translation> findByIdKey(String key)`
+- `LocaleRepository`: `List<Locale> listAllActiveLocales()`
+- `TranslationRepository`: `List<Translation> retrieveTranslationsForLocale(String localeId)`,
+  `List<Translation> retrieveTranslationsForKey(String key)`
+- Repository methods follow the list / find / retrieve naming too; Spring Data cannot derive
+  queries from these names, so each one gets an explicit `@Query` (JPQL).
 - `Translation`: remove `referencedColumnName = "name"` so the join uses the primary key of
   `locales`, as the V10 foreign key does. If `shouldLoadLocaleOfTranslation` is green on the
   first run, this change is reported as a refactor.

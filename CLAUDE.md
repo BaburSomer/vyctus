@@ -95,7 +95,10 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - retrieve...  : returns the data related to a given value
                  (e.g. retrieveTranslationsForLocale(String localeId),
                  retrieveUsersForRole(UUID roleOid)).
-- Applies to service interfaces and their implementations and test names.
+- Applies to service interfaces and their implementations, repository interfaces
+  and test names. Repository methods with these names need an explicit @Query (JPQL),
+  because Spring Data cannot derive a query from them. Inherited JpaRepository
+  methods (findById, findAll, save, ...) keep their names.
 
 ## Plans
 - Implementation plans live in docs/plans/, one Markdown file per plan,
