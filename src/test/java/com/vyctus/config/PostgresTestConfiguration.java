@@ -15,11 +15,13 @@ import org.testcontainers.utility.DockerImageName;
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresTestConfiguration {
 
+	private static final PostgreSQLContainer POSTGRE_SQL_CONTAINER = new PostgreSQLContainer(DockerImageName.parse("postgres:15.5-alpine"));
+
 	@Bean
 	@ServiceConnection
 	PostgreSQLContainer postgresContainer() {
 
-		return new PostgreSQLContainer(DockerImageName.parse("postgres:15.5-alpine"))
+		return POSTGRE_SQL_CONTAINER
 				.withDatabaseName("vyctus_test")
 				.withUsername("vyctus_admin")
 				.withPassword("test")
