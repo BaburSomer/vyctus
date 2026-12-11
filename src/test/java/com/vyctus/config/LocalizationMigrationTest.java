@@ -120,6 +120,75 @@ class LocalizationMigrationTest {
 		assertThat(crossSchemaForeignKeys).isEmpty();
 	}
 
+	@Test
+	void shouldUseFoodCategoryNamesAsTranslationKeys() {
+		for (String key : List.of("FRUITS", "VEGETABLES", "EGGS", "DESCR_FRUITS", "DESCR_VEGETABLES", "DESCR_EGGS")) {
+			assertThat(countTranslations(key)).as("Translations for key '%s'", key).isEqualTo(3);
+		}
+
+		for (String key : List.of("FRUIT", "VEGETABLE", "EGG", "DESCR_FRUIT", "DESCR_VEGETABLE", "DESCR_EGG")) {
+			assertThat(countTranslations(key)).as("Translations for key '%s'", key).isZero();
+		}
+	}
+
+	@Test
+	void shouldHaveTranslationsInAllLocalesForReferenceDataKeys() {
+		List<String> missingTranslations = jdbcTemplate.queryForList("""
+				WITH reference_keys AS (
+				    SELECT name AS key FROM diary.meal_types
+				    UNION SELECT description FROM diary.meal_types
+				    UNION SELECT name FROM nutrition.units
+				    UNION SELECT description FROM nutrition.units
+				    UNION SELECT name FROM nutrition.preparation_states
+				    UNION SELECT description FROM nutrition.preparation_states
+				    UNION SELECT name FROM nutrition.food_categories
+				    UNION SELECT description FROM nutrition.food_categories
+				)
+				SELECT rk.key || ' / ' || l.locale_id
+				FROM reference_keys rk
+				CROSS JOIN localization.locales l
+				LEFT JOIN localization.translations t
+				  ON t.key = rk.key
+				 AND t.locale_id = l.locale_id
+				WHERE rk.key IS NOT NULL
+				  AND t.key IS NULL
+				ORDER BY 1
+				""", String.class);
+
+		assertThat(missingTranslations).isEmpty();
+	}
+
+	@Test
+	void shouldHaveCorrectedTranslationTexts() {
+		assertThat(translation("BOILED", "en")).isEqualTo("Boiled");
+		assertThat(translation("DESCR_BOILED", "en")).isEqualTo("Boiled");
+		assertThat(translation("DESCR_OILS_FATS", "en")).isEqualTo("Olive oil, butter, sunflower oil");
+		assertThat(translation("VEGETABLES", "de")).isEqualTo("Gemüse");
+		assertThat(translation("FRUITS", "tr")).isEqualTo("Meyve");
+	}
+
+	@Test
+	void shouldSetTurkishAsFallbackForEnglishAndGerman() {
+		assertThat(fallbackLocaleOf("en")).isEqualTo("tr");
+		assertThat(fallbackLocaleOf("de")).isEqualTo("tr");
+		assertThat(fallbackLocaleOf("tr")).isNull();
+	}
+
+	private Integer countTranslations(String key) {
+		return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM localization.translations WHERE key = ?", Integer.class, key);
+	}
+
+	private String translation(String key, String localeId) {
+		List<String> texts = jdbcTemplate.queryForList(
+				"SELECT translation FROM localization.translations WHERE key = ? AND locale_id = ?", String.class, key, localeId);
+
+		return texts.isEmpty() ? null : texts.get(0);
+	}
+
+	private String fallbackLocaleOf(String localeId) {
+		return jdbcTemplate.queryForObject("SELECT fallback_locale_id FROM localization.locales WHERE locale_id = ?", String.class, localeId);
+	}
+
 	private boolean columnExists(String schema, String table, String column) {
 		Boolean exists = jdbcTemplate.queryForObject("""
 				SELECT EXISTS (
