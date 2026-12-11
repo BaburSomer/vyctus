@@ -77,6 +77,33 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   (Locale, Translation, TranslationId, LocaleDTO, TranslationDTO, TranslationMapper,
   and the @Column and @UniqueConstraint of UserPreference).
 
+## Localization module: no audit or version fields
+- Tables, entities and DTOs in the localization module have no audit columns
+  (created, created_by, updated, updated_by) and no version field.
+  This is an intentional decision, not a gap. Do not add them, and do not copy
+  the audit/version pattern of the auth module into localization.
+- Reason: locales and translations are reference data. They are loaded through
+  Flyway migrations and are read-only at runtime; their change history lives in
+  the migrations themselves.
+- If a feature that edits translations at runtime (e.g. an admin UI) is added
+  later, add at least version and updated_by with a new migration.
+
+## Service method naming
+- list...      : returns a list without parameters (e.g. listLocales()).
+- find...      : returns a single item for a given oid or primary key
+                 (e.g. findRoleByOid(UUID oid), returns Optional<DTO>).
+- retrieve...  : returns the data related to a given value
+                 (e.g. retrieveTranslationsForLocale(String localeId),
+                 retrieveUsersForRole(UUID roleOid)).
+- Applies to service interfaces and their implementations and test names.
+
+## Plans
+- Implementation plans live in docs/plans/, one Markdown file per plan,
+  named <issue>-<topic>.md (e.g. docs/plans/33-localization-tdd-plan.md).
+- A plan lists the decisions, the test classes and cases per layer, the production
+  changes and the commit sequence. Read the plan of the current issue before coding.
+- When a decision changes during the work, update the plan in the same commit.
+
 ## Working agreement
 - One layer per task. Small steps.
 - Do not run git commit or git push. I review and commit myself.
