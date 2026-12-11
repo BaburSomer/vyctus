@@ -41,7 +41,7 @@ import lombok.ToString;
 @Builder
 @Entity
 @Table(name = "user_preferences", schema = "auth", uniqueConstraints = {
-		@UniqueConstraint(name = "idx_user_preferences", columnNames = { "user_oid", "locale" }) })
+		@UniqueConstraint(name = "idx_user_preferences", columnNames = { "user_oid", "locale_id" }) })
 public class UserPreference {
 
 	@Id
@@ -58,7 +58,7 @@ public class UserPreference {
 	@NotNull
 	@NotBlank
 	@Size(max = 20)
-	@Column(name = "locale", updatable = false, nullable = false)
+	@Column(name = "locale_id", updatable = false, nullable = false)
 	private String localeId;
 
 	@Size(max = 100)

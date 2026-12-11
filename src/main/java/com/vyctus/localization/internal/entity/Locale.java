@@ -22,8 +22,8 @@ import lombok.ToString;
 public class Locale {
 
 	@Id
-	@Column(name = "locale", length = 20, updatable = false, nullable = false, unique = true)
-	private String locale;
+	@Column(name = "locale_id", length = 20, updatable = false, nullable = false, unique = true)
+	private String localeId;
 
 	@Column(name = "name", length = 100, nullable = false)
 	private String  name;
@@ -31,8 +31,8 @@ public class Locale {
 	@Column(name = "description", length = 100, nullable = false)
 	private String  description;
 
-	@Column(name = "fallback_locale", length = 20)
-	private String  fallbackLocale;
+	@Column(name = "fallback_locale_id", length = 20)
+	private String  fallbackLocaleId;
 
 	@Column(name = "active")
 	private boolean active;

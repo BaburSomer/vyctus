@@ -15,7 +15,7 @@ public class TranslationMapper {
 			return null;
 		}
 
-		return new TranslationDTO(entity.getId().getKey(), entity.getId().getLocale(), entity.getTranslation());
+		return new TranslationDTO(entity.getId().getKey(), entity.getId().getLocaleId(), entity.getTranslation());
 	}
 
 	public Translation toEntity(TranslationDTO dto, Locale locale) {
@@ -26,7 +26,7 @@ public class TranslationMapper {
 
 		Translation entity = new Translation();
 
-		entity.setId(new TranslationId(dto.getKey(), dto.getLocale()));
+		entity.setId(new TranslationId(dto.getKey(), dto.getLocaleId()));
 
 		entity.setLocale(locale);
 		entity.setTranslation(dto.getTranslation());

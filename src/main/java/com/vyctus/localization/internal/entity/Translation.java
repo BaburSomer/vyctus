@@ -28,9 +28,9 @@ public class Translation {
 	@EmbeddedId
 	private TranslationId id;
 
-	@MapsId("locale")
+	@MapsId("localeId")
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "locale", referencedColumnName = "name")
+	@JoinColumn(name = "locale_id", referencedColumnName = "name")
 	private Locale locale;
 
 	@Column(name = "translation", length = 100, nullable = false)

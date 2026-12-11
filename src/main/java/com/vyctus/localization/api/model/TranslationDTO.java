@@ -8,6 +8,6 @@ import lombok.Data;
 public class TranslationDTO {
 
 	private String  key;
-	private String  locale;
+	private String  localeId;
 	private String  translation;
 }

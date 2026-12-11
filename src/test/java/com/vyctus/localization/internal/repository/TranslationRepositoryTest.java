@@ -36,7 +36,7 @@ class TranslationRepositoryTest {
 	@Test
 	void shouldFindTranslationByKeyAndLocale() {
 		Locale locale = new Locale();
-		locale.setLocale("tr");
+		locale.setLocaleId("tr");
 
 		Translation translation = new Translation();
 		translation.setId(new TranslationId("FOOD_CATEGORY_FRUITS", "tr"));
