@@ -30,7 +30,7 @@ public class Translation {
 
 	@MapsId("localeId")
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "locale_id", referencedColumnName = "name")
+	@JoinColumn(name = "locale_id")
 	private Locale locale;
 
 	@Column(name = "translation", length = 100, nullable = false)
