@@ -1,36 +1,15 @@
 package com.vyctus.localization.internal.mapper;
 
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 import com.vyctus.localization.api.model.TranslationDTO;
-import com.vyctus.localization.internal.entity.Locale;
 import com.vyctus.localization.internal.entity.Translation;
-import com.vyctus.localization.internal.entity.TranslationId;
 
-@Component
-public class TranslationMapper {
+@Mapper(componentModel = "spring")
+public interface TranslationMapper {
 
-	public TranslationDTO toDTO(Translation entity) {
-		if (entity == null) {
-			return null;
-		}
-
-		return new TranslationDTO(entity.getId().getKey(), entity.getId().getLocale(), entity.getTranslation());
-	}
-
-	public Translation toEntity(TranslationDTO dto, Locale locale) {
-
-		if (dto == null) {
-			return null;
-		}
-
-		Translation entity = new Translation();
-
-		entity.setId(new TranslationId(dto.getKey(), dto.getLocale()));
-
-		entity.setLocale(locale);
-		entity.setTranslation(dto.getTranslation());
-
-		return entity;
-	}
+	@Mapping(target = "key", source = "id.key")
+	@Mapping(target = "localeId", source = "id.localeId")
+	TranslationDTO toDto(Translation entity);
 }

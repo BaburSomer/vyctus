@@ -5,9 +5,9 @@ import lombok.Data;
 @Data
 public class LocaleDTO {
 
-	private String  locale;
+	private String  localeId;
 	private String  name;
 	private String  description;
-	private String  fallbackLocale;
+	private String  fallbackLocaleId;
 	private boolean active;
 }

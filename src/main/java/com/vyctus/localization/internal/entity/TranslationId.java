@@ -21,7 +21,7 @@ public class TranslationId implements Serializable {
 	@Column(name = "key", length = 100, updatable = false, nullable = false)
 	private String key;
 
-	@Column(name = "locale", length = 20, nullable = false)
-	private String locale;
+	@Column(name = "locale_id", length = 20, nullable = false)
+	private String localeId;
 
 }
