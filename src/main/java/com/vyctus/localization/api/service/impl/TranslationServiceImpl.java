@@ -11,8 +11,6 @@ import java.util.Optional;
 
 import com.vyctus.localization.api.model.TranslationDTO;
 import com.vyctus.localization.api.service.TranslationService;
-import com.vyctus.localization.internal.entity.Translation;
-import com.vyctus.localization.internal.entity.TranslationId;
 
 public class TranslationServiceImpl implements TranslationService {
 
@@ -23,8 +21,20 @@ public class TranslationServiceImpl implements TranslationService {
 	}
 
 	@Override
-	public Optional<Translation> findById(TranslationId id) {
+	public Optional<TranslationDTO> findTranslation(String key, String localeId) {
 		// TODO Auto-generated method stub
-		return Optional.empty();
+		return null;
+	}
+
+	@Override
+	public List<TranslationDTO> retrieveTranslationsForLocale(String localeId) {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public List<TranslationDTO> retrieveTranslationsForKey(String key) {
+		// TODO Auto-generated method stub
+		return null;
 	}
 }
