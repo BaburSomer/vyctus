@@ -10,6 +10,11 @@ import com.vyctus.localization.internal.entity.TranslationId;
 @Component
 public class TranslationMapper {
 
+	public TranslationDTO toDto(Translation entity) {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
 	public TranslationDTO toDTO(Translation entity) {
 		if (entity == null) {
 			return null;
