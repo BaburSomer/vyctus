@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.vyctus.auth.api.exception.InvalidLocaleException;
 import com.vyctus.auth.api.model.UserPreferenceDTO;
 import com.vyctus.auth.api.service.UserPreferenceService;
@@ -18,6 +21,8 @@ import com.vyctus.auth.internal.mapper.UserPreferenceMapper;
 import com.vyctus.auth.internal.repository.UserPreferenceRepository;
 import com.vyctus.localization.api.service.LocaleService;
 
+@Service
+@Transactional
 public class UserPreferenceServiceImpl implements UserPreferenceService {
 
 	private final UserPreferenceRepository repo;
