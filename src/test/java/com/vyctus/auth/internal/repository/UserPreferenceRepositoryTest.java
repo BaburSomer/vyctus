@@ -180,7 +180,7 @@ class UserPreferenceRepositoryTest {
 	}
 	
 	@Test
-	void shouldFindUserPreferencesByUserOid() {
+	void shouldRetrieveUserPreferencesForUser() {
 
 		User user2 = userRepo.saveAndFlush(User.builder().firstName("Elf").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1967, 3, 5)))
 				.height(new BigDecimal("165.3")).createdBy("The Tester").build());
@@ -195,7 +195,7 @@ class UserPreferenceRepositoryTest {
 		repo.saveAndFlush(preference2);
 		repo.saveAndFlush(preference3);
 
-		List<UserPreference> result = repo.findByUser_Oid(this.user.getOid());
+		List<UserPreference> result = repo.retrieveUserPreferencesForUser(this.user.getOid());
 
 		assertThat(result).hasSize(2);
 

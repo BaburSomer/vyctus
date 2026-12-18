@@ -328,7 +328,7 @@ class UserPreferenceServiceImplTest {
 		dto2.setUserOid(user1.getOid());
 		dto2.setLocaleId("de");
 
-		when(repo.findByUser_Oid(userOid)).thenReturn(List.of(preference1, preference2));
+		when(repo.retrieveUserPreferencesForUser(userOid)).thenReturn(List.of(preference1, preference2));
 		when(mapper.toDto(preference1)).thenReturn(dto1);
 		when(mapper.toDto(preference2)).thenReturn(dto2);
 
@@ -337,7 +337,7 @@ class UserPreferenceServiceImplTest {
 		assertThat(result).hasSize(2);
 		assertThat(result).extracting(UserPreferenceDTO::getLocaleId).containsExactly("en", "de");
 
-		verify(repo).findByUser_Oid(userOid);
+		verify(repo).retrieveUserPreferencesForUser(userOid);
 		verify(mapper).toDto(preference1);
 		verify(mapper).toDto(preference2);
 	}
@@ -347,7 +347,7 @@ class UserPreferenceServiceImplTest {
 
 	    UUID userOid = UUID.randomUUID();
 
-	    when(repo.findByUser_Oid(userOid))
+	    when(repo.retrieveUserPreferencesForUser(userOid))
 	            .thenReturn(List.of());
 
 	    List<UserPreferenceDTO> result =
@@ -355,7 +355,7 @@ class UserPreferenceServiceImplTest {
 
 	    assertThat(result).isEmpty();
 
-	    verify(repo).findByUser_Oid(userOid);
+	    verify(repo).retrieveUserPreferencesForUser(userOid);
 	    verifyNoInteractions(mapper);
 	}
 	
