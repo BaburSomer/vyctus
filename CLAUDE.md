@@ -51,14 +51,16 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   (e.g. user_oid uuid, locale_id varchar(20)). The owning module validates it in its
   service layer through the other module's api service, never through the other
   module's repository or entities.
-- Existing cross-schema foreign keys are removed with new migrations
-  (GitHub issue #8). Known ones, all in schema diary:
+- No cross-schema foreign key exists any more. The former ones were dropped with
+  new migrations: auth.user_preferences -> localization.locales in V21, and the
+  diary ones in V25 (GitHub issue #8):
     diary.meals.user_oid          -> auth.users
     diary.health_metrics.user_oid -> auth.users
     diary.meal_items.recipe_oid   -> recipe.recipes
     diary.meal_items.food_oid     -> nutrition.foods
     diary.meal_items.unit         -> nutrition.units
-  (auth.user_preferences -> localization.locales was already dropped in V21.)
+  These columns are now plain references. Their validation belongs in the diary
+  service layer, which does not exist yet.
 - Migration tests must assert that no cross-schema foreign key exists, by querying
   information_schema.table_constraints, key_column_usage and constraint_column_usage.
 
