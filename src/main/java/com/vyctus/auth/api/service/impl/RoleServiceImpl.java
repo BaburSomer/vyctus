@@ -43,7 +43,7 @@ public class RoleServiceImpl implements RoleService {
 	}
 
 	@Override
-	public Optional<RoleDTO> getRoleByOid(UUID oid) {
+	public Optional<RoleDTO> findRoleByOid(UUID oid) {
 		return this.repo.findById(oid).map(this.mapper::toDto);
 	}
 
@@ -93,7 +93,7 @@ public class RoleServiceImpl implements RoleService {
 	}
 
 	@Override
-	public List<UserDTO> listUsersForRole(UUID oid) {
+	public List<UserDTO> retrieveUsersForRole(UUID oid) {
 		Optional<Role> roleOptional = repo.findById(oid);
 
 		if (roleOptional.isEmpty()) {

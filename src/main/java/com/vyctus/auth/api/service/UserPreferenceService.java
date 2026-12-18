@@ -16,7 +16,7 @@ public interface UserPreferenceService {
 
 	List<UserPreferenceDTO> listUserPreferences();
 
-	Optional<UserPreferenceDTO> getUserPreferenceByOid(UUID oid);
+	Optional<UserPreferenceDTO> findUserPreferenceByOid(UUID oid);
 
 	UserPreferenceDTO insert(UserPreferenceDTO dto);
 
@@ -26,6 +26,6 @@ public interface UserPreferenceService {
 
 	Optional<UserPreferenceDTO> patchByOid(UUID oid, UserPreferenceDTO dto);
 
-	List<UserPreferenceDTO> listUserPreferencesForUser(UUID userOid);
+	List<UserPreferenceDTO> retrieveUserPreferencesForUser(UUID userOid);
 
 }

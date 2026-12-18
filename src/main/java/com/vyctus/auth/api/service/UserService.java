@@ -17,9 +17,9 @@ public interface UserService {
 
 	List<UserDTO> listUsers();
 
-	Optional<UserDTO> getUserByOid(UUID oid);
+	Optional<UserDTO> findUserByOid(UUID oid);
 
-	List<RoleDTO> listRolesForUser(UUID oid);
+	List<RoleDTO> retrieveRolesForUser(UUID oid);
 
 	UserDTO insert(UserDTO dto);
 

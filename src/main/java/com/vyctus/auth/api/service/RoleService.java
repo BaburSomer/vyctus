@@ -17,7 +17,7 @@ public interface RoleService {
 
 	List<RoleDTO> listRoles();
 
-	Optional<RoleDTO> getRoleByOid(UUID oid);
+	Optional<RoleDTO> findRoleByOid(UUID oid);
 
 	RoleDTO insert(RoleDTO dto);
 
@@ -27,6 +27,6 @@ public interface RoleService {
 
 	Optional<RoleDTO> patchByOid(UUID oid, RoleDTO dto);
 
-	List<UserDTO> listUsersForRole(UUID oid);
+	List<UserDTO> retrieveUsersForRole(UUID oid);
 
 }

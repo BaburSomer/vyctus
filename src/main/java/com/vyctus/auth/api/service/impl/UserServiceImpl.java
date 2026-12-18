@@ -43,13 +43,13 @@ public class UserServiceImpl implements UserService {
 	}
 
 	@Override
-	public Optional<UserDTO> getUserByOid(UUID oid) {
+	public Optional<UserDTO> findUserByOid(UUID oid) {
 
 		return this.repo.findById(oid).map(this.mapper::toDto);
 	}
 
 	@Override
-	public List<RoleDTO> listRolesForUser(UUID oid) {
+	public List<RoleDTO> retrieveRolesForUser(UUID oid) {
 		Optional<User> userOptional = repo.findById(oid);
 
 		if (userOptional.isEmpty()) {

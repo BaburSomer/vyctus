@@ -45,7 +45,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	}
 
 	@Override
-	public Optional<UserPreferenceDTO> getUserPreferenceByOid(UUID oid) {
+	public Optional<UserPreferenceDTO> findUserPreferenceByOid(UUID oid) {
 	    return repo.findById(oid)
 	            .map(mapper::toDto);
 	}
@@ -108,7 +108,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	            });	}
 
 	@Override
-	public List<UserPreferenceDTO> listUserPreferencesForUser(UUID userOid) {
+	public List<UserPreferenceDTO> retrieveUserPreferencesForUser(UUID userOid) {
 	    return repo.retrieveUserPreferencesForUser(userOid)
 	            .stream()
 	            .map(mapper::toDto)
