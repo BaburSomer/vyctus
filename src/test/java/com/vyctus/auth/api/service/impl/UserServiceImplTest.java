@@ -96,7 +96,7 @@ class UserServiceImplTest {
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
 		when(mapper.toDto(entity1)).thenReturn(dto1);
 
-		Optional<UserDTO> result = service.getUserByOid(uuid);
+		Optional<UserDTO> result = service.findUserByOid(uuid);
 
 		assertThat(result).isPresent();
 		assertThat(result.get().getFirstName()).isEqualTo("Bab");
@@ -108,7 +108,7 @@ class UserServiceImplTest {
 
 		when(repo.findById(uuid)).thenReturn(Optional.empty());
 
-		Optional<UserDTO> result = service.getUserByOid(uuid);
+		Optional<UserDTO> result = service.findUserByOid(uuid);
 
 		assertThat(result).isEmpty();
 		verify(repo).findById(uuid);
@@ -271,7 +271,7 @@ class UserServiceImplTest {
 	}
 
 	@Test
-	void shouldListRolesForUser() {
+	void shouldRetrieveRolesForUser() {
 		UUID userOid = entity1.getOid();
 
 		Role r1 = Role.builder().name("Role 1").description("The role number 1").oid(UUID.randomUUID()).build();
@@ -298,7 +298,7 @@ class UserServiceImplTest {
 		when(roleMapper.toDto(r1)).thenReturn(dto1);
 		when(roleMapper.toDto(r2)).thenReturn(dto2);
 
-		List<RoleDTO> result = service.listRolesForUser(userOid);
+		List<RoleDTO> result = service.retrieveRolesForUser(userOid);
 
 		assertThat(result).hasSize(2);
 		assertThat(result).extracting(RoleDTO::getOid).containsExactlyInAnyOrder(r1.getOid(), r2.getOid());
@@ -315,7 +315,7 @@ class UserServiceImplTest {
 
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
 
-		List<RoleDTO> result = service.listRolesForUser(uuid);
+		List<RoleDTO> result = service.retrieveRolesForUser(uuid);
 
 		assertThat(result).isEmpty();
 
@@ -330,7 +330,7 @@ class UserServiceImplTest {
 
 		when(repo.findById(uuid)).thenReturn(Optional.empty());
 
-		List<RoleDTO> result = service.listRolesForUser(uuid);
+		List<RoleDTO> result = service.retrieveRolesForUser(uuid);
 
 		assertThat(result).isEmpty();
 

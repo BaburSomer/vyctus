@@ -110,7 +110,7 @@ class UserPreferenceServiceImplTest {
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
 		when(mapper.toDto(entity1)).thenReturn(dto1);
 
-		Optional<UserPreferenceDTO> result = service.getUserPreferenceByOid(uuid);
+		Optional<UserPreferenceDTO> result = service.findUserPreferenceByOid(uuid);
 
 		assertThat(result).isPresent();
 		assertThat(result.get().getLocaleId()).isEqualTo(entity1.getLocaleId());
@@ -125,7 +125,7 @@ class UserPreferenceServiceImplTest {
 
 		when(repo.findById(uuid)).thenReturn(Optional.empty());
 
-		Optional<UserPreferenceDTO> result = service.getUserPreferenceByOid(uuid);
+		Optional<UserPreferenceDTO> result = service.findUserPreferenceByOid(uuid);
 
 		assertThat(result).isEmpty();
 		verify(repo).findById(uuid);
@@ -304,7 +304,7 @@ class UserPreferenceServiceImplTest {
 	}
 
 	@Test
-	void shouldListUserPreferencesForUser() {
+	void shouldRetrieveUserPreferencesForUser() {
 
 		UUID userOid = entity1.getOid();
 
@@ -332,7 +332,7 @@ class UserPreferenceServiceImplTest {
 		when(mapper.toDto(preference1)).thenReturn(dto1);
 		when(mapper.toDto(preference2)).thenReturn(dto2);
 
-		List<UserPreferenceDTO> result = service.listUserPreferencesForUser(userOid);
+		List<UserPreferenceDTO> result = service.retrieveUserPreferencesForUser(userOid);
 
 		assertThat(result).hasSize(2);
 		assertThat(result).extracting(UserPreferenceDTO::getLocaleId).containsExactly("en", "de");
@@ -351,7 +351,7 @@ class UserPreferenceServiceImplTest {
 	            .thenReturn(List.of());
 
 	    List<UserPreferenceDTO> result =
-	            service.listUserPreferencesForUser(userOid);
+	            service.retrieveUserPreferencesForUser(userOid);
 
 	    assertThat(result).isEmpty();
 
@@ -368,7 +368,7 @@ class UserPreferenceServiceImplTest {
 	            .thenReturn(Optional.empty());
 
 	    Optional<UserPreferenceDTO> result =
-	            service.getUserPreferenceByOid(oid);
+	            service.findUserPreferenceByOid(oid);
 
 	    assertThat(result).isEmpty();
 

@@ -99,7 +99,7 @@ class RoleServiceImplTest {
 		when(repo.findById(uuid)).thenReturn(Optional.of(role1));
 		when(mapper.toDto(role1)).thenReturn(dto1);
 
-		Optional<RoleDTO> result = service.getRoleByOid(uuid);
+		Optional<RoleDTO> result = service.findRoleByOid(uuid);
 
 		assertThat(result).isPresent();
 		assertThat(result.get().getName()).isEqualTo("ADMIN");
@@ -111,7 +111,7 @@ class RoleServiceImplTest {
 
 		when(repo.findById(uuid)).thenReturn(Optional.empty());
 
-		Optional<RoleDTO> result = service.getRoleByOid(uuid);
+		Optional<RoleDTO> result = service.findRoleByOid(uuid);
 
 		assertThat(result).isEmpty();
 		verify(repo).findById(uuid);
@@ -274,7 +274,7 @@ class RoleServiceImplTest {
 	}
 
 	@Test
-	void shouldListUsersForRole() {
+	void shouldRetrieveUsersForRole() {
 		UUID roleOid = role1.getOid();
 
 		User user1 = User.builder().firstName("Bab").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1963, 11, 18))).height(new BigDecimal("169.3"))
@@ -302,7 +302,7 @@ class RoleServiceImplTest {
 	    when(userMapper.toDto(user1)).thenReturn(dto1);
 	    when(userMapper.toDto(user2)).thenReturn(dto2);
 	    
-	    List<UserDTO> result = service.listUsersForRole(roleOid);
+	    List<UserDTO> result = service.retrieveUsersForRole(roleOid);
 
 	    assertThat(result).hasSize(2);
 	    assertThat(result)
@@ -321,7 +321,7 @@ class RoleServiceImplTest {
 
 	    when(repo.findById(uuid)).thenReturn(Optional.of(role1));
 
-	    List<UserDTO> result = service.listUsersForRole(uuid);
+	    List<UserDTO> result = service.retrieveUsersForRole(uuid);
 
 	    assertThat(result).isEmpty();
 
@@ -336,7 +336,7 @@ class RoleServiceImplTest {
 
 	    when(repo.findById(uuid)).thenReturn(Optional.empty());
 
-	    List<UserDTO> result = service.listUsersForRole(uuid);
+	    List<UserDTO> result = service.retrieveUsersForRole(uuid);
 
 	    assertThat(result).isEmpty();
 
