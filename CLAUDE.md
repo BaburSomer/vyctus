@@ -12,6 +12,7 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - <module>/api/model              DTOs (Lombok @Data)
 - <module>/api/service            service interfaces; expose DTOs only, never entities
 - <module>/api/service/impl       service implementations, constructor injection
+- <module>/api/exception          exceptions thrown by the api services
 - <module>/internal/entity        JPA entities (Lombok @Builder, @Getter, @Setter)
 - <module>/internal/mapper        MapStruct mappers (componentModel = "spring")
 - <module>/internal/repository    Spring Data JPA repositories

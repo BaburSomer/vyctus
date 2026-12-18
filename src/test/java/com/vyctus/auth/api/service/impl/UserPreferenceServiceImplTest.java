@@ -1,6 +1,7 @@
 package com.vyctus.auth.api.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,12 +22,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.vyctus.auth.api.exception.InvalidLocaleException;
 import com.vyctus.auth.api.model.UserPreferenceDTO;
 import com.vyctus.auth.internal.entity.User;
 import com.vyctus.auth.internal.entity.UserPreference;
 import com.vyctus.auth.internal.mapper.UserMapper;
 import com.vyctus.auth.internal.mapper.UserPreferenceMapper;
 import com.vyctus.auth.internal.repository.UserPreferenceRepository;
+import com.vyctus.localization.api.service.LocaleService;
 
 @ExtendWith(MockitoExtension.class)
 class UserPreferenceServiceImplTest {
@@ -39,6 +42,9 @@ class UserPreferenceServiceImplTest {
 
 	@Mock
 	private UserMapper userMapper;
+
+	@Mock
+	private LocaleService localeService;
 
 	@InjectMocks
 	private UserPreferenceServiceImpl service;
@@ -135,6 +141,7 @@ class UserPreferenceServiceImplTest {
 		expected.setUserOid(dto1.getUserOid());
 		expected.setLocaleId(dto1.getLocaleId());
 
+		when(localeService.isValidLocale("tr")).thenReturn(true);
 		when(mapper.toEntity(dto1)).thenReturn(entity1);
 		when(repo.save(entity1)).thenReturn(savedEntity);
 		when(mapper.toDto(savedEntity)).thenReturn(expected);
@@ -146,9 +153,25 @@ class UserPreferenceServiceImplTest {
 		assertThat(result.getUserOid()).isEqualTo(expected.getUserOid());
 		assertThat(result.getLocaleId()).isEqualTo(expected.getLocaleId());
 
+		verify(localeService).isValidLocale("tr");
 		verify(mapper).toEntity(dto1);
 		verify(repo).save(entity1);
 		verify(mapper).toDto(savedEntity);
+	}
+
+	@Test
+	void shouldThrowInvalidLocaleExceptionWhenInsertingUserPreferenceWithInvalidLocale() {
+		dto1.setLocaleId("xx");
+
+		when(localeService.isValidLocale("xx")).thenReturn(false);
+
+		assertThatThrownBy(() -> service.insert(dto1))
+				.isInstanceOf(InvalidLocaleException.class)
+				.hasMessageContaining("xx");
+
+		verify(localeService).isValidLocale("xx");
+		verify(repo, never()).save(any());
+		verifyNoInteractions(mapper);
 	}
 
 	@Test
