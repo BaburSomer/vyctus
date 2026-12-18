@@ -10,21 +10,25 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.vyctus.auth.api.exception.InvalidLocaleException;
 import com.vyctus.auth.api.model.UserPreferenceDTO;
 import com.vyctus.auth.api.service.UserPreferenceService;
 import com.vyctus.auth.internal.entity.UserPreference;
 import com.vyctus.auth.internal.mapper.UserPreferenceMapper;
 import com.vyctus.auth.internal.repository.UserPreferenceRepository;
+import com.vyctus.localization.api.service.LocaleService;
 
 public class UserPreferenceServiceImpl implements UserPreferenceService {
 
 	private final UserPreferenceRepository repo;
 	private final UserPreferenceMapper     mapper;
+	private final LocaleService            localeService;
 
-	public UserPreferenceServiceImpl(UserPreferenceRepository repo, UserPreferenceMapper mapper) {
+	public UserPreferenceServiceImpl(UserPreferenceRepository repo, UserPreferenceMapper mapper, LocaleService localeService) {
 		super();
-		this.repo       = repo;
-		this.mapper     = mapper;
+		this.repo          = repo;
+		this.mapper        = mapper;
+		this.localeService = localeService;
 	}
 
 	@Override
@@ -43,6 +47,10 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 
 	@Override
 	public UserPreferenceDTO insert(UserPreferenceDTO dto) {
+	    if (!localeService.isValidLocale(dto.getLocaleId())) {
+	        throw new InvalidLocaleException(dto.getLocaleId());
+	    }
+
 	    UserPreference entity = mapper.toEntity(dto);
 	    UserPreference saved = repo.save(entity);
 	    return mapper.toDto(saved);
