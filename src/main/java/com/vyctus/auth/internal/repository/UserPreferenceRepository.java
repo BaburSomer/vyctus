@@ -10,10 +10,12 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import com.vyctus.auth.internal.entity.UserPreference;
 
 public interface UserPreferenceRepository extends JpaRepository<UserPreference, UUID> {
 
-	List<UserPreference> findByUser_Oid(UUID userOid);
+	@Query("SELECT up FROM UserPreference up WHERE up.user.oid = :userOid")
+	List<UserPreference> retrieveUserPreferencesForUser(UUID userOid);
 }

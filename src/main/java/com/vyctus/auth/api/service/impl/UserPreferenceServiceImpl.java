@@ -109,7 +109,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 
 	@Override
 	public List<UserPreferenceDTO> listUserPreferencesForUser(UUID userOid) {
-	    return repo.findByUser_Oid(userOid)
+	    return repo.retrieveUserPreferencesForUser(userOid)
 	            .stream()
 	            .map(mapper::toDto)
 	            .toList();
