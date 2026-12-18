@@ -33,6 +33,18 @@ class DiaryMigrationTest {
 			WHERE tc.constraint_type = 'FOREIGN KEY'
 			""";
 
+	private static final String HEALTH_METRICS_UNIQUE_COLUMNS_QUERY = """
+			SELECT string_agg(a.attname, ',' ORDER BY a.attname)
+			FROM pg_index i
+			JOIN pg_class c ON c.oid = i.indrelid
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = ANY(i.indkey)
+			WHERE n.nspname = 'diary'
+			  AND c.relname = 'health_metrics'
+			  AND i.indisunique
+			GROUP BY i.indexrelid
+			""";
+
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
@@ -56,6 +68,20 @@ class DiaryMigrationTest {
 		assertThat(diaryForeignKeys).containsExactlyInAnyOrder(
 				"diary.meals -> diary.meal_types",
 				"diary.meal_items -> diary.meals");
+	}
+
+	@Test
+	void shouldNotHaveUniqueConstraintOnMeasurementTimeAlone() {
+		List<String> uniqueColumnSets = jdbcTemplate.queryForList(HEALTH_METRICS_UNIQUE_COLUMNS_QUERY, String.class);
+
+		assertThat(uniqueColumnSets).doesNotContain("measurement_time");
+	}
+
+	@Test
+	void shouldKeepUniqueIndexOnUserOidAndMeasurementTime() {
+		List<String> uniqueColumnSets = jdbcTemplate.queryForList(HEALTH_METRICS_UNIQUE_COLUMNS_QUERY, String.class);
+
+		assertThat(uniqueColumnSets).contains("measurement_time,user_oid");
 	}
 
 }
