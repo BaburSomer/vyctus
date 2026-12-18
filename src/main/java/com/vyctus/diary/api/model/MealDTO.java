@@ -3,25 +3,30 @@ package com.vyctus.diary.api.model;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.Time;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
-import com.vyctus.diary.internal.entity.MealItem;
-
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class MealDTO {
 
 	private UUID                oid;
-	private String              userOid;
+	private UUID                userOid;
 	private String              mealType;
 	private Date                mealDate;
 	private Time                mealTime;
 	private BigDecimal          totalCalories;
 	private String              notes;
-	private final Set<MealItem> mealItems = new HashSet<>();
+	@Builder.Default
+	private List<MealItemDTO>   mealItems = new ArrayList<>();
 
 	/* Audit fields */
 	private Integer version;

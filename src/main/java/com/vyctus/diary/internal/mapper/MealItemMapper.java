@@ -13,7 +13,10 @@ public interface MealItemMapper {
 	@Mapping(target = "createdBy", ignore = true)
 	@Mapping(target = "updated", ignore = true)
 	@Mapping(target = "updatedBy", ignore = true)
+	@Mapping(target = "meal", ignore = true)
+	@Mapping(target = "mealOid", ignore = true)
 	MealItem toEntity(MealItemDTO dto);
 
+	@Mapping(target = "mealOid", source = "meal.oid")
 	MealItemDTO toDto(MealItem entity);
 }

@@ -47,15 +47,14 @@ public class MealItem {
 	private UUID oid;
 
 	@NotNull
-	@NotBlank
 	@Column(name = "meal_oid", length = 36, columnDefinition = "UUID", nullable = false, insertable=false, updatable=false)
-	private String mealOid;
+	private UUID mealOid;
 
 	@Column(name = "recipe_oid", length = 36, columnDefinition = "UUID")
-	private String recipeOid;
+	private UUID recipeOid;
 
 	@Column(name = "food_oid", length = 36, columnDefinition = "UUID")
-	private String foodOid;
+	private UUID foodOid;
 
 	@NotNull
 	@NotBlank

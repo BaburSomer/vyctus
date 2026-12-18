@@ -50,10 +50,8 @@ public class Meal {
 	private UUID oid;
 
 	@NotNull
-	@NotBlank
-	@Size(max = 50)
 	@Column(name = "user_oid", length = 36, columnDefinition = "UUID", updatable = false, nullable = false)
-	private String userOid;
+	private UUID userOid;
 
 	@NotNull
 	@NotBlank
