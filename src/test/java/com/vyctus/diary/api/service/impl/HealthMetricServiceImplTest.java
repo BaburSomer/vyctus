@@ -1,0 +1,204 @@
+/**
+ * @Autor: 	 Babür Somer
+ * @Date:	 21.December 2026
+ * @Version: 1.0
+ *
+ */
+package com.vyctus.diary.api.service.impl;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.vyctus.auth.api.model.UserDTO;
+import com.vyctus.auth.api.service.UserService;
+import com.vyctus.diary.api.exception.UnknownUserException;
+import com.vyctus.diary.api.model.HealthMetricDTO;
+import com.vyctus.diary.internal.entity.HealthMetric;
+import com.vyctus.diary.internal.mapper.HealthMetricMapper;
+import com.vyctus.diary.internal.repository.HealthMetricRepository;
+
+@ExtendWith(MockitoExtension.class)
+class HealthMetricServiceImplTest {
+
+	private static final Timestamp TIME_1 = Timestamp.valueOf(LocalDateTime.of(2026, 12, 20, 7, 30));
+	private static final Timestamp TIME_2 = Timestamp.valueOf(LocalDateTime.of(2026, 12, 21, 7, 30));
+
+	@Mock
+	private HealthMetricRepository repo;
+
+	@Mock
+	private HealthMetricMapper mapper;
+
+	@Mock
+	private UserService userService;
+
+	@InjectMocks
+	private HealthMetricServiceImpl service;
+
+	private UUID userOid;
+	private UserDTO user;
+
+	private HealthMetric metric;
+	private HealthMetricDTO metricDto;
+
+	@BeforeEach
+	void setUp() {
+		this.userOid = UUID.randomUUID();
+
+		this.user = new UserDTO();
+		this.user.setOid(userOid);
+		this.user.setHeight(new BigDecimal("169.3"));
+
+		this.metric = HealthMetric.builder().oid(UUID.randomUUID()).userOid(userOid).measurementTime(TIME_1)
+				.weight(new BigDecimal("72.50")).bmi(new BigDecimal("25.29")).createdBy("The Tester").build();
+		this.metricDto = HealthMetricDTO.builder().oid(metric.getOid()).userOid(userOid).measurementTime(TIME_1)
+				.weight(new BigDecimal("72.50")).bmi(new BigDecimal("25.29")).build();
+	}
+
+	@Test
+	void shouldFindHealthMetricByOid() {
+		when(repo.findById(metric.getOid())).thenReturn(Optional.of(metric));
+		when(mapper.toDto(metric)).thenReturn(metricDto);
+
+		assertThat(service.findHealthMetricByOid(metric.getOid())).contains(metricDto);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenHealthMetricDoesNotExist() {
+		UUID oid = UUID.randomUUID();
+		when(repo.findById(oid)).thenReturn(Optional.empty());
+
+		assertThat(service.findHealthMetricByOid(oid)).isEmpty();
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldRetrieveHealthMetricsForUser() {
+		when(repo.retrieveHealthMetricsForUser(userOid)).thenReturn(List.of(metric));
+		when(mapper.toDto(metric)).thenReturn(metricDto);
+
+		assertThat(service.retrieveHealthMetricsForUser(userOid)).containsExactly(metricDto);
+	}
+
+	@Test
+	void shouldReturnEmptyListWhenUserHasNoHealthMetrics() {
+		when(repo.retrieveHealthMetricsForUser(userOid)).thenReturn(List.of());
+
+		assertThat(service.retrieveHealthMetricsForUser(userOid)).isEmpty();
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldRetrieveClosestHealthMetricForUser() {
+		when(repo.retrieveClosestHealthMetricForUser(userOid, TIME_2)).thenReturn(Optional.of(metric));
+		when(mapper.toDto(metric)).thenReturn(metricDto);
+
+		assertThat(service.retrieveClosestHealthMetricForUser(userOid, TIME_2)).contains(metricDto);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenNoClosestHealthMetricExists() {
+		when(repo.retrieveClosestHealthMetricForUser(userOid, TIME_2)).thenReturn(Optional.empty());
+
+		assertThat(service.retrieveClosestHealthMetricForUser(userOid, TIME_2)).isEmpty();
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldInsertHealthMetricWithBmiCalculatedFromWeightAndUserHeight() {
+		HealthMetricDTO input = HealthMetricDTO.builder().userOid(userOid).measurementTime(TIME_1)
+				.weight(new BigDecimal("72.50")).bmi(new BigDecimal("99.99")).build();
+		HealthMetric entity = HealthMetric.builder().userOid(userOid).measurementTime(TIME_1)
+				.weight(new BigDecimal("72.50")).bmi(new BigDecimal("99.99")).build();
+
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mapper.toEntity(input)).thenReturn(entity);
+		when(repo.save(entity)).thenReturn(metric);
+		when(mapper.toDto(metric)).thenReturn(metricDto);
+
+		HealthMetricDTO result = service.insert(input);
+
+		ArgumentCaptor<HealthMetric> saved = ArgumentCaptor.forClass(HealthMetric.class);
+		verify(repo).save(saved.capture());
+		assertThat(saved.getValue().getBmi()).isEqualByComparingTo("25.29");
+		assertThat(result).isEqualTo(metricDto);
+	}
+
+	@Test
+	void shouldThrowUnknownUserExceptionWhenInsertingHealthMetricForUnknownUser() {
+		HealthMetricDTO input = HealthMetricDTO.builder().userOid(userOid).measurementTime(TIME_1)
+				.weight(new BigDecimal("72.50")).build();
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.insert(input))
+				.isInstanceOf(UnknownUserException.class)
+				.hasMessageContaining(userOid.toString());
+
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldUpdateWeightAndMeasurementTimeAndRecalculateBmi() {
+		HealthMetricDTO input = HealthMetricDTO.builder().measurementTime(TIME_2).weight(new BigDecimal("70.00")).build();
+		when(repo.findById(metric.getOid())).thenReturn(Optional.of(metric));
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(repo.save(metric)).thenReturn(metric);
+		when(mapper.toDto(metric)).thenReturn(metricDto);
+
+		Optional<HealthMetricDTO> result = service.update(metric.getOid(), input);
+
+		assertThat(result).contains(metricDto);
+		assertThat(metric.getMeasurementTime()).isEqualTo(TIME_2);
+		assertThat(metric.getWeight()).isEqualByComparingTo("70.00");
+		assertThat(metric.getBmi()).isEqualByComparingTo("24.42");
+		assertThat(metric.getUserOid()).isEqualTo(userOid);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUpdatingNonExistingHealthMetric() {
+		UUID oid = UUID.randomUUID();
+		when(repo.findById(oid)).thenReturn(Optional.empty());
+
+		assertThat(service.update(oid, metricDto)).isEmpty();
+		verify(repo, never()).save(any());
+		verifyNoInteractions(userService);
+	}
+
+	@Test
+	void shouldDeleteHealthMetric() {
+		when(repo.existsById(metric.getOid())).thenReturn(true);
+
+		assertThat(service.deleteByOid(metric.getOid())).isTrue();
+		verify(repo).deleteById(metric.getOid());
+	}
+
+	@Test
+	void shouldReturnFalseWhenDeletingNonExistingHealthMetric() {
+		UUID oid = UUID.randomUUID();
+		when(repo.existsById(oid)).thenReturn(false);
+
+		assertThat(service.deleteByOid(oid)).isFalse();
+		verify(repo, never()).deleteById(any());
+	}
+
+}
