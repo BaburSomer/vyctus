@@ -1,0 +1,303 @@
+/**
+ * @Autor: 	 Babür Somer
+ * @Date:	 21.December 2026
+ * @Version: 1.0
+ *
+ */
+package com.vyctus.diary.api.service.impl;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.sql.Time;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.vyctus.auth.api.model.UserDTO;
+import com.vyctus.auth.api.service.UserService;
+import com.vyctus.diary.api.exception.InvalidMealTypeException;
+import com.vyctus.diary.api.exception.UnknownUserException;
+import com.vyctus.diary.api.model.MealDTO;
+import com.vyctus.diary.api.model.MealItemDTO;
+import com.vyctus.diary.api.service.MealTypeService;
+import com.vyctus.diary.internal.entity.Meal;
+import com.vyctus.diary.internal.entity.MealItem;
+import com.vyctus.diary.internal.mapper.MealItemMapper;
+import com.vyctus.diary.internal.mapper.MealMapper;
+import com.vyctus.diary.internal.repository.MealRepository;
+
+@ExtendWith(MockitoExtension.class)
+class MealServiceImplTest {
+
+	private static final Date DAY   = Date.valueOf(LocalDate.of(2026, 12, 21));
+	private static final Date DAY_2 = Date.valueOf(LocalDate.of(2026, 12, 22));
+	private static final Time NOON  = Time.valueOf(LocalTime.of(12, 30));
+	private static final Time EVENING = Time.valueOf(LocalTime.of(19, 0));
+
+	@Mock
+	private MealRepository repo;
+
+	@Mock
+	private MealMapper mapper;
+
+	@Mock
+	private MealItemMapper itemMapper;
+
+	@Mock
+	private UserService userService;
+
+	@Mock
+	private MealTypeService mealTypeService;
+
+	@InjectMocks
+	private MealServiceImpl service;
+
+	private UUID userOid;
+	private UserDTO user;
+
+	private Meal meal;
+	private MealDTO mealDto;
+
+	@BeforeEach
+	void setUp() {
+		this.userOid = UUID.randomUUID();
+		this.user = new UserDTO();
+		this.user.setOid(userOid);
+
+		this.meal = Meal.builder().oid(UUID.randomUUID()).userOid(userOid).mealType("LUNCH").mealDate(DAY).mealTime(NOON)
+				.totalCalories(new BigDecimal("80.00")).notes("salad").createdBy("The Tester").build();
+		this.meal.addMealItem(item("80.00"));
+		this.mealDto = MealDTO.builder().oid(meal.getOid()).userOid(userOid).mealType("LUNCH").mealDate(DAY).mealTime(NOON)
+				.totalCalories(new BigDecimal("80.00")).notes("salad").build();
+	}
+
+	@Test
+	void shouldFindMealByOid() {
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		assertThat(service.findMealByOid(meal.getOid())).contains(mealDto);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenMealDoesNotExist() {
+		UUID oid = UUID.randomUUID();
+		when(repo.findById(oid)).thenReturn(Optional.empty());
+
+		assertThat(service.findMealByOid(oid)).isEmpty();
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldRetrieveMealsForUser() {
+		when(repo.retrieveMealsForUser(userOid)).thenReturn(List.of(meal));
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		assertThat(service.retrieveMealsForUser(userOid)).containsExactly(mealDto);
+	}
+
+	@Test
+	void shouldRetrieveMealsForUserAndDate() {
+		when(repo.retrieveMealsForUserAndDate(userOid, DAY)).thenReturn(List.of(meal));
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		assertThat(service.retrieveMealsForUserAndDate(userOid, DAY)).containsExactly(mealDto);
+	}
+
+	@Test
+	void shouldReturnEmptyListWhenUserHasNoMealsOnDate() {
+		when(repo.retrieveMealsForUserAndDate(userOid, DAY_2)).thenReturn(List.of());
+
+		assertThat(service.retrieveMealsForUserAndDate(userOid, DAY_2)).isEmpty();
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldInsertMealWithTotalCaloriesCalculatedFromItems() {
+		MealDTO input = MealDTO.builder().userOid(userOid).mealType("BREAKFAST").mealDate(DAY).mealTime(NOON)
+				.totalCalories(new BigDecimal("999.00")).mealItems(List.of(itemDto("80.00"), itemDto("150.00"))).build();
+		Meal entity = Meal.builder().userOid(userOid).mealType("BREAKFAST").mealDate(DAY).mealTime(NOON)
+				.totalCalories(new BigDecimal("999.00")).build();
+		entity.addMealItem(item("80.00"));
+		entity.addMealItem(item("150.00"));
+
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mealTypeService.isValidMealType("BREAKFAST")).thenReturn(true);
+		when(mapper.toEntity(input)).thenReturn(entity);
+		when(repo.save(entity)).thenReturn(entity);
+		when(mapper.toDto(entity)).thenReturn(mealDto);
+
+		MealDTO result = service.insert(input);
+
+		ArgumentCaptor<Meal> saved = ArgumentCaptor.forClass(Meal.class);
+		verify(repo).save(saved.capture());
+		assertThat(saved.getValue().getTotalCalories()).isEqualByComparingTo("230.00");
+		assertThat(result).isEqualTo(mealDto);
+	}
+
+	@Test
+	void shouldInsertMealWithoutItemsWithZeroTotalCalories() {
+		MealDTO input = MealDTO.builder().userOid(userOid).mealType("SNACK").mealDate(DAY).mealTime(NOON).build();
+		Meal entity = Meal.builder().userOid(userOid).mealType("SNACK").mealDate(DAY).mealTime(NOON).build();
+
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mealTypeService.isValidMealType("SNACK")).thenReturn(true);
+		when(mapper.toEntity(input)).thenReturn(entity);
+		when(repo.save(entity)).thenReturn(entity);
+		when(mapper.toDto(entity)).thenReturn(mealDto);
+
+		service.insert(input);
+
+		assertThat(entity.getTotalCalories()).isEqualByComparingTo("0");
+	}
+
+	@Test
+	void shouldThrowUnknownUserExceptionWhenInsertingMealForUnknownUser() {
+		MealDTO input = MealDTO.builder().userOid(userOid).mealType("LUNCH").mealDate(DAY).mealTime(NOON).build();
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.insert(input))
+				.isInstanceOf(UnknownUserException.class)
+				.hasMessageContaining(userOid.toString());
+
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldThrowInvalidMealTypeExceptionWhenInsertingMealWithUnknownMealType() {
+		MealDTO input = MealDTO.builder().userOid(userOid).mealType("BRUNCH").mealDate(DAY).mealTime(NOON).build();
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mealTypeService.isValidMealType("BRUNCH")).thenReturn(false);
+
+		assertThatThrownBy(() -> service.insert(input))
+				.isInstanceOf(InvalidMealTypeException.class)
+				.hasMessageContaining("BRUNCH");
+
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldUpdateMealAndReplaceItemsAndRecalculateTotalCalories() {
+		MealItemDTO newItemDto1 = itemDto("100.00");
+		MealItemDTO newItemDto2 = itemDto("250.00");
+		MealItem newItem1 = item("100.00");
+		MealItem newItem2 = item("250.00");
+		MealDTO input = MealDTO.builder().mealType("DINNER").mealDate(DAY_2).mealTime(EVENING).notes("pasta")
+				.mealItems(List.of(newItemDto1, newItemDto2)).build();
+
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+		when(itemMapper.toEntity(newItemDto1)).thenReturn(newItem1);
+		when(itemMapper.toEntity(newItemDto2)).thenReturn(newItem2);
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		Optional<MealDTO> result = service.update(meal.getOid(), input);
+
+		assertThat(result).contains(mealDto);
+		assertThat(meal.getMealType()).isEqualTo("DINNER");
+		assertThat(meal.getMealDate()).isEqualTo(DAY_2);
+		assertThat(meal.getMealTime()).isEqualTo(EVENING);
+		assertThat(meal.getNotes()).isEqualTo("pasta");
+		assertThat(meal.getUserOid()).isEqualTo(userOid);
+		assertThat(meal.getMealItems()).containsExactlyInAnyOrder(newItem1, newItem2);
+		assertThat(meal.getMealItems()).allSatisfy(item -> assertThat(item.getMeal()).isSameAs(meal));
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("350.00");
+	}
+
+	@Test
+	void shouldThrowInvalidMealTypeExceptionWhenUpdatingMealWithUnknownMealType() {
+		MealDTO input = MealDTO.builder().mealType("BRUNCH").mealDate(DAY).mealTime(NOON).build();
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("BRUNCH")).thenReturn(false);
+
+		assertThatThrownBy(() -> service.update(meal.getOid(), input)).isInstanceOf(InvalidMealTypeException.class);
+
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUpdatingNonExistingMeal() {
+		UUID oid = UUID.randomUUID();
+		when(repo.findById(oid)).thenReturn(Optional.empty());
+
+		assertThat(service.update(oid, mealDto)).isEmpty();
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldPatchOnlyGivenFieldsAndKeepItems() {
+		MealDTO input = MealDTO.builder().notes("salad with olive oil").build();
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		Optional<MealDTO> result = service.patchByOid(meal.getOid(), input);
+
+		assertThat(result).contains(mealDto);
+		assertThat(meal.getNotes()).isEqualTo("salad with olive oil");
+		assertThat(meal.getMealType()).isEqualTo("LUNCH");
+		assertThat(meal.getMealDate()).isEqualTo(DAY);
+		assertThat(meal.getMealTime()).isEqualTo(NOON);
+		assertThat(meal.getMealItems()).hasSize(1);
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("80.00");
+		verifyNoInteractions(mealTypeService);
+	}
+
+	@Test
+	void shouldThrowInvalidMealTypeExceptionWhenPatchingMealWithUnknownMealType() {
+		MealDTO input = MealDTO.builder().mealType("BRUNCH").build();
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("BRUNCH")).thenReturn(false);
+
+		assertThatThrownBy(() -> service.patchByOid(meal.getOid(), input)).isInstanceOf(InvalidMealTypeException.class);
+
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldDeleteMeal() {
+		when(repo.existsById(meal.getOid())).thenReturn(true);
+
+		assertThat(service.deleteByOid(meal.getOid())).isTrue();
+		verify(repo).deleteById(meal.getOid());
+	}
+
+	@Test
+	void shouldReturnFalseWhenDeletingNonExistingMeal() {
+		UUID oid = UUID.randomUUID();
+		when(repo.existsById(oid)).thenReturn(false);
+
+		assertThat(service.deleteByOid(oid)).isFalse();
+		verify(repo, never()).deleteById(any());
+	}
+
+	private static MealItem item(String calories) {
+		return MealItem.builder().oid(UUID.randomUUID()).foodOid(UUID.randomUUID()).unit("g").amount(new BigDecimal("100.00"))
+				.calories(new BigDecimal(calories)).build();
+	}
+
+	private static MealItemDTO itemDto(String calories) {
+		return MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("g").amount(new BigDecimal("100.00"))
+				.calories(new BigDecimal(calories)).build();
+	}
+
+}
