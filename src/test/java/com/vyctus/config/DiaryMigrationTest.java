@@ -7,6 +7,7 @@
 package com.vyctus.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -14,7 +15,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
@@ -82,6 +85,38 @@ class DiaryMigrationTest {
 		List<String> uniqueColumnSets = jdbcTemplate.queryForList(HEALTH_METRICS_UNIQUE_COLUMNS_QUERY, String.class);
 
 		assertThat(uniqueColumnSets).contains("measurement_time,user_oid");
+	}
+
+	@Test
+	void shouldLimitMealTypeKeyColumnsTo50Characters() {
+		List<String> columns = jdbcTemplate.queryForList("""
+				SELECT table_name || '.' || column_name || ' ' || data_type || '(' || character_maximum_length || ')'
+				FROM information_schema.columns
+				WHERE table_schema = 'diary'
+				  AND ((table_name = 'meal_types' AND column_name IN ('name', 'description'))
+				    OR (table_name = 'meals' AND column_name = 'meal_type'))
+				""", String.class);
+
+		assertThat(columns).containsExactlyInAnyOrder(
+				"meal_types.name character varying(50)",
+				"meal_types.description character varying(50)",
+				"meals.meal_type character varying(50)");
+	}
+
+	@Test
+	@Transactional
+	void shouldRejectMealTypeNameNotInUpperSnakeCase() {
+		assertThatThrownBy(() -> jdbcTemplate.update(
+				"INSERT INTO diary.meal_types(name, description) VALUES ('second breakfast', 'DESCR_SECOND_BREAKFAST')"))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	@Transactional
+	void shouldRejectMealTypeDescriptionNotInUpperSnakeCase() {
+		assertThatThrownBy(() -> jdbcTemplate.update(
+				"INSERT INTO diary.meal_types(name, description) VALUES ('SECOND_BREAKFAST', 'Second-Breakfast')"))
+				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
 }

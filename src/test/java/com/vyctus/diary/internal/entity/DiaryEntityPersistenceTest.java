@@ -107,6 +107,28 @@ class DiaryEntityPersistenceTest {
 		assertThatThrownBy(() -> em.persistAndFlush(mealType)).isInstanceOf(ConstraintViolationException.class);
 	}
 
+	@Test
+	void shouldPersistMealTypeWithUpperSnakeCaseKeys() {
+		em.persistAndFlush(MealType.builder().name("SECOND_BREAKFAST").description("DESCR_SECOND_BREAKFAST").build());
+		em.clear();
+
+		assertThat(em.find(MealType.class, "SECOND_BREAKFAST").getDescription()).isEqualTo("DESCR_SECOND_BREAKFAST");
+	}
+
+	@Test
+	void shouldRejectMealTypeNameNotInUpperSnakeCase() {
+		MealType mealType = MealType.builder().name("second breakfast").description("DESCR_SECOND_BREAKFAST").build();
+
+		assertThatThrownBy(() -> em.persistAndFlush(mealType)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@Test
+	void shouldRejectMealTypeDescriptionNotInUpperSnakeCase() {
+		MealType mealType = MealType.builder().name("SECOND_BREAKFAST").description("Second-Breakfast").build();
+
+		assertThatThrownBy(() -> em.persistAndFlush(mealType)).isInstanceOf(ConstraintViolationException.class);
+	}
+
 	private Meal newMeal(UUID userOid, String mealType) {
 		return Meal.builder().userOid(userOid).mealType(mealType).mealDate(MEAL_DATE).mealTime(MEAL_TIME)
 				.totalCalories(new BigDecimal("230.00")).createdBy("The Tester").build();
