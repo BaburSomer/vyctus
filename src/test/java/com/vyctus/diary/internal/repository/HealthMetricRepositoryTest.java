@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -92,6 +93,81 @@ class HealthMetricRepositoryTest {
 
 		assertThatThrownBy(() -> repo.saveAndFlush(newMetric(user1, TIME_1, "72.40")))
 				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void shouldRetrieveClosestHealthMetricForUserWhenClosestIsBefore() {
+		saveThreeMetricsOfUser1AndOneOfUser2();
+
+		Optional<HealthMetric> closest = repo.retrieveClosestHealthMetricForUser(user1, at(2026, 12, 20, 10, 0));
+
+		assertThat(closest).map(HealthMetric::getMeasurementTime).contains(TIME_2);
+	}
+
+	@Test
+	void shouldRetrieveClosestHealthMetricForUserWhenClosestIsAfter() {
+		saveThreeMetricsOfUser1AndOneOfUser2();
+
+		Optional<HealthMetric> closest = repo.retrieveClosestHealthMetricForUser(user1, at(2026, 12, 21, 1, 0));
+
+		assertThat(closest).map(HealthMetric::getMeasurementTime).contains(TIME_3);
+	}
+
+	@Test
+	void shouldRetrieveClosestHealthMetricForUserWhenTimeMatchesExactly() {
+		saveThreeMetricsOfUser1AndOneOfUser2();
+
+		Optional<HealthMetric> closest = repo.retrieveClosestHealthMetricForUser(user1, TIME_1);
+
+		assertThat(closest).map(HealthMetric::getMeasurementTime).contains(TIME_1);
+	}
+
+	@Test
+	void shouldRetrieveClosestHealthMetricForUserOutsideTheMeasuredRange() {
+		saveThreeMetricsOfUser1AndOneOfUser2();
+
+		assertThat(repo.retrieveClosestHealthMetricForUser(user1, at(2026, 1, 1, 0, 0)))
+				.map(HealthMetric::getMeasurementTime).contains(TIME_1);
+		assertThat(repo.retrieveClosestHealthMetricForUser(user1, at(2027, 6, 1, 0, 0)))
+				.map(HealthMetric::getMeasurementTime).contains(TIME_3);
+	}
+
+	@Test
+	void shouldRetrieveEarlierHealthMetricWhenTwoAreEquallyClose() {
+		saveThreeMetricsOfUser1AndOneOfUser2();
+
+		Optional<HealthMetric> closest = repo.retrieveClosestHealthMetricForUser(user1, at(2026, 12, 20, 19, 30));
+
+		assertThat(closest).map(HealthMetric::getMeasurementTime).contains(TIME_2);
+	}
+
+	@Test
+	void shouldIgnoreHealthMetricsOfOtherUsersWhenRetrievingClosest() {
+		repo.saveAndFlush(newMetric(user1, TIME_1, "72.50"));
+		repo.saveAndFlush(newMetric(user2, TIME_2, "80.00"));
+
+		Optional<HealthMetric> closest = repo.retrieveClosestHealthMetricForUser(user1, TIME_2);
+
+		assertThat(closest).map(HealthMetric::getUserOid).contains(user1);
+		assertThat(closest).map(HealthMetric::getMeasurementTime).contains(TIME_1);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUserHasNoHealthMetricToBeClosest() {
+		repo.saveAndFlush(newMetric(user1, TIME_1, "72.50"));
+
+		assertThat(repo.retrieveClosestHealthMetricForUser(user2, TIME_1)).isEmpty();
+	}
+
+	private void saveThreeMetricsOfUser1AndOneOfUser2() {
+		repo.saveAndFlush(newMetric(user1, TIME_1, "73.00"));
+		repo.saveAndFlush(newMetric(user1, TIME_2, "72.50"));
+		repo.saveAndFlush(newMetric(user1, TIME_3, "72.00"));
+		repo.saveAndFlush(newMetric(user2, at(2026, 12, 20, 10, 0), "80.00"));
+	}
+
+	private static Timestamp at(int year, int month, int day, int hour, int minute) {
+		return Timestamp.valueOf(LocalDateTime.of(year, month, day, hour, minute));
 	}
 
 	private HealthMetric newMetric(UUID userOid, Timestamp measurementTime, String weight) {

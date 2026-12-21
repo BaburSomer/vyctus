@@ -86,6 +86,9 @@ Missing
 - `MealRepository`: `retrieveMealsForUser`, `retrieveMealsForUserAndDate` (explicit `@Query`).
 - `HealthMetricRepository`: `retrieveHealthMetricsForUser` (explicit `@Query`, ordered by
   measurement_time).
+  `retrieveClosestHealthMetricForUser(UUID userOid, Timestamp time)`: the metric whose
+  measurement time is closest to the given time (before or after; tie -> earlier one),
+  `Optional` (user, 2026-12-21).
 - Repository tests with Testcontainers (template: auth repository tests), incl. cascade of
   meal items and the unique rules (meal: user/type/date/time; health metric: user/time).
 
