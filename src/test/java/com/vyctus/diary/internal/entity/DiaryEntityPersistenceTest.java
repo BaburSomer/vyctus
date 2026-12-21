@@ -8,6 +8,7 @@ package com.vyctus.diary.internal.entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -28,6 +29,7 @@ import org.springframework.context.annotation.Import;
 import com.vyctus.config.PostgresTestConfiguration;
 
 import jakarta.persistence.Column;
+import jakarta.validation.ConstraintViolationException;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -99,14 +101,10 @@ class DiaryEntityPersistenceTest {
 	}
 
 	@Test
-	void shouldPersistMealTypeWithLongNameAndDescription() {
-		String name = "N".repeat(100);
-		String description = "D".repeat(300);
+	void shouldRejectMealTypeKeyLongerThan50Characters() {
+		MealType mealType = MealType.builder().name("N".repeat(51)).description("DESCR_N").build();
 
-		em.persistAndFlush(MealType.builder().name(name).description(description).build());
-		em.clear();
-
-		assertThat(em.find(MealType.class, name).getDescription()).isEqualTo(description);
+		assertThatThrownBy(() -> em.persistAndFlush(mealType)).isInstanceOf(ConstraintViolationException.class);
 	}
 
 	private Meal newMeal(UUID userOid, String mealType) {

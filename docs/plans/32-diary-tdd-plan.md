@@ -15,8 +15,10 @@ Entities (`diary/internal/entity`)
 - F3 `HealthMetric.measurementTime` still has `unique = true` (dropped in V26).
 - F4 `@ToString` on both sides of Meal <-> MealItem: `toString()` recurses
   (StackOverflowError). Needs `@ToString.Exclude` like auth.
-- F5 `MealType.name`/`description`: `@Size(max = 50)`, `length = 50`; columns are
-  `varchar(100)` and `text`.
+- F5 `MealType.name` and `description` are i18n keys (translations in localization):
+  max 50 characters, always UPPER_SNAKE_CASE (user, 2026-12-21). The entity (50) is right;
+  the schema is wrong (`meal_types.name varchar(100)`, `description text`,
+  `meals.meal_type varchar(100)`). No case rule anywhere yet.
 - F6 `Meal.mealType` is `updatable = false`; changing the meal type of a meal is not possible.
 
 DTOs (`diary/api/model`)
@@ -97,7 +99,13 @@ Missing
    0b. Entity persistence smoke tests (`@DataJpaTest`, Testcontainers) via `TestEntityManager`:
        persist and reload a meal with items and a health metric; `toString()` does not recurse;
        two users can store a health metric at the same measurement time.
-       RED: F2–F6. GREEN: entity annotation fixes. Last commit closes #41.
+       RED: F2–F6. GREEN: entity annotation fixes.
+   0c. i18n keys of MealType: `@Pattern` UPPER_SNAKE_CASE on `name` and `description`
+       (entity test) and migration `V27__restrict_meal_type_keys.sql`:
+       `meal_types.name`, `meal_types.description`, `meals.meal_type` -> `varchar(50)`,
+       CHECK constraints for UPPER_SNAKE_CASE on `meal_types` (DiaryMigrationTest).
+       CLAUDE.md rule: i18n keys are UPPER_SNAKE_CASE, max 50 characters.
+       Last commit closes #41.
 1. #16 repositories: `MealTypeRepository`, `MealRepository` (incl. cascade of items and the
    unique rule user/type/date/time), `HealthMetricRepository` (unique rule user/time).
    One RED + GREEN per repository; last commit closes #16.

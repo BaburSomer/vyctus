@@ -9,10 +9,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
-import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -45,7 +43,6 @@ public class Meal {
 	@Id
 	@GeneratedValue(generator = "UUID")
 	@UuidGenerator
-	@JdbcTypeCode(SqlTypes.CHAR)
 	@Column(name = "oid", length = 36, columnDefinition = "UUID", updatable = false, nullable = false)
 	private UUID oid;
 
@@ -56,27 +53,25 @@ public class Meal {
 	@NotNull
 	@NotBlank
 	@Size(max = 100)
-	@Column(name = "meal_type", updatable = false, nullable = false)
+	@Column(name = "meal_type", nullable = false)
 	private String mealType;
 
 	@NotNull
-	@NotBlank
 	@Column(name = "meal_date", nullable = false)
 	private Date mealDate;
 
 	@NotNull
-	@NotBlank
 	@Column(name = "meal_time", nullable = false)
 	private Time mealTime;
 
 	@NotNull
-	@NotBlank
 	@Column(name = "total_calories", nullable = false)
 	private BigDecimal totalCalories;
 
 	@Column(name = "notes")
 	private String notes;
 
+	@ToString.Exclude
 	@OneToMany(mappedBy = "meal", cascade = CascadeType.ALL, orphanRemoval = true)
 	private final Set<MealItem> mealItems = new HashSet<>();
 
@@ -94,7 +89,6 @@ public class Meal {
 	@Version
 	private Integer version;
 
-	@NotNull
 	@CreationTimestamp
 	private Timestamp created;
 

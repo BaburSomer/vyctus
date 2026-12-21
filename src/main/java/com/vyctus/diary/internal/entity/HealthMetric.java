@@ -5,10 +5,8 @@ import java.sql.Timestamp;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
-import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -40,7 +38,6 @@ public class HealthMetric {
 	@Id
 	@GeneratedValue(generator = "UUID")
 	@UuidGenerator
-	@JdbcTypeCode(SqlTypes.CHAR)
 	@Column(name = "oid", length = 36, columnDefinition = "UUID", updatable = false, nullable = false)
 	private UUID oid;
 
@@ -49,17 +46,14 @@ public class HealthMetric {
 	private UUID userOid;
 
 	@NotNull
-	@NotBlank
-	@Column(name = "measurement_time", nullable = false, unique = true)
+	@Column(name = "measurement_time", nullable = false)
 	private Timestamp measurementTime;
 
 	@NotNull
-	@NotBlank
 	@Column(name = "weight", precision = 6, scale = 2, nullable = false)
 	private BigDecimal weight;
 
 	@NotNull
-	@NotBlank
 	@Column(name = "bmi", precision = 6, scale = 2, nullable = false)
 	private BigDecimal bmi;
 
@@ -67,7 +61,6 @@ public class HealthMetric {
 	@Version
 	private Integer version;
 
-	@NotNull
 	@CreationTimestamp
 	private Timestamp created;
 

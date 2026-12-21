@@ -5,10 +5,8 @@ import java.sql.Timestamp;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
-import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -42,11 +40,9 @@ public class MealItem {
 	@Id
 	@GeneratedValue(generator = "UUID")
 	@UuidGenerator
-	@JdbcTypeCode(SqlTypes.CHAR)
 	@Column(name = "oid", length = 36, columnDefinition = "UUID", updatable = false, nullable = false)
 	private UUID oid;
 
-	@NotNull
 	@Column(name = "meal_oid", length = 36, columnDefinition = "UUID", nullable = false, insertable=false, updatable=false)
 	private UUID mealOid;
 
@@ -62,7 +58,6 @@ public class MealItem {
 	private String unit;
 
 	@NotNull
-	@NotBlank
 	@Column(name = "amount", precision = 6, scale = 2, nullable = false)
 	private BigDecimal amount;
 
@@ -70,10 +65,16 @@ public class MealItem {
 	private String amountSource;
 
 	@NotNull
-	@NotBlank
 	@Column(name = "calories", nullable = false)
 	private BigDecimal calories;
 
+	@ToString.Exclude
+	/*
+	* Lazy relationship. The `meal` field uses `FetchType.LAZY`. If the `toString()` method of an item is called after 
+	* the session has closed (for example, in a log entry), Hibernate attempts to initialize the proxy. This throws a 
+	* `LazyInitializationException`; if the session is still open, it triggers an additional query. The same applies to the
+	* `mealItems` collection.
+	*/
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "meal_oid", nullable = false)
 	private Meal meal;
@@ -82,7 +83,6 @@ public class MealItem {
 	@Version
 	private Integer version;
 
-	@NotNull
 	@CreationTimestamp
 	private Timestamp created;
 
