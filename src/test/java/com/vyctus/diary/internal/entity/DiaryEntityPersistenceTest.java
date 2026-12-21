@@ -1,0 +1,122 @@
+/**
+ * @Autor: 	 Babür Somer
+ * @Date:	 21.December 2026
+ * @Version: 1.0
+ *
+ */
+package com.vyctus.diary.internal.entity;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
+
+import com.vyctus.config.PostgresTestConfiguration;
+
+import jakarta.persistence.Column;
+
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(PostgresTestConfiguration.class)
+class DiaryEntityPersistenceTest {
+
+	private static final Date      MEAL_DATE        = Date.valueOf(LocalDate.of(2026, 12, 21));
+	private static final Time      MEAL_TIME        = Time.valueOf(LocalTime.of(8, 0));
+	private static final Timestamp MEASUREMENT_TIME = Timestamp.valueOf(LocalDateTime.of(2026, 12, 21, 7, 30));
+
+	@Autowired
+	private TestEntityManager em;
+
+	@Test
+	void shouldPersistMealWithItems() {
+		Meal meal = newMeal(UUID.randomUUID(), "BREAKFAST");
+		meal.addMealItem(newFoodItem("g", "50.00", "80.00"));
+		meal.addMealItem(newFoodItem("piece", "2.00", "150.00"));
+
+		UUID oid = em.persistFlushFind(meal).getOid();
+		em.clear();
+
+		Meal found = em.find(Meal.class, oid);
+		assertThat(found.getMealItems()).hasSize(2);
+		assertThat(found.getMealItems()).extracting(MealItem::getMealOid).containsOnly(oid);
+		assertThat(found.getTotalCalories()).isEqualByComparingTo("230.00");
+	}
+
+	@Test
+	void shouldUpdateMealType() {
+		Meal meal = em.persistFlushFind(newMeal(UUID.randomUUID(), "BREAKFAST"));
+
+		meal.setMealType("LUNCH");
+		em.flush();
+		em.clear();
+
+		assertThat(em.find(Meal.class, meal.getOid()).getMealType()).isEqualTo("LUNCH");
+	}
+
+	@Test
+	void shouldNotRecurseInToStringOfMealAndMealItem() {
+		Meal meal = newMeal(UUID.randomUUID(), "DINNER");
+		MealItem item = newFoodItem("g", "100.00", "120.00");
+		meal.addMealItem(item);
+
+		assertThatCode(meal::toString).doesNotThrowAnyException();
+		assertThatCode(item::toString).doesNotThrowAnyException();
+	}
+
+	@Test
+	void shouldPersistHealthMetric() {
+		UUID userOid = UUID.randomUUID();
+		HealthMetric metric = HealthMetric.builder().userOid(userOid).measurementTime(MEASUREMENT_TIME)
+				.weight(new BigDecimal("72.50")).bmi(new BigDecimal("25.30")).createdBy("The Tester").build();
+
+		UUID oid = em.persistFlushFind(metric).getOid();
+		em.clear();
+
+		HealthMetric found = em.find(HealthMetric.class, oid);
+		assertThat(found.getUserOid()).isEqualTo(userOid);
+		assertThat(found.getWeight()).isEqualByComparingTo("72.50");
+	}
+
+	@Test
+	void shouldNotDeclareMeasurementTimeAsUniqueColumn() throws NoSuchFieldException {
+		Column column = HealthMetric.class.getDeclaredField("measurementTime").getAnnotation(Column.class);
+
+		assertThat(column.unique()).isFalse();
+	}
+
+	@Test
+	void shouldPersistMealTypeWithLongNameAndDescription() {
+		String name = "N".repeat(100);
+		String description = "D".repeat(300);
+
+		em.persistAndFlush(MealType.builder().name(name).description(description).build());
+		em.clear();
+
+		assertThat(em.find(MealType.class, name).getDescription()).isEqualTo(description);
+	}
+
+	private Meal newMeal(UUID userOid, String mealType) {
+		return Meal.builder().userOid(userOid).mealType(mealType).mealDate(MEAL_DATE).mealTime(MEAL_TIME)
+				.totalCalories(new BigDecimal("230.00")).createdBy("The Tester").build();
+	}
+
+	private MealItem newFoodItem(String unit, String amount, String calories) {
+		return MealItem.builder().foodOid(UUID.randomUUID()).unit(unit).amount(new BigDecimal(amount))
+				.calories(new BigDecimal(calories)).createdBy("The Tester").build();
+	}
+
+}
