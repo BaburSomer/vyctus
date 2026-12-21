@@ -52,8 +52,8 @@ public class Meal {
 
 	@NotNull
 	@NotBlank
-	@Size(max = 100)
-	@Column(name = "meal_type", nullable = false)
+	@Size(max = 50)
+	@Column(name = "meal_type", length = 50, nullable = false)
 	private String mealType;
 
 	@NotNull

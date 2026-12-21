@@ -91,6 +91,14 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - If a feature that edits translations at runtime (e.g. an admin UI) is added
   later, add at least version and updated_by with a new migration.
 
+## i18n keys
+- A column that holds a translation key (e.g. diary.meal_types.name and description,
+  translated in localization.translations) is varchar(50) and UPPER_SNAKE_CASE:
+  ^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$ (e.g. BREAKFAST, DESCR_BREAKFAST).
+- Enforce it twice: @Size(max = 50) + @Pattern on the entity field, and a CHECK
+  constraint in the migration, because reference data is loaded by Flyway and
+  does not pass through the services.
+
 ## Service method naming
 - list...      : returns a list without parameters (e.g. listLocales()).
 - find...      : returns a single item for a given oid or primary key
