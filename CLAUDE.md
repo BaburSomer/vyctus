@@ -59,8 +59,9 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
     diary.meal_items.recipe_oid   -> recipe.recipes
     diary.meal_items.food_oid     -> nutrition.foods
     diary.meal_items.unit         -> nutrition.units
-  These columns are now plain references. Their validation belongs in the diary
-  service layer, which does not exist yet.
+  These columns are now plain references, validated in the diary service layer:
+  user_oid through auth UserService (UnknownUserException); food_oid, unit and
+  recipe_oid through the nutrition and recipe api services in GitHub issue #43.
 - Migration tests must assert that no cross-schema foreign key exists, by querying
   information_schema.table_constraints, key_column_usage and constraint_column_usage.
 
