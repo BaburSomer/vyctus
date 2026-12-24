@@ -98,7 +98,7 @@ class LocalizationMigrationTest {
 		Integer translations = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM localization.translations", Integer.class);
 
 		assertThat(locales).isEqualTo(3);
-		assertThat(translations).isEqualTo(156);
+		assertThat(translations).isEqualTo(246);
 	}
 
 	@Test
@@ -137,6 +137,8 @@ class LocalizationMigrationTest {
 				WITH reference_keys AS (
 				    SELECT name AS key FROM diary.meal_types
 				    UNION SELECT description FROM diary.meal_types
+				    UNION SELECT name FROM nutrition.unit_types
+				    UNION SELECT description FROM nutrition.unit_types
 				    UNION SELECT name FROM nutrition.units
 				    UNION SELECT description FROM nutrition.units
 				    UNION SELECT name FROM nutrition.preparation_states
