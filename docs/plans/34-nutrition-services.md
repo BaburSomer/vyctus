@@ -72,6 +72,14 @@ Migration V29 (`V29__restrict_nutrition_reference_keys.sql`)
   the foreign keys). The services validate them through UnitService, FoodCategoryService and PreparationStateService.
 - Food -> FoodNutritionProfile is a JPA aggregate (`@OneToMany(mappedBy = "food", cascade = ALL, orphanRemoval = true)`).
   Unit conversions stay a separate table and repository; FoodService reads and writes them together with the food.
+- isValid... of the reference data services and isValidFood accept only existing AND enabled entries.
+- FoodService.update replaces profiles (merged by preparation state) and conversions; it deletes the old conversions
+  and flushes first, because conversions reference the profiles. patchByOid changes only the non-null fields of the
+  food itself (category validated); profiles and conversions change through update.
+- NutritionCalculationService.convert does not check that the food exists (generic conversions need no food);
+  calculateNutrition does (UnknownFoodException). Disabled foods and units can still be calculated (old meals).
+- Step 2d had no RED: the @Service annotations came with the GREEN steps 2a-2c, so NutritionServiceBeanTest
+  (beans + food aggregate end to end against PostgreSQL) passed on its first run.
 
 ## Steps (each RED and GREEN a separate commit)
 0a. Entities + V29: NutritionMigrationTest additions, NutritionEntityPersistenceTest additions (Food, profiles,
