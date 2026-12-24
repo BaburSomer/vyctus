@@ -27,9 +27,8 @@ public class FoodNutritionProfileMapper {
         ));
 
         profile.setFood(food);
-        profile.setPreparationState(preparationState);
         profile.setRefAmount(dto.getRefAmount());
-        profile.setRefUnit(referenceUnit);
+        profile.setRefUnit(referenceUnit.getName());
         profile.setCalories(dto.getCalories());
         profile.setProteins(dto.getProteins());
         profile.setCarbs(dto.getCarbs());
@@ -44,9 +43,9 @@ public class FoodNutritionProfileMapper {
 
         return new FoodNutritionProfileDTO(
             profile.getFood().getOid(),
-            profile.getPreparationState().getName(),
+            profile.getId().getPrepState(),
             profile.getRefAmount(),
-            profile.getRefUnit().getName(),
+            profile.getRefUnit(),
             profile.getCalories(),
             profile.getProteins(),
             profile.getCarbs(),

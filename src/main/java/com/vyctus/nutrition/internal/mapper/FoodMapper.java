@@ -11,7 +11,7 @@ import com.vyctus.nutrition.internal.entity.FoodCategory;
 public class FoodMapper {
 
 	public FoodDTO toDTO(Food food) {
-		return new FoodDTO(food.getOid(), food.getCategory().getName(), food.getName(), food.getDescription(), food.getVersion());
+		return new FoodDTO(food.getOid(), food.getFoodCategory(), food.getName(), food.getDescription(), food.getVersion());
 	}
 
 	public Food toEntity(FoodCreationDTO dto, FoodCategory foodCategory) {
@@ -19,7 +19,7 @@ public class FoodMapper {
 
 		food.setName(dto.getName());
 		food.setDescription(dto.getDescription());
-		food.setCategory(foodCategory);
+		food.setFoodCategory(foodCategory.getName());
 
 		return food;
 	}

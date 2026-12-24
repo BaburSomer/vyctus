@@ -24,7 +24,7 @@ public class FoodNutritionProfileId implements Serializable {
 	@Column(name = "food_oid", nullable = false)
 	private UUID foodOid;
 
-	@Column(name = "preparation_state", length = 100, nullable = false)
+	@Column(name = "preparation_state", length = 50, nullable = false)
 	private String prepState;
 
 }
