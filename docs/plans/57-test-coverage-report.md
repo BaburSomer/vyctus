@@ -20,7 +20,7 @@ Every `./mvnw test` writes a coverage report, and every CI run shows the numbers
     path `target/site/jacoco/`, retention 14 days.
 - README: a short "Test coverage" section (where the local report is, where to find it in Actions).
 
-## Decisions (open)
+## Decisions (accepted 2026-12-24)
 - D1 Report in the `test` phase (recommended, matches the issue and `./mvnw test` in CLAUDE.md),
   or only in `verify`.
 - D2 Exclude Lombok-generated code through `lombok.config` (recommended), or count it.
