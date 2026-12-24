@@ -1,5 +1,8 @@
 package com.vyctus.nutrition.internal.entity;
 
+import com.vyctus.common.audit.AuditFieldsListener;
+import com.vyctus.common.audit.Auditable;
+
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 
@@ -9,6 +12,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import jakarta.validation.constraints.DecimalMin;
@@ -33,8 +37,9 @@ import lombok.ToString;
 @NoArgsConstructor
 @Builder
 @Entity
+@EntityListeners(AuditFieldsListener.class)
 @Table(name = "food_unit_conversions", schema = "nutrition")
-public class FoodUnitConversion {
+public class FoodUnitConversion implements Auditable {
 
 	@EmbeddedId
 	private FoodUnitConversionId id;

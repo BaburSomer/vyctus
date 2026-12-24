@@ -1,5 +1,8 @@
 package com.vyctus.diary.internal.entity;
 
+import com.vyctus.common.audit.AuditFieldsListener;
+import com.vyctus.common.audit.Auditable;
+
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.UUID;
@@ -10,6 +13,7 @@ import org.hibernate.annotations.UuidGenerator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -31,9 +35,10 @@ import lombok.ToString;
 @AllArgsConstructor
 @Builder
 @Entity
+@EntityListeners(AuditFieldsListener.class)
 @Table(name = "health_metrics", schema = "diary")
 
-public class HealthMetric {
+public class HealthMetric implements Auditable {
 
 	@Id
 	@GeneratedValue(generator = "UUID")

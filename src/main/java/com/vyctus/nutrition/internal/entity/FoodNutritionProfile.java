@@ -1,5 +1,8 @@
 package com.vyctus.nutrition.internal.entity;
 
+import com.vyctus.common.audit.AuditFieldsListener;
+import com.vyctus.common.audit.Auditable;
+
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 
@@ -9,6 +12,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -33,8 +37,9 @@ import lombok.ToString;
 @NoArgsConstructor
 @Builder
 @Entity
+@EntityListeners(AuditFieldsListener.class)
 @Table(name = "food_nutrition_profiles", schema = "nutrition")
-public class FoodNutritionProfile {
+public class FoodNutritionProfile implements Auditable {
 
 	@EmbeddedId
 	private FoodNutritionProfileId id;

@@ -100,6 +100,15 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   constraint in the migration, because reference data is loaded by Flyway and
   does not pass through the services.
 
+## Audit fields
+- Entities with created_by / updated_by implement com.vyctus.common.audit.Auditable and
+  carry @EntityListeners(AuditFieldsListener.class) (GitHub issue #54).
+- AuditFieldsListener fills createdBy on insert and updatedBy on update with the current
+  auditor (AuditorAware bean, "system" until there is authentication) when the field is
+  empty; an explicit value is kept. DTOs do not carry createdBy / updatedBy.
+- Shared code that belongs to no module lives in com.vyctus.common (no schema).
+- AuditedEntitiesTest fails when a new audited entity misses the interface or the listener.
+
 ## Service method naming
 - list...      : returns a list without parameters (e.g. listLocales()).
 - find...      : returns a single item for a given oid or primary key
