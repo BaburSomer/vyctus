@@ -92,6 +92,8 @@ convert(food, preparationState, amount, fromUnit, toUnit):
 2. Entities, DTOs, mappers: `UnitType` (new), `Unit` (unitType, toBaseFactor, 50 + @Pattern),
    `FoodUnitConversion` + `FoodUnitConversionId` (new); DTOs and MapStruct mappers with mapper tests;
    `NutritionEntityPersistenceTest` (TestEntityManager) -> GREEN.
-3. Repositories: `UnitTypeRepository`, `UnitRepository`, `FoodUnitConversionRepository`
-   (`retrieveConversionsForFood(UUID foodOid)` with @Query) + tests -> GREEN, closes #42.
+3. Repositories: `UnitTypeRepository`, `UnitRepository` (`retrieveUnitsForUnitType(String unitType)`,
+   ordered by to_base_factor, nulls last, then name), `FoodUnitConversionRepository`
+   (`retrieveConversionsForFood(UUID foodOid)` and `retrieveConversionsForFoodAndPreparationState(UUID, String)`,
+   the lookup of the conversion rule) with @Query + tests -> GREEN, closes #42.
 The UnitConversionService (rule above) goes to #34.
