@@ -1,0 +1,33 @@
+package com.vyctus.nutrition.api.service;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.vyctus.nutrition.api.model.FoodDTO;
+
+/**
+ * Food is the aggregate root of the nutrition module: its nutrition profiles and their unit conversions are
+ * read and written through this service only.
+ */
+public interface FoodService {
+
+	Optional<FoodDTO> findFoodByOid(UUID oid);
+
+	/** Enabled foods of the given category, ordered by name. */
+	List<FoodDTO> retrieveFoodsForCategory(String foodCategory);
+
+	/** true when the food exists and is enabled. */
+	boolean isValidFood(UUID oid);
+
+	FoodDTO insert(FoodDTO food);
+
+	/** Replaces the food, its nutrition profiles and their unit conversions. */
+	Optional<FoodDTO> update(UUID oid, FoodDTO food);
+
+	/** Changes only the non-null fields of the food itself; profiles and conversions change through update. */
+	Optional<FoodDTO> patchByOid(UUID oid, FoodDTO food);
+
+	/** Foods are never deleted (decision D6 of #34); returns false when the food does not exist. */
+	boolean disableByOid(UUID oid);
+}
