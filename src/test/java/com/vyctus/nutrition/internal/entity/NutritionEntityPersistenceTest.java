@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -150,6 +151,13 @@ class NutritionEntityPersistenceTest {
 		assertThatThrownBy(() -> em.persistAndFlush(conversion)).isInstanceOf(ConstraintViolationException.class);
 	}
 
+	/*
+	 * Out of test scope since GitHub issue #54 (docs/plans/54-audit-fields.md, decision A2):
+	 * AuditFieldsListener fills an empty createdBy with the current auditor ("system") before validation,
+	 * so a conversion without createdBy is no longer rejected. Covered by AuditFieldsListenerTest and
+	 * AuditFieldsServiceIntegrationTest. Re-enable or remove when A2 changes (e.g. with authentication).
+	 */
+	@Disabled("Obsolete since #54: AuditFieldsListener fills an empty createdBy (decision A2)")
 	@Test
 	void shouldRejectFoodUnitConversionWithoutCreatedBy() {
 		UUID foodOid = insertFoodWithRawProfile();

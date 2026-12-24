@@ -21,6 +21,10 @@ repositories, so nothing showed it. `updated_by` is never set either.
   Food, FoodNutritionProfile, FoodUnitConversion, Recipe, RecipeIngredient.
 - A5 Shared code lives in `com.vyctus.common` (new package, not a module, no schema): `com.vyctus.common.audit`.
 
+## Disabled tests
+- `NutritionEntityPersistenceTest.shouldRejectFoodUnitConversionWithoutCreatedBy` (#42) is `@Disabled` with a comment
+  (user, 2026-12-24): its expectation contradicts A2. Re-enable or remove when A2 changes.
+
 ## Tests
 1. `common/audit/AuditFieldsListenerTest` (Mockito, no Spring): createdBy set when null / blank, kept when set,
    updatedBy set when null, kept when set, auditor from AuditorAware, fallback to `system` when no bean or empty,
