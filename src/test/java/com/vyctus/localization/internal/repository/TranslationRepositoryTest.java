@@ -96,7 +96,7 @@ class TranslationRepositoryTest {
 	void shouldRetrieveTranslationsForLocale() {
 		List<Translation> translations = repo.retrieveTranslationsForLocale("de");
 
-		assertThat(translations).hasSize(52);
+		assertThat(translations).hasSize(82);
 		assertThat(translations).extracting(t -> t.getId().getLocaleId()).containsOnly("de");
 	}
 
