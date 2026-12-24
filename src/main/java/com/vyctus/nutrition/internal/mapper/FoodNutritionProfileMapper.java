@@ -1,59 +1,28 @@
 package com.vyctus.nutrition.internal.mapper;
 
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-import com.vyctus.nutrition.api.model.FoodNutritionProfileCreationDTO;
 import com.vyctus.nutrition.api.model.FoodNutritionProfileDTO;
-import com.vyctus.nutrition.internal.entity.Food;
 import com.vyctus.nutrition.internal.entity.FoodNutritionProfile;
-import com.vyctus.nutrition.internal.entity.FoodNutritionProfileId;
-import com.vyctus.nutrition.internal.entity.PreparationState;
-import com.vyctus.nutrition.internal.entity.Unit;
 
-@Component
-public class FoodNutritionProfileMapper {
+/**
+ * The unit conversions of a profile are a separate table; FoodService fills FoodNutritionProfileDTO.unitConversions.
+ */
+@Mapper(componentModel = "spring")
+public interface FoodNutritionProfileMapper {
 
-    public FoodNutritionProfile toEntity(
-            FoodNutritionProfileCreationDTO dto,
-            Food food,
-            PreparationState preparationState,
-            Unit referenceUnit) {
+	@Mapping(target = "id.foodOid", source = "foodOid")
+	@Mapping(target = "id.prepState", source = "prepState")
+	@Mapping(target = "food", ignore = true)
+	@Mapping(target = "created", ignore = true)
+	@Mapping(target = "createdBy", ignore = true)
+	@Mapping(target = "updated", ignore = true)
+	@Mapping(target = "updatedBy", ignore = true)
+	FoodNutritionProfile toEntity(FoodNutritionProfileDTO dto);
 
-        FoodNutritionProfile profile = new FoodNutritionProfile();
-
-        profile.setId(new FoodNutritionProfileId(
-            food.getOid(),
-            preparationState.getName()
-        ));
-
-        profile.setFood(food);
-        profile.setPreparationState(preparationState);
-        profile.setRefAmount(dto.getRefAmount());
-        profile.setRefUnit(referenceUnit);
-        profile.setCalories(dto.getCalories());
-        profile.setProteins(dto.getProteins());
-        profile.setCarbs(dto.getCarbs());
-        profile.setFat(dto.getFat());
-        profile.setFiber(dto.getFiber());
-        profile.setDataSource(dto.getDataSource());
-
-        return profile;
-    }
-
-    public FoodNutritionProfileDTO toDTO(FoodNutritionProfile profile) {
-
-        return new FoodNutritionProfileDTO(
-            profile.getFood().getOid(),
-            profile.getPreparationState().getName(),
-            profile.getRefAmount(),
-            profile.getRefUnit().getName(),
-            profile.getCalories(),
-            profile.getProteins(),
-            profile.getCarbs(),
-            profile.getFat(),
-            profile.getFiber(),
-            profile.getDataSource(),
-            profile.getVersion()
-        );
-    }
+	@Mapping(target = "foodOid", source = "id.foodOid")
+	@Mapping(target = "prepState", source = "id.prepState")
+	@Mapping(target = "unitConversions", ignore = true)
+	FoodNutritionProfileDTO toDto(FoodNutritionProfile entity);
 }
