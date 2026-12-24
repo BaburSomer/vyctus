@@ -1,27 +1,27 @@
 package com.vyctus.nutrition.internal.mapper;
 
-import org.springframework.stereotype.Component;
+import org.mapstruct.AfterMapping;
+import org.mapstruct.Builder;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 
-import com.vyctus.nutrition.api.model.FoodCreationDTO;
 import com.vyctus.nutrition.api.model.FoodDTO;
 import com.vyctus.nutrition.internal.entity.Food;
-import com.vyctus.nutrition.internal.entity.FoodCategory;
 
-@Component
-public class FoodMapper {
+@Mapper(componentModel = "spring", uses = FoodNutritionProfileMapper.class, builder = @Builder(disableBuilder = true))
+public interface FoodMapper {
 
-	public FoodDTO toDTO(Food food) {
-		return new FoodDTO(food.getOid(), food.getFoodCategory(), food.getName(), food.getDescription(), food.getVersion());
+	@Mapping(target = "created", ignore = true)
+	@Mapping(target = "createdBy", ignore = true)
+	@Mapping(target = "updated", ignore = true)
+	@Mapping(target = "updatedBy", ignore = true)
+	Food toEntity(FoodDTO dto);
+
+	FoodDTO toDto(Food entity);
+
+	@AfterMapping
+	default void linkNutritionProfiles(@MappingTarget Food food) {
+		food.getNutritionProfiles().forEach(profile -> profile.setFood(food));
 	}
-
-	public Food toEntity(FoodCreationDTO dto, FoodCategory foodCategory) {
-		Food food = new Food();
-
-		food.setName(dto.getName());
-		food.setDescription(dto.getDescription());
-		food.setFoodCategory(foodCategory.getName());
-
-		return food;
-	}
-
 }
