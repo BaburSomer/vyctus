@@ -120,10 +120,22 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - When a decision changes during the work, update the plan in the same commit.
 
 ## Working agreement
-- One layer per task. Small steps.
-- Do not run git commit or git push. I review and commit myself.
+- One GitHub issue per branch and pull request. Inside the issue: one layer per
+  RED/GREEN pair, small steps.
+- Before coding, write or update the plan of the issue (see Plans) and get the open
+  decisions answered by me. If a new decision comes up during the work, stop and ask.
+- Claude works in its own branch claude/<issue>-<topic> (e.g. claude/34-nutrition-services),
+  created from the latest master.
+- Claude commits every RED step and every GREEN step separately (convention below),
+  so the TDD rhythm stays visible in the history. Run the related tests after every
+  step and the full suite before every push.
+- Claude pushes only to its claude/ branch. Never commit or push to master or to my
+  branches, never merge, never force-push or rewrite pushed history.
+- When the issue is done, Claude opens a pull request to master with the plan link,
+  the list of RED/GREEN steps and the test count. CI must be green; Claude fixes
+  failures with new commits on the branch. I review the commits and the CI result
+  and merge.
 - Code, comments, test names and messages in English.
-- After every red or green step, suggest a commit message (see below).
 
 ## Git and GitHub issues
 - Repository: https://github.com/BaburSomer/vyctus (default branch: master)
