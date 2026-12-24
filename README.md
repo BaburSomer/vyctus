@@ -75,6 +75,15 @@ The project follows these architectural and engineering principles:
 - TDD with red-green-refactor cycle.
 - Avoiding premature microservice decomposition.
 
+## Test Coverage
+
+Coverage is measured with JaCoCo on every test run.
+
+- **Locally:** `./mvnw test` writes the report to `target/site/jacoco/index.html` (also `jacoco.xml` and `jacoco.csv`).
+- **CI:** every GitHub Actions run shows a coverage table per module in the run's **Summary** page and attaches the
+  full HTML report as the artifact `coverage-report` (kept for 14 days).
+- Lombok-generated code is not counted (`lombok.config`), and neither is `VyctusApplication`.
+
 ## Project Status
 
 VYCTUS is an evolving personal software project and a practical environment for exploring modern Java enterprise application development.

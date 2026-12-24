@@ -36,6 +36,46 @@ jobs:
           chmod +x mvnw
           ./mvnw -B -ntp test
 
+      - name: Coverage summary
+        if: always()
+        run: |
+          csv=target/site/jacoco/jacoco.csv
+          if [ ! -f "$csv" ]; then
+            echo "No coverage report: the tests did not run to the end." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          awk -F, '
+            function pct(missed, covered) {
+              return (missed + covered) == 0 ? "-" : sprintf("%.1f %%", 100 * covered / (missed + covered))
+            }
+            NR > 1 {
+              split($2, parts, ".")
+              module = parts[3]
+              modules[module] = 1
+              lm[module] += $8; lc[module] += $9; bm[module] += $6; bc[module] += $7
+              tlm += $8; tlc += $9; tbm += $6; tbc += $7
+            }
+            END {
+              print "## Test coverage"
+              print ""
+              print "| Module | Lines | Branches |"
+              print "|---|---:|---:|"
+              for (m in modules) {
+                printf "| %s | %s | %s |\n", m, pct(lm[m], lc[m]), pct(bm[m], bc[m]) | "sort"
+              }
+              close("sort")
+              printf "| **Total** | **%s** | **%s** |\n", pct(tlm, tlc), pct(tbm, tbc)
+            }' "$csv" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload Surefire reports
         if: failure()
         uses: actions/upload-artifact@v7
