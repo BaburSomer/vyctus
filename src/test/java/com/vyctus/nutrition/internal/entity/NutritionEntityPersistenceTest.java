@@ -7,6 +7,7 @@
 package com.vyctus.nutrition.internal.entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
@@ -165,6 +166,138 @@ class NutritionEntityPersistenceTest {
 		conversion.setCreatedBy(null);
 
 		assertThatThrownBy(() -> em.persistAndFlush(conversion)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@Test
+	void shouldPersistFoodWithNutritionProfiles() {
+		Food food = newFood("Rice");
+		food.addNutritionProfile(newProfile("RAW", "100.00", "360.00"));
+		food.addNutritionProfile(newProfile("BOILED", "100.00", "130.00"));
+
+		UUID oid = em.persistFlushFind(food).getOid();
+		em.clear();
+
+		Food found = em.find(Food.class, oid);
+		assertThat(found.getFoodCategory()).isEqualTo("GRAINS_CEREALS");
+		assertThat(found.isEnabled()).isTrue();
+		assertThat(found.getCreatedBy()).isEqualTo("system");
+		assertThat(found.getNutritionProfiles()).extracting(p -> p.getId().getPrepState())
+				.containsExactlyInAnyOrder("RAW", "BOILED");
+		assertThat(found.getNutritionProfiles()).extracting(p -> p.getId().getFoodOid()).containsOnly(oid);
+		assertThat(found.getNutritionProfiles()).extracting(FoodNutritionProfile::getRefUnit).containsOnly("GRAM");
+	}
+
+	@Test
+	void shouldRemoveNutritionProfileFromFood() {
+		Food food = newFood("Rice");
+		food.addNutritionProfile(newProfile("RAW", "100.00", "360.00"));
+		food.addNutritionProfile(newProfile("BOILED", "100.00", "130.00"));
+		Food persisted = em.persistFlushFind(food);
+
+		persisted.removeNutritionProfile(persisted.getNutritionProfiles().stream()
+				.filter(p -> p.getId().getPrepState().equals("RAW")).findFirst().orElseThrow());
+		em.flush();
+		em.clear();
+
+		assertThat(em.find(Food.class, persisted.getOid()).getNutritionProfiles())
+				.extracting(p -> p.getId().getPrepState()).containsExactly("BOILED");
+	}
+
+	@Test
+	void shouldRenameFoodAndStoreAlternateName() {
+		Food food = em.persistFlushFind(newFood("Rice"));
+
+		food.setName("White rice");
+		food.setAlternateName("Pirinç");
+		em.flush();
+		em.clear();
+
+		Food found = em.find(Food.class, food.getOid());
+		assertThat(found.getName()).isEqualTo("White rice");
+		assertThat(found.getAlternateName()).isEqualTo("Pirinç");
+		assertThat(found.getUpdatedBy()).isEqualTo("system");
+	}
+
+	@Test
+	void shouldDisableFood() {
+		Food food = em.persistFlushFind(newFood("Rice"));
+
+		food.setEnabled(false);
+		em.flush();
+		em.clear();
+
+		assertThat(em.find(Food.class, food.getOid()).isEnabled()).isFalse();
+	}
+
+	@Test
+	void shouldPersistNutritionProfileWithoutOptionalNutrients() {
+		Food food = newFood("Rice");
+		FoodNutritionProfile profile = newProfile("RAW", "100.00", "360.00");
+		food.addNutritionProfile(profile);
+
+		Food found = em.persistFlushFind(food);
+
+		FoodNutritionProfile stored = found.getNutritionProfiles().get(0);
+		assertThat(stored.getProteins()).isNull();
+		assertThat(stored.getCarbs()).isNull();
+		assertThat(stored.getFat()).isNull();
+		assertThat(stored.getFiber()).isNull();
+	}
+
+	@Test
+	void shouldRejectNutritionProfileWithNonPositiveReferenceAmount() {
+		Food food = newFood("Rice");
+		food.addNutritionProfile(newProfile("RAW", "0.00", "360.00"));
+
+		assertThatThrownBy(() -> em.persistAndFlush(food)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@Test
+	void shouldRejectNutritionProfileWithNegativeCalories() {
+		Food food = newFood("Rice");
+		food.addNutritionProfile(newProfile("RAW", "100.00", "-1.00"));
+
+		assertThatThrownBy(() -> em.persistAndFlush(food)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@Test
+	void shouldRejectFoodWithoutName() {
+		Food food = newFood(null);
+
+		assertThatThrownBy(() -> em.persistAndFlush(food)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@Test
+	void shouldNotRecurseInToStringOfFoodAndNutritionProfile() {
+		Food food = newFood("Rice");
+		FoodNutritionProfile profile = newProfile("RAW", "100.00", "360.00");
+		food.addNutritionProfile(profile);
+
+		assertThatCode(food::toString).doesNotThrowAnyException();
+		assertThatCode(profile::toString).doesNotThrowAnyException();
+	}
+
+	@Test
+	void shouldRejectFoodCategoryNameNotInUpperSnakeCase() {
+		FoodCategory category = FoodCategory.builder().name("Sweets").description("DESCR_SWEETS").enabled(true).build();
+
+		assertThatThrownBy(() -> em.persistAndFlush(category)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@Test
+	void shouldRejectPreparationStateDescriptionNotInUpperSnakeCase() {
+		PreparationState state = PreparationState.builder().name("STEAMED").description("Steamed").enabled(true).build();
+
+		assertThatThrownBy(() -> em.persistAndFlush(state)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	private Food newFood(String name) {
+		return Food.builder().name(name).foodCategory("GRAINS_CEREALS").description("Test food").build();
+	}
+
+	private FoodNutritionProfile newProfile(String prepState, String refAmount, String calories) {
+		return FoodNutritionProfile.builder().id(new FoodNutritionProfileId(null, prepState))
+				.refAmount(new BigDecimal(refAmount)).refUnit("GRAM").calories(new BigDecimal(calories)).build();
 	}
 
 	private FoodUnitConversion newConversion(FoodUnitConversionId id, String amount) {

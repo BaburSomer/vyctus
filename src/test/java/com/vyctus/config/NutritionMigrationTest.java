@@ -254,6 +254,83 @@ class NutritionMigrationTest {
 				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
+	@Test
+	void shouldLimitFoodCategoryAndPreparationStateKeysTo50Characters() {
+		List<String> columns = jdbcTemplate.queryForList("""
+				SELECT table_name || '.' || column_name || ' ' || data_type || '(' || character_maximum_length || ')'
+				FROM information_schema.columns
+				WHERE table_schema = 'nutrition'
+				  AND ((table_name IN ('food_categories', 'preparation_states') AND column_name IN ('name', 'description'))
+				    OR (table_name = 'foods' AND column_name = 'food_category')
+				    OR (table_name IN ('food_nutrition_profiles', 'food_unit_conversions') AND column_name = 'preparation_state'))
+				""", String.class);
+
+		assertThat(columns).containsExactlyInAnyOrder(
+				"food_categories.name character varying(50)",
+				"food_categories.description character varying(50)",
+				"preparation_states.name character varying(50)",
+				"preparation_states.description character varying(50)",
+				"foods.food_category character varying(50)",
+				"food_nutrition_profiles.preparation_state character varying(50)",
+				"food_unit_conversions.preparation_state character varying(50)");
+	}
+
+	@Test
+	@Transactional
+	void shouldRejectFoodCategoryNameNotInUpperSnakeCase() {
+		assertThatThrownBy(() -> jdbcTemplate.update(
+				"INSERT INTO nutrition.food_categories(name, description) VALUES ('Sweets', 'DESCR_SWEETS')"))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	@Transactional
+	void shouldRejectFoodCategoryDescriptionNotInUpperSnakeCase() {
+		assertThatThrownBy(() -> jdbcTemplate.update(
+				"INSERT INTO nutrition.food_categories(name, description) VALUES ('SWEETS', 'Cakes, cookies')"))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	@Transactional
+	void shouldRejectPreparationStateNameNotInUpperSnakeCase() {
+		assertThatThrownBy(() -> jdbcTemplate.update(
+				"INSERT INTO nutrition.preparation_states(name, description) VALUES ('steamed', 'DESCR_STEAMED')"))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	@Transactional
+	void shouldRejectPreparationStateDescriptionNotInUpperSnakeCase() {
+		assertThatThrownBy(() -> jdbcTemplate.update(
+				"INSERT INTO nutrition.preparation_states(name, description) VALUES ('STEAMED', 'Steamed')"))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void shouldAddEnabledAndAlternateNameToFoods() {
+		List<String> columns = jdbcTemplate.queryForList("""
+				SELECT column_name || ' ' || data_type || ' ' || coalesce(character_maximum_length::text, '-') || ' '
+				       || is_nullable || ' ' || coalesce(column_default, '-')
+				FROM information_schema.columns
+				WHERE table_schema = 'nutrition' AND table_name = 'foods' AND column_name IN ('enabled', 'alternate_name')
+				""", String.class);
+
+		assertThat(columns).containsExactlyInAnyOrder(
+				"enabled boolean - NO true",
+				"alternate_name character varying 100 YES -");
+	}
+
+	@Test
+	@Transactional
+	void shouldEnableNewFoodsByDefault() {
+		UUID foodOid = insertFoodWithRawProfile();
+
+		Boolean enabled = jdbcTemplate.queryForObject(
+				"SELECT enabled FROM nutrition.foods WHERE oid = ?", Boolean.class, foodOid);
+		assertThat(enabled).isTrue();
+	}
+
 	private UUID insertFoodWithRawProfile() {
 		UUID foodOid = UUID.randomUUID();
 		jdbcTemplate.update("""
