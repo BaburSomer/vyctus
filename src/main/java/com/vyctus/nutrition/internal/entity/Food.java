@@ -1,5 +1,8 @@
 package com.vyctus.nutrition.internal.entity;
 
+import com.vyctus.common.audit.AuditFieldsListener;
+import com.vyctus.common.audit.Auditable;
+
 import java.sql.Timestamp;
 import java.util.UUID;
 
@@ -11,6 +14,7 @@ import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
@@ -35,8 +39,9 @@ import lombok.ToString;
 @NoArgsConstructor
 @Builder
 @Entity
+@EntityListeners(AuditFieldsListener.class)
 @Table(name = "foods", schema = "nutrition")
-public class Food {
+public class Food implements Auditable {
 
 	@Id
 	@GeneratedValue(generator = "UUID")

@@ -6,6 +6,9 @@
  */
 package com.vyctus.recipe.internal.entity;
 
+import com.vyctus.common.audit.AuditFieldsListener;
+import com.vyctus.common.audit.Auditable;
+
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.UUID;
@@ -18,6 +21,7 @@ import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
@@ -43,8 +47,9 @@ import lombok.ToString;
 @Getter
 @Setter
 @Entity
+@EntityListeners(AuditFieldsListener.class)
 @Table(name = "recipe_ingredients", schema = "recipe")
-public class RecipeIngredient {
+public class RecipeIngredient implements Auditable {
 
 	@Id
 	@GeneratedValue(generator = "UUID")

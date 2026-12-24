@@ -1,5 +1,8 @@
 package com.vyctus.auth.internal.entity;
 
+import com.vyctus.common.audit.AuditFieldsListener;
+import com.vyctus.common.audit.Auditable;
+
 import java.sql.Timestamp;
 import java.util.HashSet;
 import java.util.Set;
@@ -11,6 +14,7 @@ import org.hibernate.annotations.UuidGenerator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
@@ -33,8 +37,9 @@ import lombok.ToString;
 @AllArgsConstructor
 @Builder
 @Entity
+@EntityListeners(AuditFieldsListener.class)
 @Table(name = "roles", schema = "auth")
-public class Role {
+public class Role implements Auditable {
 
 	@Id
 	@GeneratedValue(generator = "UUID")

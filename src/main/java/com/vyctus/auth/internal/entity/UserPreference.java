@@ -6,6 +6,9 @@
  */
 package com.vyctus.auth.internal.entity;
 
+import com.vyctus.common.audit.AuditFieldsListener;
+import com.vyctus.common.audit.Auditable;
+
 import java.sql.Timestamp;
 import java.util.UUID;
 
@@ -15,6 +18,7 @@ import org.hibernate.annotations.UuidGenerator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
@@ -40,9 +44,10 @@ import lombok.ToString;
 @AllArgsConstructor
 @Builder
 @Entity
+@EntityListeners(AuditFieldsListener.class)
 @Table(name = "user_preferences", schema = "auth", uniqueConstraints = {
 		@UniqueConstraint(name = "idx_user_preferences", columnNames = { "user_oid", "locale_id" }) })
-public class UserPreference {
+public class UserPreference implements Auditable {
 
 	@Id
 	@GeneratedValue(generator = "UUID")
