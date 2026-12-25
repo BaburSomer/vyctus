@@ -37,7 +37,7 @@ Turn the architecture rules of CLAUDE.md into tests, so they cannot be forgotten
   carry `@Query`. Inherited JpaRepository methods (findById, findAll, ...) are not declared there, so they are
   not affected.
 
-## Decisions (open)
+## Decisions (accepted 2026-12-25)
 - D1 Self-tests of the rules with fixture classes (recommended: real RED/GREEN, and proof that each rule
   can fail), or only the production test (rules written once, no RED).
 - D2 R2 cycle check between modules (recommended), or only "common depends on no module".
@@ -53,8 +53,9 @@ Turn the architecture rules of CLAUDE.md into tests, so they cannot be forgotten
   rule of CLAUDE.md gets an ArchUnit rule where possible (recommended).
 
 ## Steps (each RED and GREEN a separate commit)
-1. RED: ArchitectureRulesTest + fixtures for R1-R6 (fails: ArchitectureRules does not exist).
-   GREEN: ArchitectureRules + dependency.
+1. RED: archunit-junit5 dependency, ArchitectureRulesTest + fixtures for R1-R6 in the package `archfixture`
+   (outside com.vyctus, so no scan sees them); fails: ArchitectureRules does not exist.
+   GREEN: ArchitectureRules.
 2. RED: ArchitectureTest against production classes (fails only if a violation exists; otherwise it passes on
    its first run and the plan records that, as in #34 step 2d).
    GREEN: fix the violations (D6), CLAUDE.md note (D7) - closes #47.
