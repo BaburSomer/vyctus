@@ -29,7 +29,7 @@ Project skills in the repository, `.claude/skills/<name>/SKILL.md` (YAML front m
   instead of an inline python snippet).
 - The skills hold the procedure only and point to CLAUDE.md for the rules (single source of the rules).
 
-## Decisions (open)
+## Decisions (accepted 2026-12-25)
 - D1 Project skills in the repository under `.claude/skills/` (recommended: versioned, reviewed in PRs, every
   cloud and local session of the repo gets them), or personal account skills (only for this user, not in git).
 - D2 Follow the workflow of #46: the skills commit and push themselves (recommended), instead of only
