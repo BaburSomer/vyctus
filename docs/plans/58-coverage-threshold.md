@@ -16,8 +16,8 @@ CI (`.github/workflows/ci.yml`) has `permissions: contents: read`; no step write
 
 ## Proposed design
 - `pom.xml`: `jacoco:check` execution in the `test` phase after `report`, with rules:
-  - BUNDLE: LINE covered ratio >= 0.85, BRANCH covered ratio >= 0.70
-  - PACKAGE `com.vyctus.*.api.service.impl`: LINE covered ratio >= 0.90
+  - BUNDLE: LINE covered ratio >= 0.90, BRANCH covered ratio >= 0.75
+  - PACKAGE `com.vyctus.*.api.service.impl`: LINE covered ratio >= 0.95
   A drop below fails `./mvnw test` with JaCoCo's message (package, counter, actual vs. minimum).
 - CI: job permission `pull-requests: write`; step "Coverage PR comment" (`if: always() && github.event_name ==
   'pull_request'`) with `actions/github-script`: posts the coverage table of the job summary as one PR comment
@@ -25,7 +25,14 @@ CI (`.github/workflows/ci.yml`) has `permissions: contents: read`; no step write
   The table is written once to a file by the existing awk step and used by both steps.
 - CLAUDE.md "Commands": the thresholds and that a drop fails the build; raising them is a change in pom.xml.
 
-## Decisions (open)
+## Decisions (accepted 2026-12-25)
+Accepted: D1 stricter option (total 90 / 75, service impl 95), D2-D5 as recommended.
+D6 (new, accepted 2026-12-25): 95 % fails today in auth (94.3) and diary (94.8), so #58 adds the missing
+`patchByOid` tests before the check is switched on (MealService, RoleService, UserService, UserPreferenceService:
+one test each that sets every patchable field). They test existing code, so there is no RED step.
+After them: services auth/diary/localization 100 %, nutrition 97.4 %; total 92.8 / 82.2; 441 tests.
+
+### Options as proposed
 - D1 Thresholds: total lines 85 % / branches 70 %, service impl packages lines 90 % (recommended: about 6-9 points
   below today, so normal work passes and a real drop fails), or stricter (total 90 / 75, service impl 95),
   or only the issue's example (service impl lines 80 %).
@@ -46,6 +53,7 @@ No RED/GREEN: build and CI configuration. Verification:
 
 ## Commit sequence
 1. Add coverage threshold plan - #58
-2. Add JaCoCo coverage check with thresholds - #58
-3. Post coverage as PR comment in CI - #58
-4. Document coverage thresholds in CLAUDE.md - closes #58
+2. Add missing patch tests for auth and diary services - #58
+3. Add JaCoCo coverage check with thresholds - #58
+4. Post coverage as PR comment in CI - #58
+5. Document coverage thresholds in CLAUDE.md - closes #58

@@ -375,4 +375,23 @@ class UserPreferenceServiceImplTest {
 	    verify(repo).findById(oid);
 	    verifyNoInteractions(mapper);
 	}
+
+	@Test
+	void shouldPatchAllGivenFieldsOfUserPreference() {
+		UUID uuid = entity1.getOid();
+		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setTimezone("Europe/Berlin");
+		input.setMeasurementSystem("IMPERIAL");
+		input.setEnergyUnit("KJ");
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(new UserPreferenceDTO());
+
+		assertThat(service.patchByOid(uuid, input)).isPresent();
+
+		assertThat(entity1.getTimezone()).isEqualTo("Europe/Berlin");
+		assertThat(entity1.getMeasurementSystem()).isEqualTo("IMPERIAL");
+		assertThat(entity1.getEnergyUnit()).isEqualTo("KJ");
+	}
+
 }

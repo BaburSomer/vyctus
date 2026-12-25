@@ -360,4 +360,21 @@ class RoleServiceImplTest {
 	    verify(repo).existsById(uuid);
 	    verify(repo).deleteById(uuid);
 	}
+
+	@Test
+	void shouldPatchAllGivenFieldsOfRole() {
+		UUID uuid = role1.getOid();
+		RoleDTO input = new RoleDTO();
+		input.setName("AUDITOR");
+		input.setDescription("Reads everything");
+		when(repo.findById(uuid)).thenReturn(Optional.of(role1));
+		when(repo.save(role1)).thenReturn(role1);
+		when(mapper.toDto(role1)).thenReturn(new RoleDTO());
+
+		assertThat(service.patchByOid(uuid, input)).isPresent();
+
+		assertThat(role1.getName()).isEqualTo("AUDITOR");
+		assertThat(role1.getDescription()).isEqualTo("Reads everything");
+	}
+
 }
