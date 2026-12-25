@@ -44,11 +44,13 @@ broken CLAUDE.md rules. Claude fixes the findings, or lists the ones it did not 
 No RED/GREEN: skill and CLAUDE.md text only. Verification: the PR of #50 itself is delivered with the new step
 (review run on its own diff, result in its `## Automated review` section).
 
-## Commit sequence
-1. Add pre-merge review plan - #50
-2. Add review step to the issue-pr skill - #50
-3. Name the review step in the CLAUDE.md working agreement (first marked "closes #50")
-4. Fix review finding: pass target and --include-nits to /code-review - #50
-5. Fix review findings of the second run (closing marker, re-review, plan step for bug fixes,
-   commit format in CLAUDE.md, decisions as chosen options)
-6. Record the accepted D2 flags and the follow-up issues - closes #50
+## Commit sequence (as made)
+1. 279a0a9 Add pre-merge review plan - #50
+2. a3d5ea5 Add review step to the issue-pr skill - #50
+3. 45015f8 Name the review step in the CLAUDE.md working agreement - closes #50
+4. 54fa042 Fix review finding: pass target and --include-nits to /code-review - #50 (review run 1)
+5. 0d3addd Fix review findings of the second review run - closes #50 (review run 2; message predates the
+   "Fix review finding: <what>" format that this commit itself added)
+6. e9ef404 Record the accepted D2 flags and the follow-up issues - closes #50
+7. Fix review finding: single source for review rules and closing marker - closes #50 (review run 3)
+The repeated "closes #50" follows the rule added in 7: the last fix commit after a closing commit closes again.

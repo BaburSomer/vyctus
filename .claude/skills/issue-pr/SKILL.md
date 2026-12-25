@@ -9,31 +9,22 @@ The rules are in CLAUDE.md ("Working agreement"). Claude never merges, never pus
 owner's branches, never force-pushes. The owner reviews and merges.
 
 1. Full suite: `rm -rf target/surefire-reports; ./mvnw -q test; bash scripts/count-tests.sh`. It must be green.
-2. Automated review (#50), before anything goes to GitHub and before the closing commit if possible:
-   - `git fetch -q origin master`, then run the built-in skill with an explicit target:
-     `/code-review medium --include-nits origin/master...HEAD`
-     (`--include-nits`, because broken CLAUDE.md rules are graded as nits and are hidden without it;
-     `--include-pre-existing` is not passed: bugs that the change did not cause but that sit in touched code
-     stay out of the report); no `--comment`, nothing is posted on GitHub;
-   - work every finding:
-     - a real bug -> first add it to the plan as a step (test cases, commits), then tdd-red (test that shows
-       the bug) + tdd-green (fix); the pair goes into the PR's `## Steps` table;
-     - a broken rule that no test covers (naming, comment, docs) -> one commit in the format of CLAUDE.md
-       "Commit message convention" (`Fix review finding: <what> - #<issue>`);
-     - a finding you do not fix -> keep it with a reason for the PR body;
-     - a new decision that the review raises -> stop and ask the owner, record the answer in the plan;
-   - after fixes: full suite again (step 1) and the review again on `origin/master...HEAD`, until it reports
-     no new finding that you would fix;
-   - the closing marker stays on the real last commit: the last fix commit ends with `- closes #<issue>`
-     when the review comes after the closing commit (an unpushed commit may still be reworded instead).
+2. Automated review, before the pull request is opened (rule and command: CLAUDE.md "Working agreement"):
+   - `git fetch -q origin master`, then run the built-in skill with the command named in CLAUDE.md
+     (today `/code-review medium --include-nits origin/master...HEAD`);
+   - work every finding: a real bug -> add it to the plan as a step, then tdd-red + tdd-green, and list the
+     pair in the PR's `## Steps`; an untested rule break -> one "Fix review finding" commit (CLAUDE.md
+     "Commit message convention"); a finding you do not fix -> note the reason; a new decision -> ask the owner;
+   - after fixes: full suite (step 1) and the review again; stop when a run has no finding you would fix;
+   - closing marker: CLAUDE.md "Commit message convention" (the last fix commit closes the issue again).
 3. Push: `git push -u origin claude/<issue>-<topic>` (retry network errors up to 4 times).
 4. List the commits: `git log --oneline origin/master..HEAD`.
 5. Write the PR body to a file:
    - one sentence on what the issue delivers
    - `Plan: [docs/plans/<issue>-<topic>.md](https://github.com/BaburSomer/vyctus/blob/claude/<issue>-<topic>/docs/plans/<issue>-<topic>.md)` with the accepted decisions
    - `## Steps`: table `| Step | RED | GREEN |` with the short shas; steps without RED say why
-   - `## Automated review`: "`/code-review medium --include-nits`: <n> findings", each as "fixed in <sha>" or
-     "not fixed: <reason>"; "no findings" when there were none
+   - `## Automated review`: one line per run ("run 1: <n> findings, run 2: <m> ..."), then every finding of
+     all runs as "fixed in <sha>" or "not fixed: <reason>"; "no findings" when the first run was clean
    - `## Tests`: "<n> tests, <f> failures, <e> errors, <s> skipped (before: <m>)"
    - `Closes #<issue>`
    - the PR attribution lines of the session
