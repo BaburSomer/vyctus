@@ -24,8 +24,8 @@ broken CLAUDE.md rules. Claude fixes the findings, or lists the ones it did not 
   `git fetch origin master`, then `/code-review medium --include-nits origin/master...HEAD`
   (explicit target; `--include-nits` so that broken CLAUDE.md rules are reported, see D2), work every finding:
   fix it with new commits on the branch, or keep it with a reason.
-- The PR body gets a section `## Automated review`: effort level, number of findings, each finding as
-  "fixed in <sha>" or "not fixed: <reason>".
+- The PR body gets a section `## Automated review`: the review command, the number of findings per run, and
+  every finding as "fixed in <sha>" or "not fixed: <reason>".
 - CLAUDE.md "Working agreement": one line that names the review step (done-when of the issue).
 - No GitHub Actions job now (follow-up issue, see D5).
 
@@ -52,5 +52,7 @@ No RED/GREEN: skill and CLAUDE.md text only. Verification: the PR of #50 itself 
 5. 0d3addd Fix review findings of the second review run - closes #50 (review run 2; message predates the
    "Fix review finding: <what>" format that this commit itself added)
 6. e9ef404 Record the accepted D2 flags and the follow-up issues - closes #50
-7. Fix review finding: single source for review rules and closing marker - closes #50 (review run 3)
-The repeated "closes #50" follows the rule added in 7: the last fix commit after a closing commit closes again.
+7. 62eb059 Fix review finding: single source for review rules and closing marker - closes #50 (review run 3)
+8. Fix review finding: rules only in CLAUDE.md, review after CI fixes - closes #50 (review run 4)
+The closing markers of 3, 5 and 6 predate the rule (added in 7, widened in 8) that the last commit after a
+closing commit closes again.

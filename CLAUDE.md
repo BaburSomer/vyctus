@@ -158,8 +158,8 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - Before the pull request is opened, Claude runs an automated code review on the branch diff
   (GitHub issue #50): /code-review medium --include-nits origin/master...HEAD (no --comment, nothing is
   posted on GitHub; pre-existing bugs stay out, see issue #63). Real bugs are added to the plan and fixed
-  with a RED/GREEN pair, untested rule breaks with a "Fix review finding" commit; the review runs again
-  after fixes. Findings that stay are listed with a reason in the PR body (section "Automated review").
+  with a RED/GREEN pair; a bug or rule break that no test can show (docs, skills, scripts, naming) gets one
+  "Fix review finding" commit; the review runs again after fixes and after CI fixes. Findings that stay are listed with a reason in the PR body (section "Automated review").
 - When the issue is done, Claude opens a pull request to master with the plan link,
   the list of RED/GREEN steps, the review result and the test count. CI must be green; Claude fixes
   failures with new commits on the branch. I review the commits and the CI result
@@ -180,5 +180,5 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   GREEN test condition for <MODULE> <what> - #<issue>
   Fix review finding: <what> - #<issue>   (an untested rule break found by the automated review)
   Last commit that completes an issue: ... - closes #<issue>
-  When review fixes follow the closing commit, the last fix commit carries "- closes #<issue>" as well
-  (pushed history is never reworded).
+  When commits follow the closing commit (review or CI fixes), the last of them carries "- closes #<issue>"
+  as well (pushed history is never reworded).
