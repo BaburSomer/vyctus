@@ -394,4 +394,21 @@ class UserPreferenceServiceImplTest {
 		assertThat(entity1.getEnergyUnit()).isEqualTo("KJ");
 	}
 
+	@Test
+	void shouldKeepAllFieldsWhenPatchingUserPreferenceWithEmptyInput() {
+		UUID uuid = entity1.getOid();
+		entity1.setTimezone("Europe/Istanbul");
+		entity1.setMeasurementSystem("METRIC");
+		entity1.setEnergyUnit("KCAL");
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(new UserPreferenceDTO());
+
+		assertThat(service.patchByOid(uuid, new UserPreferenceDTO())).isPresent();
+
+		assertThat(entity1.getTimezone()).isEqualTo("Europe/Istanbul");
+		assertThat(entity1.getMeasurementSystem()).isEqualTo("METRIC");
+		assertThat(entity1.getEnergyUnit()).isEqualTo("KCAL");
+	}
+
 }

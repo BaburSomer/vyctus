@@ -316,4 +316,20 @@ class MealServiceImplTest {
 		assertThat(meal.getNotes()).isEqualTo("soup");
 	}
 
+	@Test
+	void shouldKeepAllFieldsWhenPatchingMealWithEmptyInput() {
+		meal.setNotes("pasta");
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		assertThat(service.patchByOid(meal.getOid(), MealDTO.builder().build())).contains(mealDto);
+
+		assertThat(meal.getMealType()).isEqualTo("LUNCH");
+		assertThat(meal.getMealDate()).isEqualTo(DAY);
+		assertThat(meal.getMealTime()).isEqualTo(NOON);
+		assertThat(meal.getNotes()).isEqualTo("pasta");
+		verifyNoInteractions(mealTypeService);
+	}
+
 }

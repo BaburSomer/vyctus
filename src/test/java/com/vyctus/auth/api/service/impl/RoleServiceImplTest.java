@@ -377,4 +377,19 @@ class RoleServiceImplTest {
 		assertThat(role1.getDescription()).isEqualTo("Reads everything");
 	}
 
+	@Test
+	void shouldKeepAllFieldsWhenPatchingRoleWithEmptyInput() {
+		UUID uuid = role1.getOid();
+		role1.setName("ADMIN");
+		role1.setDescription("Administrator");
+		when(repo.findById(uuid)).thenReturn(Optional.of(role1));
+		when(repo.save(role1)).thenReturn(role1);
+		when(mapper.toDto(role1)).thenReturn(new RoleDTO());
+
+		assertThat(service.patchByOid(uuid, new RoleDTO())).isPresent();
+
+		assertThat(role1.getName()).isEqualTo("ADMIN");
+		assertThat(role1.getDescription()).isEqualTo("Administrator");
+	}
+
 }

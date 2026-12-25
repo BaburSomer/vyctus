@@ -358,4 +358,23 @@ class UserServiceImplTest {
 		assertThat(entity1.getHeight()).isEqualByComparingTo("165.0");
 	}
 
+	@Test
+	void shouldKeepAllFieldsWhenPatchingUserWithEmptyInput() {
+		UUID uuid = entity1.getOid();
+		entity1.setFirstName("Tester");
+		entity1.setLastName("The Tester");
+		entity1.setBirthDate(java.sql.Date.valueOf("1990-01-01"));
+		entity1.setHeight(new java.math.BigDecimal("180.0"));
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(new UserDTO());
+
+		assertThat(service.patchByOid(uuid, new UserDTO())).isPresent();
+
+		assertThat(entity1.getFirstName()).isEqualTo("Tester");
+		assertThat(entity1.getLastName()).isEqualTo("The Tester");
+		assertThat(entity1.getBirthDate()).isEqualTo(java.sql.Date.valueOf("1990-01-01"));
+		assertThat(entity1.getHeight()).isEqualByComparingTo("180.0");
+	}
+
 }
