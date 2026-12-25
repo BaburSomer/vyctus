@@ -59,3 +59,8 @@ Turn the architecture rules of CLAUDE.md into tests, so they cannot be forgotten
 2. RED: ArchitectureTest against production classes (fails only if a violation exists; otherwise it passes on
    its first run and the plan records that, as in #34 step 2d).
    GREEN: fix the violations (D6), CLAUDE.md note (D7) - closes #47.
+
+## Result
+- Step 1: RED (compile error, ArchitectureRules missing), GREEN 23/23 fixture tests.
+- Step 2 had no RED: ArchitectureTest found no violation in the production classes (12/12 rules green on the
+  first run), so it is committed together with the CLAUDE.md note in one closing commit.
