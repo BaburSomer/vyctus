@@ -10,8 +10,10 @@ owner's branches, never force-pushes. The owner reviews and merges.
 
 1. Full suite: `rm -rf target/surefire-reports; ./mvnw -q test; bash scripts/count-tests.sh`. It must be green.
 2. Automated review (#50), before anything goes to GitHub:
-   - run the built-in `/code-review medium` skill on the branch diff against master (`git diff origin/master...HEAD`);
-     no `--comment`, nothing is posted on GitHub;
+   - `git fetch -q origin master`, then run the built-in skill with an explicit target:
+     `/code-review medium --include-nits origin/master...HEAD`
+     (`--include-nits`, because broken CLAUDE.md rules are graded as nits and are hidden without it;
+     pre-existing issues stay out, they are not part of the diff); no `--comment`, nothing is posted on GitHub;
    - work every finding: a real bug -> tdd-red (test that shows the bug) + tdd-green (fix);
      a broken rule that no test covers (naming, comment, docs) -> one commit
      `Fix review finding: <what> - #<issue>`; a finding you do not fix -> keep it with a reason;
@@ -22,7 +24,7 @@ owner's branches, never force-pushes. The owner reviews and merges.
    - one sentence on what the issue delivers
    - `Plan: [docs/plans/<issue>-<topic>.md](https://github.com/BaburSomer/vyctus/blob/claude/<issue>-<topic>/docs/plans/<issue>-<topic>.md)` with the accepted decisions
    - `## Steps`: table `| Step | RED | GREEN |` with the short shas; steps without RED say why
-   - `## Automated review`: "`/code-review medium`: <n> findings", each as "fixed in <sha>" or
+   - `## Automated review`: "`/code-review medium --include-nits`: <n> findings", each as "fixed in <sha>" or
      "not fixed: <reason>"; "no findings" when there were none
    - `## Tests`: "<n> tests, <f> failures, <e> errors, <s> skipped (before: <m>)"
    - `Closes #<issue>`
