@@ -19,19 +19,22 @@ CI (`.github/workflows/ci.yml`) has `permissions: contents: read`; no step write
   - BUNDLE: LINE covered ratio >= 0.90, BRANCH covered ratio >= 0.75
   - PACKAGE `com.vyctus.*.api.service.impl`: LINE covered ratio >= 0.95
   A drop below fails `./mvnw test` with JaCoCo's message (package, counter, actual vs. minimum).
-- CI: job permission `pull-requests: write`; step "Coverage PR comment" (`if: always() && github.event_name ==
-  'pull_request'`) with `actions/github-script`: posts the coverage table of the job summary as one PR comment
+- CI: job permission `pull-requests: write` (checkout with `persist-credentials: false`); step "Coverage PR comment"
+  (`if: always() && github.event_name == 'pull_request'`, only for PRs from this repository and not from Dependabot,
+  whose token is read-only; `continue-on-error: true`) with `actions/github-script`: posts the coverage table of the job summary as one PR comment
   and updates the same comment on every push (found by a hidden marker `<!-- coverage-report -->`).
   The table is written once to a file by the existing awk step and used by both steps.
 - The check lives in the profile `coverage-check`, active unless `-Dtest` is given (a single test class cannot
-  meet the thresholds).
+  meet the thresholds). It is skipped with `-DskipTests` / `-Dmaven.test.skip=true` (stale execution data), and
+  prepare-agent uses `append=false`, so a run without `clean` checks only its own data.
 - CLAUDE.md "Commands" and README "Test Coverage": the thresholds and that a drop fails the build; raising them is a change in pom.xml.
 
 ## Decisions (accepted 2026-12-25)
 Accepted: D1 stricter option (total 90 / 75, service impl 95), D2-D5 as recommended.
 D6 (new, accepted 2026-12-25): 95 % fails today in auth (94.3) and diary (94.8), so #58 adds the missing
 `patchByOid` tests before the check is switched on (MealService, RoleService, UserService, UserPreferenceService:
-one test each that sets every patchable field). They test existing code, so there is no RED step.
+one test that sets every patchable field and, after review run 1, one that patches with an empty input and keeps
+every field). They test existing code, so there is no RED step.
 After them: services auth/diary/localization 100 %, nutrition 97.4 %; total 92.8 / 82.2; 441 tests.
 
 ### Options as proposed
@@ -59,3 +62,5 @@ No RED/GREEN: build and CI configuration. Verification:
 3. Add JaCoCo coverage check with thresholds - #58
 4. Post coverage as PR comment in CI - #58
 5. Document coverage thresholds in CLAUDE.md and README - closes #58
+6. Review fixes ("Fix review finding: ..."), the last one with "- closes #58"
+Build configuration has no RED/GREEN pair, so steps 1-5 use plain messages, as in #57 and #48-#50.
