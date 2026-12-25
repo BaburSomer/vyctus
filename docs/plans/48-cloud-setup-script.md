@@ -28,14 +28,15 @@ A fresh cloud session can run `./mvnw test` without manual steps.
 3. `.claude/settings.json`: SessionStart hook -> `scripts/session-start.sh`, which acts only in cloud sessions
    (`CLAUDE_CODE_REMOTE=true`, never on a developer machine): exports JAVA_HOME (JDK 25) for the session and
    runs `scripts/ensure-docker.sh`.
-4. Environment variable `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`.
+4. JAVA_HOME: exported by the SessionStart hook. An environment variable JAVA_HOME is refused by the cloud
+   environment (reserved name), so D2 is implemented by the hook only.
 5. CLAUDE.md "Commands": how tests run in the cloud (setup script, ensure-docker.sh).
 
 ## Decisions (accepted 2026-12-25)
 - D1 Environment: a new personal environment "Vyctus" with the script and JAVA_HOME, selected for this
   project in Project settings (recommended: Default stays clean for other repositories), or put both into
   Default (script guarded by `if [ -d vyctus ]`). This running session cannot switch; the next one uses it.
-- D2 JAVA_HOME as environment variable (recommended), or `update-alternatives` to make JDK 25 the default java.
+- D2 JAVA_HOME as environment variable (recommended; refused as reserved name, see design 4), or `update-alternatives` to make JDK 25 the default java.
 - D3 Docker is started in the session by the SessionStart hook (recommended, because processes of the setup
   script do not survive), or only by Claude on demand.
 - D4 Warm the caches in the setup script: Maven dependencies AND the postgres image (recommended), or Maven only.
