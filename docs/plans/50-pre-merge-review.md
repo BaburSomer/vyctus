@@ -29,16 +29,16 @@ broken CLAUDE.md rules. Claude fixes the findings, or lists the ones it did not 
 - CLAUDE.md "Working agreement": one line that names the review step (done-when of the issue).
 - No GitHub Actions job now (follow-up issue, see D5).
 
-## Decisions (accepted 2026-12-25; D2 change pending)
+## Decisions (accepted 2026-12-25)
 - D1 The review runs before the PR is opened, on the local diff; nothing is posted on GitHub
   (rejected: `--comment` after opening, inline comments under the owner's account).
-- D2 Effort `medium` (rejected: `high`). Pending owner confirmation: the first review run on #50 itself showed
-  that medium hides broken CLAUDE.md rules (graded as nits) unless `--include-nits` is passed; the skill
-  uses `medium --include-nits` and leaves out `--include-pre-existing`.
+- D2 `/code-review medium --include-nits` (rejected: `high`, plain `medium`, `--include-pre-existing`).
+  The first review run on #50 itself showed that medium hides broken CLAUDE.md rules (graded as nits) without
+  the flag; the owner confirmed the flag on 2026-12-25. Existing bugs are listed once in #63 instead.
 - D3 A real bug found by the review is added to the plan and fixed with a RED/GREEN pair; an untested rule break
   is fixed in one commit `Fix review finding: <what> - #<issue>`.
 - D4 Findings are reported in the PR body only (section `## Automated review`), not as PR comments.
-- D5 A GitHub Actions review job on every PR is a separate follow-up issue, not part of #50.
+- D5 A GitHub Actions review job on every PR is a separate follow-up issue (#64), not part of #50.
 
 ## Testing
 No RED/GREEN: skill and CLAUDE.md text only. Verification: the PR of #50 itself is delivered with the new step
@@ -50,4 +50,5 @@ No RED/GREEN: skill and CLAUDE.md text only. Verification: the PR of #50 itself 
 3. Name the review step in the CLAUDE.md working agreement (first marked "closes #50")
 4. Fix review finding: pass target and --include-nits to /code-review - #50
 5. Fix review findings of the second run (closing marker, re-review, plan step for bug fixes,
-   commit format in CLAUDE.md, decisions as chosen options) - closes #50
+   commit format in CLAUDE.md, decisions as chosen options)
+6. Record the accepted D2 flags and the follow-up issues - closes #50
