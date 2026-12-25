@@ -23,7 +23,9 @@ CI (`.github/workflows/ci.yml`) has `permissions: contents: read`; no step write
   'pull_request'`) with `actions/github-script`: posts the coverage table of the job summary as one PR comment
   and updates the same comment on every push (found by a hidden marker `<!-- coverage-report -->`).
   The table is written once to a file by the existing awk step and used by both steps.
-- CLAUDE.md "Commands": the thresholds and that a drop fails the build; raising them is a change in pom.xml.
+- The check lives in the profile `coverage-check`, active unless `-Dtest` is given (a single test class cannot
+  meet the thresholds).
+- CLAUDE.md "Commands" and README "Test Coverage": the thresholds and that a drop fails the build; raising them is a change in pom.xml.
 
 ## Decisions (accepted 2026-12-25)
 Accepted: D1 stricter option (total 90 / 75, service impl 95), D2-D5 as recommended.
@@ -56,4 +58,4 @@ No RED/GREEN: build and CI configuration. Verification:
 2. Add missing patch tests for auth and diary services - #58
 3. Add JaCoCo coverage check with thresholds - #58
 4. Post coverage as PR comment in CI - #58
-5. Document coverage thresholds in CLAUDE.md - closes #58
+5. Document coverage thresholds in CLAUDE.md and README - closes #58
