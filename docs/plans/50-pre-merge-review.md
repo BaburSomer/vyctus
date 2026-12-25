@@ -38,7 +38,7 @@ broken CLAUDE.md rules. Claude fixes the findings, or lists the ones it did not 
 - D3 A real bug found by the review is added to the plan and fixed with a RED/GREEN pair; an untested rule break
   is fixed in one commit `Fix review finding: <what> - #<issue>`.
 - D4 Findings are reported in the PR body only (section `## Automated review`), not as PR comments.
-- D6 (pending owner confirmation) Stop rule: all findings of run 1 are fixed; from run 2 on only "important"
+- D6 (accepted 2026-12-25) Stop rule: all findings of run 1 are fixed; from run 2 on only "important"
   findings, nits are listed as "not fixed"; at most 3 runs. Reason: on #50 every run with --include-nits
   produced new nits (runs 1-5: 3, 8, 7, 5, 8 findings).
 - D5 A GitHub Actions review job on every PR is a separate follow-up issue (#64), not part of #50.
@@ -57,6 +57,7 @@ No RED/GREEN: skill and CLAUDE.md text only. Verification: the PR of #50 itself 
 6. e9ef404 Record the accepted D2 flags and the follow-up issues - closes #50
 7. 62eb059 Fix review finding: single source for review rules and closing marker - closes #50 (review run 3)
 8. aa3e9de Fix review finding: rules only in CLAUDE.md, review after CI fixes - closes #50 (review run 4)
-9. Fix review finding: stop rule and one source for the review policy - closes #50 (review run 5; this commit)
+9. 25b9747 Fix review finding: stop rule and one source for the review policy - closes #50 (review run 5)
+10. Record the accepted stop rule D6 - closes #50
 The closing markers of 3, 5 and 6 predate the rule (added in 7, widened in 8) that the last commit after a
 closing commit closes again.
