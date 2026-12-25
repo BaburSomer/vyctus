@@ -7,6 +7,10 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - All tests: ./mvnw test
 - Single test class: ./mvnw test -Dtest=LocaleRepositoryTest
 - Docker must be running (Testcontainers).
+- Cloud agent sessions (GitHub issue #48): the environment "Vyctus" runs scripts/cloud-setup.sh
+  (JDK 25, Maven cache, postgres image) and sets JAVA_HOME to JDK 25; the SessionStart hook
+  (.claude/settings.json -> scripts/session-start.sh) starts Docker. If Docker dies during a session
+  ("Could not find a valid Docker environment"), run bash scripts/ensure-docker.sh and re-run the tests.
 
 ## Module layout (the auth module is the reference implementation)
 - <module>/api/model              DTOs (Lombok @Data)
