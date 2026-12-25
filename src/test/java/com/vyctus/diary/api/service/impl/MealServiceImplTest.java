@@ -300,4 +300,36 @@ class MealServiceImplTest {
 				.calories(new BigDecimal(calories)).build();
 	}
 
+	@Test
+	void shouldPatchAllGivenFields() {
+		MealDTO input = MealDTO.builder().mealType("DINNER").mealDate(DAY_2).mealTime(EVENING).notes("soup").build();
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		assertThat(service.patchByOid(meal.getOid(), input)).contains(mealDto);
+
+		assertThat(meal.getMealType()).isEqualTo("DINNER");
+		assertThat(meal.getMealDate()).isEqualTo(DAY_2);
+		assertThat(meal.getMealTime()).isEqualTo(EVENING);
+		assertThat(meal.getNotes()).isEqualTo("soup");
+	}
+
+	@Test
+	void shouldKeepAllFieldsWhenPatchingMealWithEmptyInput() {
+		meal.setNotes("pasta");
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		assertThat(service.patchByOid(meal.getOid(), MealDTO.builder().build())).contains(mealDto);
+
+		assertThat(meal.getMealType()).isEqualTo("LUNCH");
+		assertThat(meal.getMealDate()).isEqualTo(DAY);
+		assertThat(meal.getMealTime()).isEqualTo(NOON);
+		assertThat(meal.getNotes()).isEqualTo("pasta");
+		verifyNoInteractions(mealTypeService);
+	}
+
 }

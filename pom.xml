@@ -30,6 +30,8 @@
     <properties>
         <java.version>25</java.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
+        <!-- set to true by the profiles below when the tests are skipped (#58) -->
+        <coverage.check.skip>false</coverage.check.skip>
     </properties>
     <dependencies>
         <dependency>
@@ -217,6 +219,10 @@
                         <goals>
                             <goal>prepare-agent</goal>
                         </goals>
+                        <configuration>
+                            <!-- fresh data on every run, so a local ./mvnw test without clean checks the same as CI (#58) -->
+                            <append>false</append>
+                        </configuration>
                     </execution>
                     <execution>
                         <!-- report in the test phase, so that ./mvnw test writes it (#57, decision D1) -->
@@ -230,5 +236,93 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <!-- Coverage thresholds (#58, decisions D1/D2): checked in every ./mvnw test, locally and in CI.
+                 Inactive when a single test is selected (-Dtest=...), because a partial run cannot meet them. -->
+            <id>coverage-check</id>
+            <activation>
+                <property>
+                    <name>!test</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>check</id>
+                                <phase>test</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${coverage.check.skip}</skip>
+                                    <rules>
+                                        <rule>
+                                            <element>BUNDLE</element>
+                                            <limits>
+                                                <limit>
+                                                    <counter>LINE</counter>
+                                                    <value>COVEREDRATIO</value>
+                                                    <minimum>0.90</minimum>
+                                                </limit>
+                                                <limit>
+                                                    <counter>BRANCH</counter>
+                                                    <value>COVEREDRATIO</value>
+                                                    <minimum>0.75</minimum>
+                                                </limit>
+                                            </limits>
+                                        </rule>
+                                        <rule>
+                                            <element>PACKAGE</element>
+                                            <includes>
+                                                <include>com.vyctus.*.api.service.impl</include>
+                                            </includes>
+                                            <limits>
+                                                <limit>
+                                                    <counter>LINE</counter>
+                                                    <value>COVEREDRATIO</value>
+                                                    <minimum>0.95</minimum>
+                                                </limit>
+                                            </limits>
+                                        </rule>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <!-- no tests ran, so the execution data is stale: do not check it (#58) -->
+            <id>coverage-check-off-skip-tests</id>
+            <activation>
+                <property>
+                    <name>skipTests</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <properties>
+                <coverage.check.skip>true</coverage.check.skip>
+            </properties>
+        </profile>
+        <profile>
+            <id>coverage-check-off-test-skip</id>
+            <activation>
+                <property>
+                    <name>maven.test.skip</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <properties>
+                <coverage.check.skip>true</coverage.check.skip>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>
