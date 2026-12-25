@@ -19,6 +19,9 @@ jobs:
     name: Maven tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write # coverage PR comment (#58)
 
     steps:
       - name: Check out the repository
@@ -34,14 +37,16 @@ jobs:
       - name: Run the test suite (Testcontainers uses the runner's Docker)
         run: |
           chmod +x mvnw
-          ./mvnw -B -ntp test
+          set -o pipefail
+          ./mvnw -B -ntp test | tee maven.log
 
       - name: Coverage summary
         if: always()
         run: |
           csv=target/site/jacoco/jacoco.csv
           if [ ! -f "$csv" ]; then
-            echo "No coverage report: the tests did not run to the end." >> "$GITHUB_STEP_SUMMARY"
+            echo "No coverage report: the tests did not run to the end." > coverage.md
+            cat coverage.md >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           awk -F, '
@@ -65,7 +70,44 @@ jobs:
               }
               close("sort")
               printf "| **Total** | **%s** | **%s** |\n", pct(tlm, tlc), pct(tbm, tbc)
-            }' "$csv" >> "$GITHUB_STEP_SUMMARY"
+            }' "$csv" > coverage.md
+          {
+            echo ""
+            echo "Thresholds (pom.xml, #58): total lines 90 %, branches 75 %; each \`*.api.service.impl\` package lines 95 %."
+            echo ""
+            if grep -q "All coverage checks have been met" maven.log 2>/dev/null; then
+              echo ":white_check_mark: All coverage thresholds are met."
+            elif grep -q "Rule violated" maven.log 2>/dev/null; then
+              echo ":x: Coverage thresholds are not met:"
+              echo ""
+              grep "Rule violated" maven.log | sed 's/^\[WARNING\] /- /'
+            else
+              echo ":grey_question: Thresholds not checked: the build stopped before the coverage check."
+            fi
+          } >> coverage.md
+          cat coverage.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Coverage PR comment
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- coverage-report -->';
+            const table = fs.existsSync('coverage.md')
+              ? fs.readFileSync('coverage.md', 'utf8')
+              : 'No coverage report: the tests did not run to the end.';
+            const body = `${marker}\n${table}\n\nCommit ${context.payload.pull_request.head.sha.substring(0, 7)}, ` +
+              `[run ${context.runId}](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const existing = comments.find(c => c.user.type === 'Bot' && c.body.startsWith(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
 
       - name: Upload coverage report
         if: always()
