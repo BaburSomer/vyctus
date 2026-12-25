@@ -101,7 +101,7 @@ jobs:
             const table = fs.existsSync('coverage.md')
               ? fs.readFileSync('coverage.md', 'utf8')
               : 'No coverage report: the tests did not run to the end.';
-            const body = `${marker}\n${table}\n\nCommit ${context.payload.pull_request.head.sha.substring(0, 7)}, ` +
+            const body = `${marker}\n${table}\n\nHead ${context.payload.pull_request.head.sha.substring(0, 7)} merged with ${context.payload.pull_request.base.ref}, ` +
               `[run ${context.runId}](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`;
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
