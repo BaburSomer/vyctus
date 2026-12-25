@@ -25,11 +25,13 @@ A fresh cloud session can run `./mvnw test` without manual steps.
 2. `scripts/ensure-docker.sh`: starts `dockerd` when `docker info` fails, waits up to 30 s, makes the socket
    usable; does nothing when Docker already runs. Called by a SessionStart hook and by Claude before a test
    run when Docker died.
-3. `.claude/settings.json`: SessionStart hook -> `scripts/ensure-docker.sh` (and exports JAVA_HOME for the session).
+3. `.claude/settings.json`: SessionStart hook -> `scripts/session-start.sh`, which acts only in cloud sessions
+   (`CLAUDE_CODE_REMOTE=true`, never on a developer machine): exports JAVA_HOME (JDK 25) for the session and
+   runs `scripts/ensure-docker.sh`.
 4. Environment variable `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`.
 5. CLAUDE.md "Commands": how tests run in the cloud (setup script, ensure-docker.sh).
 
-## Decisions (open)
+## Decisions (accepted 2026-12-25)
 - D1 Environment: a new personal environment "Vyctus" with the script and JAVA_HOME, selected for this
   project in Project settings (recommended: Default stays clean for other repositories), or put both into
   Default (script guarded by `if [ -d vyctus ]`). This running session cannot switch; the next one uses it.
