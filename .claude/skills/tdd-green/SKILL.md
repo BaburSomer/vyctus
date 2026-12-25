@@ -23,8 +23,8 @@ The rules are in CLAUDE.md ("TDD rules", "Database and Flyway rules", "Module bo
    ```
    GREEN test condition for <MODULE> <what> - #<issue>
    ```
-   The last commit of the issue ends with `- closes #<issue>`; review fixes in issue-pr may add later
-   closing commits (CLAUDE.md "Commit message convention"). Same trailers as tdd-red.
+   The last commit of the issue ends with `- closes #<issue>`; when review or CI fixes follow it, the last of
+   them ends with `- closes #<issue>` (CLAUDE.md "Commit message convention"). Same trailers as tdd-red.
 7. Report the result with the test count (e.g. "437 tests, 0 failures, 1 skipped").
    If the next plan step has a test that already passes on its first run (no RED possible),
    commit it as one closing commit and write that into the plan; never fake a RED.

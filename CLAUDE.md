@@ -155,11 +155,16 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   step and the full suite before every push.
 - Claude pushes only to its claude/ branch. Never commit or push to master or to my
   branches, never merge, never force-push or rewrite pushed history.
-- Before the pull request is opened, Claude runs an automated code review on the branch diff
-  (GitHub issue #50): /code-review medium --include-nits origin/master...HEAD (no --comment, nothing is
-  posted on GitHub; pre-existing bugs stay out, see issue #63). Real bugs are added to the plan and fixed
-  with a RED/GREEN pair; a bug or rule break that no test can show (docs, skills, scripts, naming) gets one
-  "Fix review finding" commit; the review runs again after fixes and after CI fixes. Findings that stay are listed with a reason in the PR body (section "Automated review").
+- Before the pull request is opened, and again after every later fix commit (review or CI fixes), Claude runs
+  an automated code review on the branch diff (GitHub issue #50):
+  /code-review medium --include-nits origin/master...HEAD (no --comment, nothing is posted on GitHub).
+  Pre-existing bugs are not fixed on the issue branch; they belong to issue #63. If the model in use does not
+  report CLAUDE.md rule breaks at this level, say so in the PR body.
+  Fixes: a bug with a possible test -> plan step + RED/GREEN pair; a bug or rule break that no test can show
+  (docs, skills, scripts, naming) -> one "Fix review finding" commit; a finding that stays -> reason in the PR
+  body (section "Automated review": command, findings per run, each "fixed in <sha>" or "not fixed: <reason>").
+  Stop rule: fix all findings of run 1; from run 2 on fix only "important" findings and list the nits as
+  "not fixed: nit after run 1"; at most 3 runs.
 - When the issue is done, Claude opens a pull request to master with the plan link,
   the list of RED/GREEN steps, the review result and the test count. CI must be green; Claude fixes
   failures with new commits on the branch. I review the commits and the CI result

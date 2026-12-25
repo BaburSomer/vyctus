@@ -9,12 +9,11 @@ The rules are in CLAUDE.md ("Working agreement"). Claude never merges, never pus
 owner's branches, never force-pushes. The owner reviews and merges.
 
 1. Full suite: `rm -rf target/surefire-reports; ./mvnw -q test; bash scripts/count-tests.sh`. It must be green.
-2. Automated review, before the pull request is opened (rules and command: CLAUDE.md "Working agreement"):
+2. Automated review, before the pull request is opened (rules, command and stop rule: CLAUDE.md
+   "Working agreement"):
    - `git fetch -q origin master`, run the review command named in CLAUDE.md;
-   - work every finding by the CLAUDE.md rule (bug with a possible test -> plan step + tdd-red + tdd-green;
-     bug or rule break without a possible test -> one "Fix review finding" commit; kept -> reason;
-     new decision -> ask the owner);
-   - after fixes: full suite (step 1) and the review again; stop when a run has no finding you would fix.
+   - work the findings as CLAUDE.md says, then run the full suite (step 1) and the review again,
+     until the stop rule of CLAUDE.md is reached.
 3. Push: `git push -u origin claude/<issue>-<topic>` (retry network errors up to 4 times).
 4. List the commits: `git log --oneline origin/master..HEAD`.
 5. Write the PR body to a file:
@@ -29,6 +28,6 @@ owner's branches, never force-pushes. The owner reviews and merges.
 6. Open it: `gh api repos/BaburSomer/vyctus/pulls -f title="<Topic> - #<issue>" -f head=claude/<issue>-<topic> -f base=master -F body=@<file>`.
 7. Subscribe to the PR activity and tell the owner the PR link and the test count.
 8. CI ("Maven tests", `.github/workflows/ci.yml`) red: find the root cause, fix it with a new commit on the
-   branch (never skip or disable a test), run step 2 on the branch again, push, update the PR's
-   `## Automated review` section, report. Green: tell the owner it is ready to merge.
+   branch (never skip or disable a test), run step 2 on the branch again, push, write the new body file
+   (step 5) and update the PR: `gh api -X PATCH repos/BaburSomer/vyctus/pulls/<n> -F body=@<file>`, report. Green: tell the owner it is ready to merge.
 9. After the merge: close follow-up issues only when the owner asked for it; update the project memory.
