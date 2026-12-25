@@ -25,7 +25,7 @@ broken CLAUDE.md rules. Claude fixes the findings, or lists the ones it did not 
 - CLAUDE.md "Working agreement": one line that names the review step (done-when of the issue).
 - No GitHub Actions job now (follow-up issue, see D5).
 
-## Decisions (open)
+## Decisions (accepted 2026-12-25)
 - D1 Review before the PR is opened, on the local diff (recommended: fixes land before CI and before the
   owner looks; nothing is posted on GitHub), or after opening with `--comment` (inline PR comments written
   under the owner's account).
