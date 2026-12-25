@@ -177,4 +177,5 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - Commit message convention:
   RED test condition for <MODULE> <what> - #<issue>
   GREEN test condition for <MODULE> <what> - #<issue>
+  Fix review finding: <what> - #<issue>   (an untested rule break found by the automated review)
   Last commit that completes an issue: ... - closes #<issue>
