@@ -121,6 +121,17 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   because Spring Data cannot derive a query from them. Inherited JpaRepository
   methods (findById, findAll, save, ...) keep their names.
 
+## Architecture tests
+- The architecture rules of this file are ArchUnit rules in
+  src/test/java/com/vyctus/architecture/ArchitectureRules (GitHub issue #47): module boundaries
+  (other modules only through their api packages), common depends on no module, no cycles between modules,
+  api services expose no internal type, placement of entities/repositories/mappers/DTOs/exceptions,
+  @Service + @Transactional on service impls, @Mapper(componentModel = "spring"), @Query on
+  list/find/retrieve repository methods.
+- ArchitectureTest applies them to the production classes; ArchitectureRulesTest proves each rule against
+  fixture classes in src/test/java/archfixture (outside com.vyctus, so no Spring or JPA scan sees them).
+- A new rule in this file gets an ArchUnit rule (with a fixture test) where it can be expressed as one.
+
 ## Plans
 - Implementation plans live in docs/plans/, one Markdown file per plan,
   named <issue>-<topic>.md (e.g. docs/plans/33-localization-tdd-plan.md).
