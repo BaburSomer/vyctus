@@ -161,6 +161,12 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   and merge.
 - Code, comments, test names and messages in English.
 
+## Skills
+- The procedures of this file are project skills in .claude/skills/ (GitHub issue #49):
+  issue-plan (branch + plan + open decisions), tdd-red, tdd-green, issue-pr (push, PR, CI).
+  They hold the steps only; the rules stay in this file. Change a rule here, not in a skill.
+- scripts/count-tests.sh sums the Surefire results of the last run (tests, failures, errors, skipped).
+
 ## Git and GitHub issues
 - Repository: https://github.com/BaburSomer/vyctus (default branch: master)
 - Every task names its GitHub issue number. Reference it in every commit message.
