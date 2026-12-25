@@ -155,15 +155,19 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   step and the full suite before every push.
 - Claude pushes only to its claude/ branch. Never commit or push to master or to my
   branches, never merge, never force-push or rewrite pushed history.
+- Before the pull request is opened, Claude runs an automated code review (/code-review medium) on the
+  branch diff against master (GitHub issue #50): real bugs are fixed with a RED/GREEN pair, untested rule
+  breaks with a "Fix review finding" commit; findings that stay are listed with a reason in the PR body
+  (section "Automated review"). Nothing is posted on GitHub by the review.
 - When the issue is done, Claude opens a pull request to master with the plan link,
-  the list of RED/GREEN steps and the test count. CI must be green; Claude fixes
+  the list of RED/GREEN steps, the review result and the test count. CI must be green; Claude fixes
   failures with new commits on the branch. I review the commits and the CI result
   and merge.
 - Code, comments, test names and messages in English.
 
 ## Skills
 - The procedures of this file are project skills in .claude/skills/ (GitHub issue #49):
-  issue-plan (branch + plan + open decisions), tdd-red, tdd-green, issue-pr (push, PR, CI).
+  issue-plan (branch + plan + open decisions), tdd-red, tdd-green, issue-pr (review, push, PR, CI).
   They hold the steps only; the rules stay in this file. Change a rule here, not in a skill.
 - scripts/count-tests.sh sums the Surefire results of the last run (tests, failures, errors, skipped).
 
