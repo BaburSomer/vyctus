@@ -239,7 +239,7 @@
 
     <profiles>
         <profile>
-            <!-- Coverage thresholds (#58, decisions D1/D2): checked in every ./mvnw test, locally and in CI.
+            <!-- Coverage thresholds (#58, decisions D1/D2; mapper packages: #67, decision D1): checked in every ./mvnw test, locally and in CI.
                  Inactive when a single test is selected (-Dtest=...), because a partial run cannot meet them. -->
             <id>coverage-check</id>
             <activation>
@@ -287,6 +287,19 @@
                                                     <counter>LINE</counter>
                                                     <value>COVEREDRATIO</value>
                                                     <minimum>0.95</minimum>
+                                                </limit>
+                                            </limits>
+                                        </rule>
+                                        <rule>
+                                            <element>PACKAGE</element>
+                                            <includes>
+                                                <include>com.vyctus.*.internal.mapper</include>
+                                            </includes>
+                                            <limits>
+                                                <limit>
+                                                    <counter>LINE</counter>
+                                                    <value>COVEREDRATIO</value>
+                                                    <minimum>0.90</minimum>
                                                 </limit>
                                             </limits>
                                         </rule>

@@ -7,8 +7,9 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - All tests: ./mvnw test
 - Single test class: ./mvnw test -Dtest=LocaleRepositoryTest
 - Docker must be running (Testcontainers).
-- Coverage thresholds (GitHub issue #58, jacoco:check in pom.xml profile coverage-check): total lines 90 %,
-  branches 75 %, every *.api.service.impl package lines 95 %. A drop below fails ./mvnw test, locally and in CI;
+- Coverage thresholds (GitHub issues #58 and #67, jacoco:check in pom.xml profile coverage-check): total lines 90 %,
+  branches 75 %, every *.api.service.impl package lines 95 %,
+  every *.internal.mapper package lines 90 %. A drop below fails ./mvnw test, locally and in CI;
   the check is skipped when -Dtest selects single tests. Changing a threshold is a decision of mine, made in pom.xml.
   On a pull request, CI posts the coverage table and the threshold result as one PR comment, updated on every push.
 - Cloud agent sessions (GitHub issue #48): the environment "Vyctus" runs scripts/cloud-setup.sh

@@ -48,4 +48,15 @@ class TranslationMapperTest {
 	void shouldReturnNullWhenTranslationIsNull() {
 		assertThat(mapper.toDto(null)).isNull();
 	}
+
+	@Test
+	void shouldMapTranslationToDtoWhenIdIsNull() {
+		Translation translation = Translation.builder().translation("Kahvaltı").build();
+
+		TranslationDTO dto = mapper.toDto(translation);
+
+		assertThat(dto.getKey()).isNull();
+		assertThat(dto.getLocaleId()).isNull();
+		assertThat(dto.getTranslation()).isEqualTo("Kahvaltı");
+	}
 }
