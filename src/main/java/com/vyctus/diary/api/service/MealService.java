@@ -25,12 +25,14 @@ public interface MealService {
 
 	List<MealDTO> retrieveMealsForUserAndDate(UUID userOid, Date mealDate);
 
+	/** A meal without items is rejected with an EmptyMealException. */
 	MealDTO insert(MealDTO dto);
 
 	/**
 	 * Replaces the meal and its items. Items are matched by oid within the meal; an item without oid is added, an item
-	 * of the meal that is missing in the DTO is removed. Unknown or repeated item oids are logged and ignored when every item of the
-	 * meal is present, otherwise the update is rejected with an UnknownMealItemException.
+	 * of the meal that is missing in the DTO is removed. A repeated item oid is logged and ignored. Unknown item oids are
+	 * logged and ignored when every item of the meal is present, otherwise the update is rejected with an
+	 * UnknownMealItemException. When no item would be left, a warning is logged and the unchanged meal is returned.
 	 */
 	Optional<MealDTO> update(UUID oid, MealDTO dto);
 

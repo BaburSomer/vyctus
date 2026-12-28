@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Thrown when a meal update contains unknown or repeated item oids while items of the meal are missing.
+ * Thrown when a meal update contains item oids that do not belong to the meal while items of the meal are missing.
  */
 public class UnknownMealItemException extends IllegalArgumentException {
 
@@ -20,7 +20,7 @@ public class UnknownMealItemException extends IllegalArgumentException {
 	private final List<UUID> itemOids;
 
 	public UnknownMealItemException(UUID mealOid, List<UUID> itemOids) {
-		super("Unknown or repeated items for meal " + mealOid + ": " + itemOids);
+		super("Unknown items for meal " + mealOid + ": " + itemOids);
 		this.mealOid  = mealOid;
 		this.itemOids = List.copyOf(itemOids);
 	}

@@ -9,10 +9,12 @@ package com.vyctus.diary.api.service.impl;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -21,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.diary.api.exception.EmptyMealException;
 import com.vyctus.diary.api.exception.InvalidMealTypeException;
 import com.vyctus.diary.api.exception.UnknownMealItemException;
 import com.vyctus.diary.api.exception.UnknownUserException;
@@ -78,6 +81,9 @@ public class MealServiceImpl implements MealService {
 			throw new UnknownUserException(dto.getUserOid());
 		}
 		validateMealType(dto.getMealType());
+		if (itemsOf(dto).isEmpty()) {
+			throw new EmptyMealException();
+		}
 
 		Meal meal = mapper.toEntity(dto);
 		// An insert always creates new rows: the database identity of the DTO is ignored, also in the items.
@@ -93,7 +99,10 @@ public class MealServiceImpl implements MealService {
 	public Optional<MealDTO> update(UUID oid, MealDTO dto) {
 		return repo.findById(oid).map(meal -> {
 			validateMealType(dto.getMealType());
-			mergeItems(meal, dto.getMealItems());
+			if (!mergeItems(meal, itemsOf(dto))) {
+				log.warn("Meal {} is not updated: a meal must have at least one item", meal.getOid());
+				return mapper.toDto(meal);
+			}
 
 			meal.setMealType(dto.getMealType());
 			meal.setMealDate(dto.getMealDate());
@@ -148,34 +157,46 @@ public class MealServiceImpl implements MealService {
 
 	/**
 	 * Items are matched by oid within this meal only: a matched item is changed in place, an item without oid is added,
-	 * an item missing in the DTO is removed. Unknown or repeated oids are logged and ignored when no item of the meal is missing,
-	 * otherwise the update is rejected (decision D3 of #69).
+	 * an item missing in the DTO is removed. Repeated oids are logged and ignored. Unknown oids are logged and ignored
+	 * when no item of the meal is missing, otherwise the update is rejected (decisions D3, D6 and D7 of #69).
+	 *
+	 * @return false when the meal would have no item left; then nothing is changed
 	 */
-	private void mergeItems(Meal meal, List<MealItemDTO> itemDtos) {
+	private boolean mergeItems(Meal meal, List<MealItemDTO> itemDtos) {
 		Map<UUID, MealItem> missing = meal.getMealItems().stream()
 				.collect(Collectors.toMap(MealItem::getOid, Function.identity()));
+		Set<UUID> matchedOids = new HashSet<>();
 		Map<MealItem, MealItemDTO> changed = new LinkedHashMap<>();
 		List<MealItemDTO> added = new ArrayList<>();
+		List<UUID> repeatedOids = new ArrayList<>();
 		List<UUID> unknownOids = new ArrayList<>();
 
 		for (MealItemDTO itemDto : itemDtos) {
-			if (itemDto.getOid() == null) {
+			UUID itemOid = itemDto.getOid();
+			if (itemOid == null) {
 				added.add(itemDto);
-				continue;
-			}
-			MealItem item = missing.remove(itemDto.getOid());
-			if (item == null) {
-				unknownOids.add(itemDto.getOid());
-			} else {
+			} else if (missing.containsKey(itemOid)) {
+				MealItem item = missing.remove(itemOid);
 				changed.put(item, itemDto);
+				matchedOids.add(itemOid);
+			} else if (matchedOids.contains(itemOid)) {
+				repeatedOids.add(itemOid);
+			} else {
+				unknownOids.add(itemOid);
 			}
 		}
 
+		if (!unknownOids.isEmpty() && !missing.isEmpty()) {
+			throw new UnknownMealItemException(meal.getOid(), unknownOids);
+		}
 		if (!unknownOids.isEmpty()) {
-			if (!missing.isEmpty()) {
-				throw new UnknownMealItemException(meal.getOid(), unknownOids);
-			}
-			log.warn("Ignored unknown or repeated items in the update of meal {}: {}", meal.getOid(), unknownOids);
+			log.warn("Ignored unknown items in the update of meal {}: {}", meal.getOid(), unknownOids);
+		}
+		if (!repeatedOids.isEmpty()) {
+			log.info("Ignored repeated items in the update of meal {}: {}", meal.getOid(), repeatedOids);
+		}
+		if (changed.isEmpty() && added.isEmpty()) {
+			return false;
 		}
 
 		changed.forEach(MealServiceImpl::copyValues);
@@ -184,6 +205,11 @@ public class MealServiceImpl implements MealService {
 			resetIdentity(item);
 			meal.addMealItem(item);
 		});
+		return true;
+	}
+
+	private static List<MealItemDTO> itemsOf(MealDTO dto) {
+		return dto.getMealItems() == null ? List.of() : dto.getMealItems();
 	}
 
 	private static void copyValues(MealItem item, MealItemDTO dto) {
