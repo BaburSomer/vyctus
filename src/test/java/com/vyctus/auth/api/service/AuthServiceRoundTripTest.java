@@ -7,6 +7,7 @@
 package com.vyctus.auth.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -19,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.auth.api.exception.UnknownUserException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.model.UserPreferenceDTO;
@@ -148,6 +150,12 @@ class AuthServiceRoundTripTest {
 		assertThat(inserted.getOid()).isNotEqualTo(existing.getOid());
 		assertThat(userPreferenceService.retrieveUserPreferencesForUser(user.getOid()))
 				.extracting(UserPreferenceDTO::getLocaleId).containsExactlyInAnyOrder("tr", "en");
+	}
+
+	@Test
+	void shouldThrowUnknownUserExceptionWhenInsertingUserPreferenceWithoutUserOid() {
+		assertThatThrownBy(() -> userPreferenceService.insert(newPreference(new UserDTO())))
+				.isInstanceOf(UnknownUserException.class);
 	}
 
 	private void flushAndClear() {

@@ -82,12 +82,13 @@ persistence context as in a real request. They create their own users (height in
 - shouldInsertUserPreferenceForExistingUser
 - shouldInsertUserWithNewOidWhenDtoCarriesUnknownOid / ...WhenDtoCarriesOidAndVersionOfExistingUser
 - the same two for role, and for user preference
+- shouldThrowUnknownUserExceptionWhenInsertingUserPreferenceWithoutUserOid (step 7)
 - in the "existing" cases the existing row must be unchanged
 
 `diary/api/service/DiaryServiceRoundTripTest`
 - shouldUpdateMealReadThroughServiceKeepingItems (same item oids, `created_by` kept)
-- shouldUpdateChangedItemAndAddNewItemAndRemoveMissingItem (total calories recalculated)
-- shouldIgnoreItemOfAnotherMealWhenAllOwnItemsArePresent (D3; the other meal keeps its item)
+- shouldChangeItemAndAddNewItemAndRemoveMissingItem (total calories recalculated)
+- shouldLogAndIgnoreItemOfAnotherMealWhenAllOwnItemsArePresent (D3; the other meal keeps its item)
 - shouldRejectUpdateWithItemOfAnotherMealWhenOwnItemIsMissing (D3; nothing is changed)
 - insert with an unknown oid and with the oid of an existing row, for meal (with items) and health metric
 - shouldInsertCopyOfMealWithItemsOfExistingMeal
@@ -95,7 +96,7 @@ persistence context as in a real request. They create their own users (height in
 `nutrition/api/service/NutritionServiceRoundTripTest`
 - shouldUpdateFoodReadThroughServiceKeepingUnitConversions
 - insert with an unknown oid and with the oid of an existing food (profiles and conversions included)
-- shouldInsertCopyOfFoodWithProfilesOfExistingFood
+- shouldInsertCopyOfFoodWithProfilesAndConversionsOfExistingFood
 
 Unit tests (Mockito)
 - `UserPreferenceServiceImplTest`: shouldThrowUnknownUserExceptionWhenInsertingUserPreferenceForUnknownUser (new);
@@ -111,5 +112,7 @@ Unit tests (Mockito)
 5. `RED/GREEN test condition for NUTRITION food round-trip update - #69` (finding 3, D5)
 6. `RED/GREEN test condition for NUTRITION insert with given oid and version - #69` (finding 10).
    The last GREEN commit of the issue carries `- closes #69`
+7. `RED/GREEN test condition for AUTH user preference without user oid - #69` (automated review, run 1: a missing user
+   oid gives `UnknownUserException` too)
 
 Order of the work: 1, 2, 5, 6, 4, 3, because step 3 waited for D3.1. Then the full suite, the automated review and the pull request.
