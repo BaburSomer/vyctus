@@ -67,6 +67,10 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 
 	    UserPreference entity = mapper.toEntity(dto);
 	    entity.setUser(user);
+	    // An insert always creates a new row: the database identity of the DTO is ignored.
+	    entity.setOid(null);
+	    entity.setVersion(null);
+
 	    UserPreference saved = repo.save(entity);
 	    return mapper.toDto(saved);
 	}

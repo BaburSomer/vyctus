@@ -49,7 +49,12 @@ public class RoleServiceImpl implements RoleService {
 
 	@Override
 	public RoleDTO insert(RoleDTO dto) {
-		return this.mapper.toDto(this.repo.save(this.mapper.toEntity(dto)));
+		Role role = this.mapper.toEntity(dto);
+		// An insert always creates a new row: the database identity of the DTO is ignored.
+		role.setOid(null);
+		role.setVersion(null);
+
+		return this.mapper.toDto(this.repo.save(role));
 	}
 
 	@Override
