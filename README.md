@@ -82,8 +82,9 @@ Coverage is measured with JaCoCo on every test run.
 - **Locally:** `./mvnw test` writes the report to `target/site/jacoco/index.html` (also `jacoco.xml` and `jacoco.csv`).
 - **CI:** every GitHub Actions run shows a coverage table per module in the run's **Summary** page and attaches the
   full HTML report as the artifact `coverage-report` (kept for 14 days).
-- **Thresholds:** total lines 90 %, branches 75 %, each `*.api.service.impl` package lines 95 %. A drop below
-  fails `./mvnw test` (skipped when `-Dtest` selects single tests).
+- **Thresholds:** total lines 90 %, branches 75 %, each `*.api.service.impl` package lines 95 %, each
+  `*.internal.mapper` package lines 90 %. A drop below fails `./mvnw test` (skipped when
+  `-Dtest` selects single tests).
 - **Pull requests:** CI posts the coverage table and the threshold result as one PR comment and updates it on
   every push.
 - Lombok-generated code is not counted (`lombok.config`), and neither is `VyctusApplication`.
