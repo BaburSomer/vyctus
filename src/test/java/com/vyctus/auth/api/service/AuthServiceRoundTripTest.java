@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.model.UserPreferenceDTO;
 import com.vyctus.config.PostgresTestConfiguration;
@@ -34,6 +36,9 @@ class AuthServiceRoundTripTest {
 
 	@Autowired
 	private UserService userService;
+
+	@Autowired
+	private RoleService roleService;
 
 	@Autowired
 	private UserPreferenceService userPreferenceService;
@@ -54,6 +59,97 @@ class AuthServiceRoundTripTest {
 		assertThat(found.getLocaleId()).isEqualTo("tr");
 	}
 
+	@Test
+	void shouldInsertUserWithNewOidWhenDtoCarriesUnknownOid() {
+		UserDTO dto = newUser("Ada");
+		UUID givenOid = UUID.randomUUID();
+		dto.setOid(givenOid);
+
+		UserDTO inserted = userService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotNull().isNotEqualTo(givenOid);
+		assertThat(userService.findUserByOid(inserted.getOid())).isPresent();
+	}
+
+	@Test
+	void shouldInsertUserWithNewOidWhenDtoCarriesOidAndVersionOfExistingUser() {
+		UserDTO existing = userService.insert(newUser("Ada"));
+		flushAndClear();
+		UserDTO dto = newUser("Grace");
+		dto.setOid(existing.getOid());
+		dto.setVersion(existing.getVersion());
+
+		UserDTO inserted = userService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotEqualTo(existing.getOid());
+		assertThat(userService.findUserByOid(existing.getOid()).orElseThrow().getFirstName()).isEqualTo("Ada");
+		assertThat(userService.findUserByOid(inserted.getOid()).orElseThrow().getFirstName()).isEqualTo("Grace");
+	}
+
+	@Test
+	void shouldInsertRoleWithNewOidWhenDtoCarriesUnknownOid() {
+		RoleDTO dto = newRole("AUDITOR");
+		UUID givenOid = UUID.randomUUID();
+		dto.setOid(givenOid);
+
+		RoleDTO inserted = roleService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotNull().isNotEqualTo(givenOid);
+		assertThat(roleService.findRoleByOid(inserted.getOid())).isPresent();
+	}
+
+	@Test
+	void shouldInsertRoleWithNewOidWhenDtoCarriesOidAndVersionOfExistingRole() {
+		RoleDTO existing = roleService.insert(newRole("AUDITOR"));
+		flushAndClear();
+		RoleDTO dto = newRole("CHIEF_AUDITOR");
+		dto.setOid(existing.getOid());
+		dto.setVersion(existing.getVersion());
+
+		RoleDTO inserted = roleService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotEqualTo(existing.getOid());
+		assertThat(roleService.findRoleByOid(existing.getOid()).orElseThrow().getName()).isEqualTo("AUDITOR");
+		assertThat(roleService.findRoleByOid(inserted.getOid()).orElseThrow().getName()).isEqualTo("CHIEF_AUDITOR");
+	}
+
+	@Test
+	void shouldInsertUserPreferenceWithNewOidWhenDtoCarriesUnknownOid() {
+		UserDTO user = userService.insert(newUser("Ada"));
+		flushAndClear();
+		UserPreferenceDTO dto = newPreference(user);
+		UUID givenOid = UUID.randomUUID();
+		dto.setOid(givenOid);
+
+		UserPreferenceDTO inserted = userPreferenceService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotNull().isNotEqualTo(givenOid);
+		assertThat(userPreferenceService.findUserPreferenceByOid(inserted.getOid())).isPresent();
+	}
+
+	@Test
+	void shouldInsertUserPreferenceWithNewOidWhenDtoCarriesOidAndVersionOfExistingPreference() {
+		UserDTO user = userService.insert(newUser("Ada"));
+		UserPreferenceDTO existing = userPreferenceService.insert(newPreference(user));
+		flushAndClear();
+		UserPreferenceDTO dto = newPreference(user);
+		dto.setLocaleId("en");
+		dto.setOid(existing.getOid());
+		dto.setVersion(existing.getVersion());
+
+		UserPreferenceDTO inserted = userPreferenceService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotEqualTo(existing.getOid());
+		assertThat(userPreferenceService.retrieveUserPreferencesForUser(user.getOid()))
+				.extracting(UserPreferenceDTO::getLocaleId).containsExactlyInAnyOrder("tr", "en");
+	}
+
 	private void flushAndClear() {
 		em.flush();
 		em.clear();
@@ -65,6 +161,13 @@ class AuthServiceRoundTripTest {
 		dto.setLastName("Roundtrip");
 		dto.setBirthDate(Date.valueOf(LocalDate.of(1990, 1, 1)));
 		dto.setHeight(new BigDecimal("170.0"));
+		return dto;
+	}
+
+	private static RoleDTO newRole(String name) {
+		RoleDTO dto = new RoleDTO();
+		dto.setName(name);
+		dto.setDescription("Round trip test role");
 		return dto;
 	}
 
