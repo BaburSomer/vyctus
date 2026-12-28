@@ -50,7 +50,7 @@ No migration, no change of a DTO, mapper or service interface signature.
 Not in this issue: comparing the version of the DTO with the stored one, and the stale version in the returned DTO
 (#70); null items, null amounts and duplicate profiles (#73).
 
-## Decisions (accepted 2026-12-28, D3 changed by the owner; D3.1 open)
+## Decisions (accepted 2026-12-28, D3 changed by the owner)
 - **D1** Oid and version in the DTO of an `insert`:
   a) ignore them, the server always creates a new row (recommended); a copy of an existing record works;
   b) reject them with an api exception; a wrong call is visible, but the client must clear the fields, also in the
@@ -61,11 +61,9 @@ Not in this issue: comparing the version of the DTO with the stored one, and the
 - **D3** (owner, 2026-12-28) `update` of a meal with an item oid that does not belong to this meal:
   - every item of the meal is in the DTO, plus an unknown oid: the unknown item is logged (warn) and ignored, the rest
     of the update is saved;
-  - an item of the meal is missing in the DTO: the whole update is rejected with a new
-    `diary.api.exception.UnknownMealItemException`.
-  - **Open (D3.1)**: an item is missing and there is no unknown oid. a) the item is removed from the meal, as today;
-    the exception needs an unknown oid too (recommended); b) always the exception; then `update` can no longer remove an
-    item, and `shouldUpdateMealAndReplaceItemsAndRecalculateTotalCalories` contradicts it.
+  - an item of the meal is missing and there is an unknown oid: the whole update is rejected with a new
+    `diary.api.exception.UnknownMealItemException`;
+  - an item of the meal is missing and there is no unknown oid: the item is removed from the meal, as before (D3.1).
 - **D4** `shouldInsertUserPreference` needs a `UserRepository` mock that returns the user, because the service now loads
   it. a) Extend this one existing test in the RED commit of step 1; its assertions stay (recommended);
   b) keep the test unchanged and use `getReferenceById`; then an unknown user cannot be detected (rules out D2 a).
@@ -114,4 +112,4 @@ Unit tests (Mockito)
 6. `RED/GREEN test condition for NUTRITION insert with given oid and version - #69` (finding 10).
    The last GREEN commit of the issue carries `- closes #69`
 
-Steps 5 and 6 do not depend on D3.1 and may come before step 3. Then the full suite, the automated review and the pull request.
+Order of the work: 1, 2, 5, 6, 4, 3, because step 3 waited for D3.1. Then the full suite, the automated review and the pull request.

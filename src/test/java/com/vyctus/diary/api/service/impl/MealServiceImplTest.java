@@ -34,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
 import com.vyctus.diary.api.exception.InvalidMealTypeException;
+import com.vyctus.diary.api.exception.UnknownMealItemException;
 import com.vyctus.diary.api.exception.UnknownUserException;
 import com.vyctus.diary.api.model.MealDTO;
 import com.vyctus.diary.api.model.MealItemDTO;
@@ -330,6 +331,61 @@ class MealServiceImplTest {
 		assertThat(meal.getMealTime()).isEqualTo(NOON);
 		assertThat(meal.getNotes()).isEqualTo("pasta");
 		verifyNoInteractions(mealTypeService);
+	}
+
+	@Test
+	void shouldIgnoreUnknownItemOidWhenAllItemsArePresent() {
+		MealItem ownItem = meal.getMealItems().iterator().next();
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(itemDto(ownItem.getOid(), "90.00"), itemDto(UUID.randomUUID(), "250.00")));
+
+		assertThat(meal.getMealItems()).containsExactly(ownItem);
+		assertThat(ownItem.getCalories()).isEqualByComparingTo("90.00");
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("90.00");
+	}
+
+	@Test
+	void shouldIgnoreSecondUseOfSameItemOid() {
+		MealItem ownItem = meal.getMealItems().iterator().next();
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(itemDto(ownItem.getOid(), "90.00"), itemDto(ownItem.getOid(), "250.00")));
+
+		assertThat(meal.getMealItems()).containsExactly(ownItem);
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("90.00");
+	}
+
+	@Test
+	void shouldThrowUnknownMealItemExceptionWhenItemOidIsUnknownAndItemIsMissing() {
+		UUID unknownOid = UUID.randomUUID();
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+
+		assertThatThrownBy(() -> service.update(meal.getOid(), updateInput(itemDto(unknownOid, "250.00"))))
+				.isInstanceOf(UnknownMealItemException.class)
+				.hasMessageContaining(unknownOid.toString());
+
+		assertThat(meal.getMealType()).isEqualTo("LUNCH");
+		assertThat(meal.getMealItems()).hasSize(1);
+		verify(repo, never()).save(any());
+	}
+
+	private void givenMealIsUpdated() {
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+	}
+
+	private static MealDTO updateInput(MealItemDTO... items) {
+		return MealDTO.builder().mealType("DINNER").mealDate(DAY_2).mealTime(EVENING).mealItems(List.of(items)).build();
+	}
+
+	private static MealItemDTO itemDto(UUID oid, String calories) {
+		MealItemDTO dto = itemDto(calories);
+		dto.setOid(oid);
+		return dto;
 	}
 
 }
