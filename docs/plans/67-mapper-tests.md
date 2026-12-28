@@ -38,7 +38,10 @@ Tests only, no change in `src/main`. Plain unit tests as in `UserPreferenceMappe
 - shouldMapUserRoleToRoleDtoWhenRoleIsMissing (oid, name and description are null)
 - shouldReturnNullWhenInputIsNull (all three methods)
 
-## Decisions (open)
+## Decisions (accepted 2026-12-28)
+Accepted as recommended: D1 a), D2 (both findings stay out, the tests do not assert them), D3 (`RoleMapperTest` is added).
+
+### Options as proposed
 - D1 Threshold for the mappers (`jacoco:check` in pom.xml, profile `coverage-check`):
   - a) one rule for the mapper packages, `com.vyctus.*.internal.mapper` lines >= 90 % (recommended: the gaps of this
     issue were all in mappers, it is one more PACKAGE rule next to the service rule, and it covers new modules such as
