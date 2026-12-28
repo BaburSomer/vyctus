@@ -29,7 +29,7 @@ public interface MealService {
 
 	/**
 	 * Replaces the meal and its items. Items are matched by oid within the meal; an item without oid is added, an item
-	 * of the meal that is missing in the DTO is removed. Unknown item oids are logged and ignored when every item of the
+	 * of the meal that is missing in the DTO is removed. Unknown or repeated item oids are logged and ignored when every item of the
 	 * meal is present, otherwise the update is rejected with an UnknownMealItemException.
 	 */
 	Optional<MealDTO> update(UUID oid, MealDTO dto);

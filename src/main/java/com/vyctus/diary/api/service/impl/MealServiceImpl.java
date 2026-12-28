@@ -148,7 +148,7 @@ public class MealServiceImpl implements MealService {
 
 	/**
 	 * Items are matched by oid within this meal only: a matched item is changed in place, an item without oid is added,
-	 * an item missing in the DTO is removed. Unknown oids are logged and ignored when no item of the meal is missing,
+	 * an item missing in the DTO is removed. Unknown or repeated oids are logged and ignored when no item of the meal is missing,
 	 * otherwise the update is rejected (decision D3 of #69).
 	 */
 	private void mergeItems(Meal meal, List<MealItemDTO> itemDtos) {
@@ -175,7 +175,7 @@ public class MealServiceImpl implements MealService {
 			if (!missing.isEmpty()) {
 				throw new UnknownMealItemException(meal.getOid(), unknownOids);
 			}
-			log.warn("Ignored unknown items in the update of meal {}: {}", meal.getOid(), unknownOids);
+			log.warn("Ignored unknown or repeated items in the update of meal {}: {}", meal.getOid(), unknownOids);
 		}
 
 		changed.forEach(MealServiceImpl::copyValues);
