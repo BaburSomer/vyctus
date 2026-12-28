@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +55,56 @@ class NutritionServiceRoundTripTest {
 		assertThat(found.getNutritionProfiles().get(0).getUnitConversions()).singleElement().satisfies(conversion -> {
 			assertThat(conversion.getUnit()).isEqualTo("CUP");
 			assertThat(conversion.getAmount()).isEqualByComparingTo("190");
+		});
+	}
+
+	@Test
+	void shouldInsertFoodWithNewOidWhenDtoCarriesUnknownOid() {
+		FoodDTO dto = rice();
+		UUID givenOid = UUID.randomUUID();
+		dto.setOid(givenOid);
+
+		FoodDTO inserted = foodService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotNull().isNotEqualTo(givenOid);
+		assertThat(foodService.findFoodByOid(inserted.getOid())).isPresent();
+	}
+
+	@Test
+	void shouldInsertFoodWithNewOidWhenDtoCarriesOidAndVersionOfExistingFood() {
+		FoodDTO existing = insertRiceAndReadBack();
+		FoodDTO dto = rice();
+		dto.setName("Second rice");
+		dto.setOid(existing.getOid());
+		dto.setVersion(existing.getVersion());
+
+		FoodDTO inserted = foodService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotEqualTo(existing.getOid());
+		assertThat(foodService.findFoodByOid(existing.getOid())).contains(existing);
+		assertThat(foodService.findFoodByOid(inserted.getOid()).orElseThrow().getName()).isEqualTo("Second rice");
+	}
+
+	@Test
+	void shouldInsertCopyOfFoodWithProfilesAndConversionsOfExistingFood() {
+		FoodDTO existing = insertRiceAndReadBack();
+		FoodDTO copy = foodService.findFoodByOid(existing.getOid()).orElseThrow();
+		flushAndClear();
+		copy.setOid(null);
+		copy.setVersion(null);
+		copy.setName("Copied rice");
+
+		FoodDTO inserted = foodService.insert(copy);
+		flushAndClear();
+
+		assertThat(foodService.findFoodByOid(existing.getOid())).contains(existing);
+		FoodDTO found = foodService.findFoodByOid(inserted.getOid()).orElseThrow();
+		assertThat(found.getNutritionProfiles()).singleElement().satisfies(profile -> {
+			assertThat(profile.getFoodOid()).isEqualTo(inserted.getOid());
+			assertThat(profile.getUnitConversions()).singleElement()
+					.satisfies(conversion -> assertThat(conversion.getFoodOid()).isEqualTo(inserted.getOid()));
 		});
 	}
 
