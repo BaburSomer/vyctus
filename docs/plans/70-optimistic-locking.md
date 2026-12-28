@@ -62,7 +62,7 @@ Not in this issue: `deleteByOid(oid)` and `disableByOid(oid)` carry no version a
   a) every accepted `update` raises it, also one without any change (recommended, small and safe); a client that saves
   without changes makes the copies of others outdated;
   b) only when something really changed; needs a comparison of all fields and children in both services.
-- **D4** Existing tests. With D1 a) 31 existing tests (counted with a prototype) call `update` or `patchByOid` without a
+- **D4** Existing tests. With D1 a) 32 existing tests (31 counted with a prototype, one in `NutritionServiceBeanTest` read) call `update` or `patchByOid` without a
   version. a) Add the version to their input in the RED commits; no assertion changes (recommended); b) with D1 c) they
   stay as they are.
 
