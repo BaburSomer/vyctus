@@ -62,7 +62,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	        throw new InvalidLocaleException(dto.getLocaleId());
 	    }
 
-	    User user = userRepo.findById(dto.getUserOid())
+	    User user = Optional.ofNullable(dto.getUserOid()).flatMap(userRepo::findById)
 	            .orElseThrow(() -> new UnknownUserException(dto.getUserOid()));
 
 	    UserPreference entity = mapper.toEntity(dto);
