@@ -14,11 +14,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.exception.InvalidLocaleException;
+import com.vyctus.auth.api.exception.UnknownUserException;
 import com.vyctus.auth.api.model.UserPreferenceDTO;
 import com.vyctus.auth.api.service.UserPreferenceService;
+import com.vyctus.auth.internal.entity.User;
 import com.vyctus.auth.internal.entity.UserPreference;
 import com.vyctus.auth.internal.mapper.UserPreferenceMapper;
 import com.vyctus.auth.internal.repository.UserPreferenceRepository;
+import com.vyctus.auth.internal.repository.UserRepository;
 import com.vyctus.localization.api.service.LocaleService;
 
 @Service
@@ -26,12 +29,15 @@ import com.vyctus.localization.api.service.LocaleService;
 public class UserPreferenceServiceImpl implements UserPreferenceService {
 
 	private final UserPreferenceRepository repo;
+	private final UserRepository           userRepo;
 	private final UserPreferenceMapper     mapper;
 	private final LocaleService            localeService;
 
-	public UserPreferenceServiceImpl(UserPreferenceRepository repo, UserPreferenceMapper mapper, LocaleService localeService) {
+	public UserPreferenceServiceImpl(UserPreferenceRepository repo, UserRepository userRepo, UserPreferenceMapper mapper,
+			LocaleService localeService) {
 		super();
 		this.repo          = repo;
+		this.userRepo      = userRepo;
 		this.mapper        = mapper;
 		this.localeService = localeService;
 	}
@@ -56,7 +62,11 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	        throw new InvalidLocaleException(dto.getLocaleId());
 	    }
 
+	    User user = userRepo.findById(dto.getUserOid())
+	            .orElseThrow(() -> new UnknownUserException(dto.getUserOid()));
+
 	    UserPreference entity = mapper.toEntity(dto);
+	    entity.setUser(user);
 	    UserPreference saved = repo.save(entity);
 	    return mapper.toDto(saved);
 	}
