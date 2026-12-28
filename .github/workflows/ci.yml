@@ -76,7 +76,7 @@ jobs:
             }' "$csv" > coverage.md
           {
             echo ""
-            echo "Thresholds: profile \`coverage-check\` in pom.xml (#58)."
+            echo "Thresholds: profile \`coverage-check\` in pom.xml (#58, #67)."
             echo ""
             if grep -q "All coverage checks have been met" maven.log 2>/dev/null; then
               echo ":white_check_mark: All coverage thresholds are met."

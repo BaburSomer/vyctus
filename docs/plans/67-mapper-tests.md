@@ -17,7 +17,7 @@ Follow-up of #58 (decision D5).
   `user_roles` row). Both are visible in the code these tests call.
 
 ## Proposed design
-Tests only, no change in `src/main`. Plain unit tests as in `UserPreferenceMapperTest`:
+Tests and one build rule, no change in `src/main`. Plain unit tests as in `UserPreferenceMapperTest`:
 `Mappers.getMapper(...)`, no Spring context, AssertJ.
 
 ### Localization
@@ -37,6 +37,14 @@ Tests only, no change in `src/main`. Plain unit tests as in `UserPreferenceMappe
 - shouldMapDtoToUser (all fields; created, createdBy, updated and updatedBy stay null)
 - shouldMapUserRoleToRoleDtoWhenRoleIsMissing (oid, name and description are null)
 - shouldReturnNullWhenInputIsNull (all three methods)
+
+`RoleMapperTest` (new, D3)
+- shouldMapRoleToDto (all fields)
+- shouldMapDtoToRole (all fields; created, createdBy, updated and updatedBy stay null)
+- shouldReturnNullWhenRoleIsNull (both directions)
+
+### Build
+`pom.xml`: one more PACKAGE rule in the profile `coverage-check` (D1 a), documented in CLAUDE.md and README.
 
 ## Decisions (accepted 2026-12-28)
 Accepted as recommended: D1 a), D2 (both findings stay out, the tests do not assert them), D3 (`RoleMapperTest` is added).
