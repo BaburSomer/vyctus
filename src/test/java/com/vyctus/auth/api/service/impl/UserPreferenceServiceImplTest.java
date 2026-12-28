@@ -23,12 +23,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.vyctus.auth.api.exception.InvalidLocaleException;
+import com.vyctus.auth.api.exception.UnknownUserException;
 import com.vyctus.auth.api.model.UserPreferenceDTO;
 import com.vyctus.auth.internal.entity.User;
 import com.vyctus.auth.internal.entity.UserPreference;
 import com.vyctus.auth.internal.mapper.UserMapper;
 import com.vyctus.auth.internal.mapper.UserPreferenceMapper;
 import com.vyctus.auth.internal.repository.UserPreferenceRepository;
+import com.vyctus.auth.internal.repository.UserRepository;
 import com.vyctus.localization.api.service.LocaleService;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +38,9 @@ class UserPreferenceServiceImplTest {
 
 	@Mock
 	private UserPreferenceRepository repo;
+
+	@Mock
+	private UserRepository userRepo;
 
 	@Mock
 	private UserPreferenceMapper mapper;
@@ -142,6 +147,7 @@ class UserPreferenceServiceImplTest {
 		expected.setLocaleId(dto1.getLocaleId());
 
 		when(localeService.isValidLocale("tr")).thenReturn(true);
+		when(userRepo.findById(user1.getOid())).thenReturn(Optional.of(user1));
 		when(mapper.toEntity(dto1)).thenReturn(entity1);
 		when(repo.save(entity1)).thenReturn(savedEntity);
 		when(mapper.toDto(savedEntity)).thenReturn(expected);
@@ -157,6 +163,18 @@ class UserPreferenceServiceImplTest {
 		verify(mapper).toEntity(dto1);
 		verify(repo).save(entity1);
 		verify(mapper).toDto(savedEntity);
+	}
+
+	@Test
+	void shouldThrowUnknownUserExceptionWhenInsertingUserPreferenceForUnknownUser() {
+		when(localeService.isValidLocale("tr")).thenReturn(true);
+		when(userRepo.findById(dto1.getUserOid())).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.insert(dto1))
+				.isInstanceOf(UnknownUserException.class)
+				.hasMessageContaining(dto1.getUserOid().toString());
+
+		verify(repo, never()).save(any());
 	}
 
 	@Test

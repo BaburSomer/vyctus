@@ -42,7 +42,7 @@ Limits set by the existing tests:
     oid, `created` and `createdBy` stay
   - no oid: new item
   - item of the meal that is missing in the DTO: removed
-  - any other oid (unknown, of another meal, or the same oid twice): see D3
+  - any other oid (unknown, of another meal, or the second use of the same oid): see D3
 - **FoodServiceImpl.saveConversions**: set the version of the mapped conversions to null (used by insert and update).
 
 No migration, no change of a DTO, mapper or service interface signature.
@@ -50,7 +50,7 @@ No migration, no change of a DTO, mapper or service interface signature.
 Not in this issue: comparing the version of the DTO with the stored one, and the stale version in the returned DTO
 (#70); null items, null amounts and duplicate profiles (#73).
 
-## Decisions (open)
+## Decisions (accepted 2026-12-28, D3 changed by the owner; D3.1 open)
 - **D1** Oid and version in the DTO of an `insert`:
   a) ignore them, the server always creates a new row (recommended); a copy of an existing record works;
   b) reject them with an api exception; a wrong call is visible, but the client must clear the fields, also in the
@@ -58,10 +58,14 @@ Not in this issue: comparing the version of the DTO with the stored one, and the
 - **D2** Preference for an unknown user:
   a) new `auth.api.exception.UnknownUserException`, the same shape as the one in diary (recommended);
   b) no check of our own, the caller gets a technical database exception.
-- **D3** `update` of a meal with an item oid that does not belong to this meal:
-  a) reject the whole update with a new `diary.api.exception.UnknownMealItemException` (recommended); a client error
-  is visible and nothing is saved;
-  b) add it as a new item with a new oid; more tolerant, but an item that was deleted in the meantime comes back.
+- **D3** (owner, 2026-12-28) `update` of a meal with an item oid that does not belong to this meal:
+  - every item of the meal is in the DTO, plus an unknown oid: the unknown item is logged (warn) and ignored, the rest
+    of the update is saved;
+  - an item of the meal is missing in the DTO: the whole update is rejected with a new
+    `diary.api.exception.UnknownMealItemException`.
+  - **Open (D3.1)**: an item is missing and there is no unknown oid. a) the item is removed from the meal, as today;
+    the exception needs an unknown oid too (recommended); b) always the exception; then `update` can no longer remove an
+    item, and `shouldUpdateMealAndReplaceItemsAndRecalculateTotalCalories` contradicts it.
 - **D4** `shouldInsertUserPreference` needs a `UserRepository` mock that returns the user, because the service now loads
   it. a) Extend this one existing test in the RED commit of step 1; its assertions stay (recommended);
   b) keep the test unchanged and use `getReferenceById`; then an unknown user cannot be detected (rules out D2 a).
@@ -85,7 +89,8 @@ persistence context as in a real request. They create their own users (height in
 `diary/api/service/DiaryServiceRoundTripTest`
 - shouldUpdateMealReadThroughServiceKeepingItems (same item oids, `created_by` kept)
 - shouldUpdateChangedItemAndAddNewItemAndRemoveMissingItem (total calories recalculated)
-- shouldRejectUpdateWithItemOfAnotherMeal (D3; the other meal keeps its item)
+- shouldIgnoreItemOfAnotherMealWhenAllOwnItemsArePresent (D3; the other meal keeps its item)
+- shouldRejectUpdateWithItemOfAnotherMealWhenOwnItemIsMissing (D3; nothing is changed)
 - insert with an unknown oid and with the oid of an existing row, for meal (with items) and health metric
 - shouldInsertCopyOfMealWithItemsOfExistingMeal
 
@@ -97,8 +102,8 @@ persistence context as in a real request. They create their own users (height in
 Unit tests (Mockito)
 - `UserPreferenceServiceImplTest`: shouldThrowUnknownUserExceptionWhenInsertingUserPreferenceForUnknownUser (new);
   shouldInsertUserPreference extended (D4)
-- `MealServiceImplTest`: shouldThrowUnknownMealItemExceptionWhenItemOidIsUnknown,
-  shouldThrowUnknownMealItemExceptionWhenItemOidIsUsedTwice (new, D3)
+- `MealServiceImplTest`: shouldIgnoreUnknownItemOidWhenAllItemsArePresent, shouldIgnoreSecondUseOfSameItemOid,
+  shouldThrowUnknownMealItemExceptionWhenItemOidIsUnknownAndItemIsMissing (new, D3)
 
 ## Steps (each RED and GREEN a separate commit)
 1. `RED/GREEN test condition for AUTH user preference insert - #69` (finding 1, D2, D4)
@@ -106,7 +111,7 @@ Unit tests (Mockito)
 3. `RED/GREEN test condition for DIARY meal round-trip update - #69` (finding 2, D3)
 4. `RED/GREEN test condition for DIARY insert with given oid and version - #69` (finding 10)
 5. `RED/GREEN test condition for NUTRITION food round-trip update - #69` (finding 3, D5)
-6. `RED/GREEN test condition for NUTRITION insert with given oid and version - #69` (finding 10), the GREEN commit
-   carries `- closes #69`
+6. `RED/GREEN test condition for NUTRITION insert with given oid and version - #69` (finding 10).
+   The last GREEN commit of the issue carries `- closes #69`
 
-Then the full suite, the automated review and the pull request.
+Steps 5 and 6 do not depend on D3.1 and may come before step 3. Then the full suite, the automated review and the pull request.
