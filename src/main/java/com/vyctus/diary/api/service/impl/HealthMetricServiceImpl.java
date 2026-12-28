@@ -60,6 +60,9 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 		UserDTO user = findUser(dto.getUserOid());
 
 		HealthMetric entity = mapper.toEntity(dto);
+		// An insert always creates a new row: the database identity of the DTO is ignored.
+		entity.setOid(null);
+		entity.setVersion(null);
 		entity.setBmi(calculateBmi(entity.getWeight(), user.getHeight()));
 
 		return mapper.toDto(repo.save(entity));

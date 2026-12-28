@@ -63,7 +63,12 @@ public class UserServiceImpl implements UserService {
 
 	@Override
 	public UserDTO insert(UserDTO dto) {
-		return this.mapper.toDto(this.repo.save(this.mapper.toEntity(dto)));
+		User user = this.mapper.toEntity(dto);
+		// An insert always creates a new row: the database identity of the DTO is ignored.
+		user.setOid(null);
+		user.setVersion(null);
+
+		return this.mapper.toDto(this.repo.save(user));
 	}
 
 	@Override

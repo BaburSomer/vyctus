@@ -1,0 +1,314 @@
+/**
+ * @Autor: 	 Babür Somer
+ * @Date:	 28.December 2026
+ * @Version: 1.0
+ *
+ */
+package com.vyctus.diary.api.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.vyctus.auth.api.model.UserDTO;
+import com.vyctus.auth.api.service.UserService;
+import com.vyctus.config.PostgresTestConfiguration;
+import com.vyctus.diary.api.exception.EmptyMealException;
+import com.vyctus.diary.api.exception.UnknownMealItemException;
+import com.vyctus.diary.api.model.HealthMetricDTO;
+import com.vyctus.diary.api.model.MealDTO;
+import com.vyctus.diary.api.model.MealItemDTO;
+
+import jakarta.persistence.EntityManager;
+
+/**
+ * Inserts and read-change-write round trips through the real services and PostgreSQL (GitHub issue #69).
+ */
+@SpringBootTest
+@Import(PostgresTestConfiguration.class)
+@Transactional
+class DiaryServiceRoundTripTest {
+
+	@Autowired
+	private UserService userService;
+
+	@Autowired
+	private MealService mealService;
+
+	@Autowired
+	private HealthMetricService healthMetricService;
+
+	@Autowired
+	private EntityManager em;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	private UUID userOid;
+
+	@BeforeEach
+	void setUp() {
+		UserDTO user = new UserDTO();
+		user.setFirstName("Ada");
+		user.setLastName("Roundtrip");
+		user.setBirthDate(Date.valueOf(LocalDate.of(1990, 1, 1)));
+		user.setHeight(new BigDecimal("170.0"));
+		this.userOid = userService.insert(user).getOid();
+		flushAndClear();
+	}
+
+	@Test
+	void shouldInsertMealWithNewOidWhenDtoCarriesUnknownOid() {
+		MealDTO dto = newMeal("LUNCH", newItem("80.00"));
+		UUID givenOid = UUID.randomUUID();
+		dto.setOid(givenOid);
+
+		MealDTO inserted = mealService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotNull().isNotEqualTo(givenOid);
+		assertThat(mealService.findMealByOid(inserted.getOid())).isPresent();
+	}
+
+	@Test
+	void shouldInsertMealWithNewOidWhenDtoCarriesOidAndVersionOfExistingMeal() {
+		MealDTO existing = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		MealDTO dto = newMeal("DINNER", newItem("150.00"));
+		dto.setOid(existing.getOid());
+		dto.setVersion(existing.getVersion());
+
+		MealDTO inserted = mealService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotEqualTo(existing.getOid());
+		assertThat(mealService.findMealByOid(existing.getOid())).contains(existing);
+		assertThat(mealService.findMealByOid(inserted.getOid()).orElseThrow().getMealType()).isEqualTo("DINNER");
+	}
+
+	@Test
+	void shouldInsertCopyOfMealWithItemsOfExistingMeal() {
+		MealDTO existing = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		MealDTO copy = newMeal("DINNER", existing.getMealItems().get(0));
+
+		MealDTO inserted = mealService.insert(copy);
+		flushAndClear();
+
+		assertThat(mealService.findMealByOid(existing.getOid())).contains(existing);
+		MealDTO found = mealService.findMealByOid(inserted.getOid()).orElseThrow();
+		assertThat(found.getMealItems()).singleElement().satisfies(item -> {
+			assertThat(item.getOid()).isNotEqualTo(existing.getMealItems().get(0).getOid());
+			assertThat(item.getCalories()).isEqualByComparingTo("80.00");
+		});
+	}
+
+	@Test
+	void shouldInsertHealthMetricWithNewOidWhenDtoCarriesUnknownOid() {
+		HealthMetricDTO dto = newHealthMetric(8, "70.00");
+		UUID givenOid = UUID.randomUUID();
+		dto.setOid(givenOid);
+
+		HealthMetricDTO inserted = healthMetricService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotNull().isNotEqualTo(givenOid);
+		assertThat(healthMetricService.findHealthMetricByOid(inserted.getOid())).isPresent();
+	}
+
+	@Test
+	void shouldInsertHealthMetricWithNewOidWhenDtoCarriesOidAndVersionOfExistingHealthMetric() {
+		HealthMetricDTO existing = healthMetricService.insert(newHealthMetric(8, "70.00"));
+		flushAndClear();
+		HealthMetricDTO dto = newHealthMetric(20, "71.00");
+		dto.setOid(existing.getOid());
+		dto.setVersion(existing.getVersion());
+
+		HealthMetricDTO inserted = healthMetricService.insert(dto);
+		flushAndClear();
+
+		assertThat(inserted.getOid()).isNotEqualTo(existing.getOid());
+		assertThat(healthMetricService.findHealthMetricByOid(existing.getOid()).orElseThrow().getWeight())
+				.isEqualByComparingTo("70.00");
+		assertThat(healthMetricService.findHealthMetricByOid(inserted.getOid()).orElseThrow().getWeight())
+				.isEqualByComparingTo("71.00");
+	}
+
+	@Test
+	void shouldUpdateMealReadThroughServiceKeepingItems() {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00"), newItem("150.00")));
+		jdbcTemplate.update("UPDATE diary.meal_items SET created_by = 'importer' WHERE meal_oid = ?", meal.getOid());
+		meal.setNotes("with tea");
+
+		mealService.update(meal.getOid(), meal);
+		flushAndClear();
+
+		MealDTO found = mealService.findMealByOid(meal.getOid()).orElseThrow();
+		assertThat(found.getNotes()).isEqualTo("with tea");
+		assertThat(found.getTotalCalories()).isEqualByComparingTo("230.00");
+		assertThat(found.getMealItems()).extracting(MealItemDTO::getOid)
+				.containsExactlyInAnyOrderElementsOf(oidsOf(meal));
+		assertThat(jdbcTemplate.queryForList("SELECT created_by FROM diary.meal_items WHERE meal_oid = ?", String.class,
+				meal.getOid())).containsExactly("importer", "importer");
+	}
+
+	@Test
+	void shouldChangeItemAndAddNewItemAndRemoveMissingItem() {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00"), newItem("150.00")));
+		MealItemDTO changed = meal.getMealItems().get(0);
+		UUID recipeOid = UUID.randomUUID();
+		changed.setFoodOid(null);
+		changed.setRecipeOid(recipeOid);
+		changed.setUnit("CUP");
+		changed.setAmount(new BigDecimal("2.00"));
+		changed.setAmountSource("estimate");
+		changed.setCalories(new BigDecimal("90.00"));
+		meal.setMealItems(new ArrayList<>(List.of(changed, newItem("20.00"))));
+
+		mealService.update(meal.getOid(), meal);
+		flushAndClear();
+
+		MealDTO found = mealService.findMealByOid(meal.getOid()).orElseThrow();
+		assertThat(found.getTotalCalories()).isEqualByComparingTo("110.00");
+		assertThat(found.getMealItems()).hasSize(2);
+		assertThat(found.getMealItems()).filteredOn(item -> item.getOid().equals(changed.getOid())).singleElement()
+				.satisfies(item -> {
+					assertThat(item.getFoodOid()).isNull();
+					assertThat(item.getRecipeOid()).isEqualTo(recipeOid);
+					assertThat(item.getUnit()).isEqualTo("CUP");
+					assertThat(item.getAmount()).isEqualByComparingTo("2.00");
+					assertThat(item.getAmountSource()).isEqualTo("estimate");
+					assertThat(item.getCalories()).isEqualByComparingTo("90.00");
+				});
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogAndIgnoreItemOfAnotherMealWhenAllOwnItemsArePresent(CapturedOutput output) {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		MealDTO other = insertAndReadBack(newMeal("DINNER", newItem("150.00")));
+		UUID foreignOid = other.getMealItems().get(0).getOid();
+		List<UUID> ownOids = oidsOf(meal);
+		meal.setNotes("with tea");
+		meal.getMealItems().add(other.getMealItems().get(0));
+
+		mealService.update(meal.getOid(), meal);
+		flushAndClear();
+
+		MealDTO found = mealService.findMealByOid(meal.getOid()).orElseThrow();
+		assertThat(found.getNotes()).isEqualTo("with tea");
+		assertThat(found.getTotalCalories()).isEqualByComparingTo("80.00");
+		assertThat(oidsOf(found)).isEqualTo(ownOids);
+		assertThat(mealService.findMealByOid(other.getOid())).contains(other);
+		assertThat(output.getOut().lines()).anyMatch(line -> line.contains("WARN") && line.contains(foreignOid.toString())
+				&& line.contains(meal.getOid().toString()));
+	}
+
+	@Test
+	void shouldRejectUpdateWithItemOfAnotherMealWhenOwnItemIsMissing() {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		MealDTO other = insertAndReadBack(newMeal("DINNER", newItem("150.00")));
+		MealDTO input = newMeal("LUNCH", other.getMealItems().get(0));
+		input.setNotes("with tea");
+
+		assertThatThrownBy(() -> mealService.update(meal.getOid(), input)).isInstanceOf(UnknownMealItemException.class)
+				.hasMessageContaining(other.getMealItems().get(0).getOid().toString());
+		flushAndClear();
+
+		assertThat(mealService.findMealByOid(meal.getOid())).contains(meal);
+		assertThat(mealService.findMealByOid(other.getOid())).contains(other);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogRepeatedItemAsInfoAndKeepFirstUse(CapturedOutput output) {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		UUID itemOid = meal.getMealItems().get(0).getOid();
+		MealItemDTO repeated = newItem("150.00");
+		repeated.setOid(itemOid);
+		meal.getMealItems().add(repeated);
+
+		mealService.update(meal.getOid(), meal);
+		flushAndClear();
+
+		MealDTO found = mealService.findMealByOid(meal.getOid()).orElseThrow();
+		assertThat(found.getMealItems()).singleElement()
+				.satisfies(item -> assertThat(item.getCalories()).isEqualByComparingTo("80.00"));
+		assertThat(output.getOut().lines()).anyMatch(line -> line.contains("INFO") && line.contains(itemOid.toString())
+				&& line.contains(meal.getOid().toString()));
+	}
+
+	@Test
+	void shouldNotInsertMealWithoutItems() {
+		assertThatThrownBy(() -> mealService.insert(newMeal("LUNCH"))).isInstanceOf(EmptyMealException.class);
+		flushAndClear();
+
+		assertThat(mealService.retrieveMealsForUser(userOid)).isEmpty();
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogWarningAndKeepMealWhenUpdateHasNoItems(CapturedOutput output) {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		MealDTO input = newMeal("DINNER");
+		input.setNotes("with tea");
+
+		assertThat(mealService.update(meal.getOid(), input)).contains(meal);
+		flushAndClear();
+
+		assertThat(mealService.findMealByOid(meal.getOid())).contains(meal);
+		assertThat(output.getOut().lines())
+				.anyMatch(line -> line.contains("WARN") && line.contains(meal.getOid().toString()));
+	}
+
+	private static List<UUID> oidsOf(MealDTO meal) {
+		return meal.getMealItems().stream().map(MealItemDTO::getOid).toList();
+	}
+
+	private MealDTO insertAndReadBack(MealDTO meal) {
+		MealDTO inserted = mealService.insert(meal);
+		flushAndClear();
+		MealDTO found = mealService.findMealByOid(inserted.getOid()).orElseThrow();
+		flushAndClear();
+		return found;
+	}
+
+	private void flushAndClear() {
+		em.flush();
+		em.clear();
+	}
+
+	private MealDTO newMeal(String mealType, MealItemDTO... items) {
+		return MealDTO.builder().userOid(userOid).mealType(mealType).mealDate(Date.valueOf(LocalDate.of(2026, 12, 28)))
+				.mealTime(Time.valueOf(LocalTime.of(12, 30))).mealItems(new ArrayList<>(List.of(items))).build();
+	}
+
+	private static MealItemDTO newItem(String calories) {
+		return MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
+				.calories(new BigDecimal(calories)).build();
+	}
+
+	private HealthMetricDTO newHealthMetric(int hour, String weight) {
+		return HealthMetricDTO.builder().userOid(userOid).weight(new BigDecimal(weight))
+				.measurementTime(Timestamp.valueOf(LocalDateTime.of(2026, 12, 28, hour, 0))).build();
+	}
+}

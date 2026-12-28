@@ -72,7 +72,13 @@ public class FoodServiceImpl implements FoodService {
 	@Transactional
 	public FoodDTO insert(FoodDTO dto) {
 		validate(dto);
-		Food saved = repo.saveAndFlush(mapper.toEntity(dto));
+		Food food = mapper.toEntity(dto);
+		// An insert always creates new rows: the database identity of the DTO is ignored, also in the profiles.
+		food.setOid(null);
+		food.setVersion(null);
+		food.getNutritionProfiles().forEach(profile -> profile.setVersion(null));
+
+		Food saved = repo.saveAndFlush(food);
 		saveConversions(saved.getOid(), dto);
 		return toDto(saved);
 	}
@@ -195,7 +201,10 @@ public class FoodServiceImpl implements FoodService {
 			for (FoodUnitConversionDTO conversion : profile.getUnitConversions()) {
 				conversion.setFoodOid(foodOid);
 				conversion.setPrepState(profile.getPrepState());
-				conversions.add(conversionMapper.toEntity(conversion));
+				FoodUnitConversion entity = conversionMapper.toEntity(conversion);
+				// Conversions are always written as new rows, also on update: the version of the DTO is outdated.
+				entity.setVersion(null);
+				conversions.add(entity);
 			}
 		}
 		if (!conversions.isEmpty()) {
