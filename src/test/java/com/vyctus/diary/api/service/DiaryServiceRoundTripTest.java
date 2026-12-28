@@ -34,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
 import com.vyctus.config.PostgresTestConfiguration;
+import com.vyctus.diary.api.exception.EmptyMealException;
 import com.vyctus.diary.api.exception.UnknownMealItemException;
 import com.vyctus.diary.api.model.HealthMetricDTO;
 import com.vyctus.diary.api.model.MealDTO;
@@ -235,6 +236,48 @@ class DiaryServiceRoundTripTest {
 
 		assertThat(mealService.findMealByOid(meal.getOid())).contains(meal);
 		assertThat(mealService.findMealByOid(other.getOid())).contains(other);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogRepeatedItemAsInfoAndKeepFirstUse(CapturedOutput output) {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		UUID itemOid = meal.getMealItems().get(0).getOid();
+		MealItemDTO repeated = newItem("150.00");
+		repeated.setOid(itemOid);
+		meal.getMealItems().add(repeated);
+
+		mealService.update(meal.getOid(), meal);
+		flushAndClear();
+
+		MealDTO found = mealService.findMealByOid(meal.getOid()).orElseThrow();
+		assertThat(found.getMealItems()).singleElement()
+				.satisfies(item -> assertThat(item.getCalories()).isEqualByComparingTo("80.00"));
+		assertThat(output.getOut().lines()).anyMatch(line -> line.contains("INFO") && line.contains(itemOid.toString())
+				&& line.contains(meal.getOid().toString()));
+	}
+
+	@Test
+	void shouldNotInsertMealWithoutItems() {
+		assertThatThrownBy(() -> mealService.insert(newMeal("LUNCH"))).isInstanceOf(EmptyMealException.class);
+		flushAndClear();
+
+		assertThat(mealService.retrieveMealsForUser(userOid)).isEmpty();
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogWarningAndKeepMealWhenUpdateHasNoItems(CapturedOutput output) {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		MealDTO input = newMeal("DINNER");
+		input.setNotes("with tea");
+
+		assertThat(mealService.update(meal.getOid(), input)).contains(meal);
+		flushAndClear();
+
+		assertThat(mealService.findMealByOid(meal.getOid())).contains(meal);
+		assertThat(output.getOut().lines())
+				.anyMatch(line -> line.contains("WARN") && line.contains(meal.getOid().toString()));
 	}
 
 	private static List<UUID> oidsOf(MealDTO meal) {

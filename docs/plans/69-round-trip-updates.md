@@ -42,7 +42,8 @@ Limits set by the existing tests:
     oid, `created` and `createdBy` stay
   - no oid: new item
   - item of the meal that is missing in the DTO: removed
-  - any other oid (unknown, of another meal, or the second use of the same oid): see D3
+  - unknown oid or oid of another meal: see D3; second use of the same oid: see D7
+  - no item left: see D6
 - **FoodServiceImpl.saveConversions**: set the version of the mapped conversions to null (used by insert and update).
 
 No migration, no change of a DTO, mapper or service interface signature.
@@ -72,6 +73,13 @@ Not in this issue: comparing the version of the DTO with the stored one, and the
   conversions start again on every update, as they do today;
   b) update them in place like the meal items; keeps the audit fields, but changes the existing test
   `shouldUpdateFoodAndMergeProfilesAndReplaceConversions`.
+- **D6** (owner, 2026-12-28) A meal has at least one item.
+  - `insert` without items (empty or null): new `diary.api.exception.EmptyMealException`, nothing is saved;
+  - `update` that would leave the meal without items: logged (warn), nothing is changed, the stored meal is returned.
+    D3 goes first: an unknown oid together with a missing item is still rejected.
+  - Replaces the existing test `shouldInsertMealWithoutItemsWithZeroTotalCalories`, which expected the opposite.
+- **D7** (owner, 2026-12-28) An item oid that is sent twice in an `update`: the first use counts, the others are logged
+  (info) and ignored. They do not count as unknown.
 
 ## Test classes
 Three new integration test classes: `@SpringBootTest`, `@Import(PostgresTestConfiguration.class)`, `@Transactional`, as in
@@ -90,6 +98,8 @@ persistence context as in a real request. They create their own users (height in
 - shouldChangeItemAndAddNewItemAndRemoveMissingItem (total calories recalculated)
 - shouldLogAndIgnoreItemOfAnotherMealWhenAllOwnItemsArePresent (D3; the other meal keeps its item)
 - shouldRejectUpdateWithItemOfAnotherMealWhenOwnItemIsMissing (D3; nothing is changed)
+- shouldNotInsertMealWithoutItems, shouldLogWarningAndKeepMealWhenUpdateHasNoItems (D6)
+- shouldLogRepeatedItemAsInfoAndKeepFirstUse (D7)
 - insert with an unknown oid and with the oid of an existing row, for meal (with items) and health metric
 - shouldInsertCopyOfMealWithItemsOfExistingMeal
 
@@ -102,7 +112,9 @@ Unit tests (Mockito)
 - `UserPreferenceServiceImplTest`: shouldThrowUnknownUserExceptionWhenInsertingUserPreferenceForUnknownUser (new);
   shouldInsertUserPreference extended (D4)
 - `MealServiceImplTest`: shouldIgnoreUnknownItemOidWhenAllItemsArePresent, shouldIgnoreSecondUseOfSameItemOid,
-  shouldThrowUnknownMealItemExceptionWhenItemOidIsUnknownAndItemIsMissing (new, D3)
+  shouldThrowUnknownMealItemExceptionWhenItemOidIsUnknownAndItemIsMissing (new, D3);
+  shouldThrowEmptyMealExceptionWhenInsertingMealWithoutItems, shouldNotUpdateMealWhenInputHasNoItems,
+  shouldNotUpdateMealWithoutItemsWhenAllItemOidsAreUnknown (D6); shouldRemoveMissingItemWhenAnotherItemIsRepeated (D7)
 
 ## Steps (each RED and GREEN a separate commit)
 1. `RED/GREEN test condition for AUTH user preference insert - #69` (finding 1, D2, D4)
@@ -114,5 +126,6 @@ Unit tests (Mockito)
    The last GREEN commit of the issue carries `- closes #69`
 7. `RED/GREEN test condition for AUTH user preference without user oid - #69` (automated review, run 1: a missing user
    oid gives `UnknownUserException` too)
+8. `RED/GREEN test condition for DIARY meals without items and repeated items - #69` (D6, D7)
 
 Order of the work: 1, 2, 5, 6, 4, 3, because step 3 waited for D3.1. Then the full suite, the automated review and the pull request.

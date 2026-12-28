@@ -26,6 +26,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -33,6 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.diary.api.exception.EmptyMealException;
 import com.vyctus.diary.api.exception.InvalidMealTypeException;
 import com.vyctus.diary.api.exception.UnknownMealItemException;
 import com.vyctus.diary.api.exception.UnknownUserException;
@@ -154,20 +157,17 @@ class MealServiceImplTest {
 		assertThat(result).isEqualTo(mealDto);
 	}
 
-	@Test
-	void shouldInsertMealWithoutItemsWithZeroTotalCalories() {
-		MealDTO input = MealDTO.builder().userOid(userOid).mealType("SNACK").mealDate(DAY).mealTime(NOON).build();
-		Meal entity = Meal.builder().userOid(userOid).mealType("SNACK").mealDate(DAY).mealTime(NOON).build();
-
+	@ParameterizedTest
+	@NullAndEmptySource
+	void shouldThrowEmptyMealExceptionWhenInsertingMealWithoutItems(List<MealItemDTO> items) {
+		MealDTO input = MealDTO.builder().userOid(userOid).mealType("SNACK").mealDate(DAY).mealTime(NOON).mealItems(items)
+				.build();
 		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
 		when(mealTypeService.isValidMealType("SNACK")).thenReturn(true);
-		when(mapper.toEntity(input)).thenReturn(entity);
-		when(repo.save(entity)).thenReturn(entity);
-		when(mapper.toDto(entity)).thenReturn(mealDto);
 
-		service.insert(input);
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(EmptyMealException.class);
 
-		assertThat(entity.getTotalCalories()).isEqualByComparingTo("0");
+		verify(repo, never()).save(any());
 	}
 
 	@Test
@@ -368,6 +368,47 @@ class MealServiceImplTest {
 
 		assertThat(meal.getMealType()).isEqualTo("LUNCH");
 		assertThat(meal.getMealItems()).hasSize(1);
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldRemoveMissingItemWhenAnotherItemIsRepeated() {
+		MealItem ownItem = meal.getMealItems().iterator().next();
+		meal.addMealItem(item("150.00"));
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(itemDto(ownItem.getOid(), "90.00"), itemDto(ownItem.getOid(), "250.00")));
+
+		assertThat(meal.getMealItems()).containsExactly(ownItem);
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("90.00");
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	void shouldNotUpdateMealWhenInputHasNoItems(List<MealItemDTO> items) {
+		MealDTO input = updateInput();
+		input.setMealItems(items);
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		assertThat(service.update(meal.getOid(), input)).contains(mealDto);
+
+		assertThat(meal.getMealType()).isEqualTo("LUNCH");
+		assertThat(meal.getMealItems()).hasSize(1);
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldNotUpdateMealWithoutItemsWhenAllItemOidsAreUnknown() {
+		meal.getMealItems().clear();
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		assertThat(service.update(meal.getOid(), updateInput(itemDto(UUID.randomUUID(), "250.00")))).contains(mealDto);
+
+		assertThat(meal.getMealType()).isEqualTo("LUNCH");
 		verify(repo, never()).save(any());
 	}
 
