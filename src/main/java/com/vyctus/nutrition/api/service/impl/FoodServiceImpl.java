@@ -195,7 +195,10 @@ public class FoodServiceImpl implements FoodService {
 			for (FoodUnitConversionDTO conversion : profile.getUnitConversions()) {
 				conversion.setFoodOid(foodOid);
 				conversion.setPrepState(profile.getPrepState());
-				conversions.add(conversionMapper.toEntity(conversion));
+				FoodUnitConversion entity = conversionMapper.toEntity(conversion);
+				// Conversions are always written as new rows, also on update: the version of the DTO is outdated.
+				entity.setVersion(null);
+				conversions.add(entity);
 			}
 		}
 		if (!conversions.isEmpty()) {
