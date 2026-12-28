@@ -71,6 +71,13 @@ public class MealServiceImpl implements MealService {
 		validateMealType(dto.getMealType());
 
 		Meal meal = mapper.toEntity(dto);
+		// An insert always creates new rows: the database identity of the DTO is ignored, also in the items.
+		meal.setOid(null);
+		meal.setVersion(null);
+		meal.getMealItems().forEach(item -> {
+			item.setOid(null);
+			item.setVersion(null);
+		});
 		meal.setTotalCalories(sumCalories(meal));
 
 		return mapper.toDto(repo.save(meal));
