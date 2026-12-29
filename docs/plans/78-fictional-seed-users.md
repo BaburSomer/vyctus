@@ -20,7 +20,7 @@ Tried on 2026-12-29 with throwaway copies (not committed, not pushed) on Postgre
   `flyway_schema_history` it starts normally, and its users are unchanged.
 - V15 must keep one birth date with a day above 12: under PostgreSQL's default MDY such a date is rejected, and this
   is what proves the date style of #71 on every test run.
-- The heights stay. They say nothing without the names, and V30 and `AuthMigrationTest` refer to them.
+- The heights stay as they are, because V30 and `AuthMigrationTest` refer to them.
 - The author name in the file headers and in the commits is authorship, not seed data, and stays.
 
 ## Proposed design

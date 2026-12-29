@@ -52,7 +52,7 @@ class UserRepositoryTest {
 				.lastName("Sample")
 				.birthDate(Date.valueOf(LocalDate.of(1980, 1, 15)))
 				.height(new BigDecimal("170.3"))
-				.createdBy("Babre Somre")
+				.createdBy("The Tester")
 				.build();
 		
 		this.role = Role.builder()
@@ -78,7 +78,7 @@ class UserRepositoryTest {
 		assertThat(found.getLastName()).isEqualTo("Sample");
 		assertThat(found.getBirthDate()).isEqualTo(Date.valueOf(LocalDate.of(1980, 1, 15)));
 		assertThat(found.getHeight()).isEqualByComparingTo("170.3");
-		assertThat(found.getCreatedBy()).isEqualTo("Babre Somre");
+		assertThat(found.getCreatedBy()).isEqualTo("The Tester");
 
 		assertThat(found.getVersion()).isNotNull();
 		assertThat(found.getCreated()).isNotNull();

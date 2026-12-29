@@ -103,7 +103,7 @@ class UserRoleRepositoryTest {
 		User user1 = createAndSaveUser();
 		User user = User.builder()
 				.firstName("Mia").lastName("Sample")
-				.birthDate(Date.valueOf(LocalDate.of(1968, 4, 6)))
+				.birthDate(Date.valueOf(LocalDate.of(1985, 3, 2)))
 				.height(new BigDecimal("163.5"))
 				.createdBy("The Tester")
 				.build();
