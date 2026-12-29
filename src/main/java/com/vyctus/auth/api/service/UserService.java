@@ -15,6 +15,11 @@ import com.vyctus.auth.api.model.UserDTO;
 
 /**
  * The roles of a UserDTO are read-only: insert, update and patchByOid ignore them. Use assignRole and removeRole.
+ * <p>
+ * E-mail and user name are unique without regard to case. insert and update require an e-mail (MissingEmailException).
+ * A user without a user name gets one from first and last name in PascalCase, with a number when it is taken
+ * (AdaLovelace2). A given value of another user is rejected with an EmailAlreadyUsedException or a
+ * UsernameAlreadyUsedException.
  */
 public interface UserService {
 
@@ -26,7 +31,10 @@ public interface UserService {
 
 	UserDTO insert(UserDTO dto);
 
-	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
+	/**
+	 * The DTO must carry the current version, otherwise a StaleVersionException is thrown. Without a user name in the DTO
+	 * the stored one is kept.
+	 */
 	Optional<UserDTO> update(UUID oid, UserDTO dto);
 
 	/**

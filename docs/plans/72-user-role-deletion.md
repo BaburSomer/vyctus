@@ -33,7 +33,7 @@ Limits for the design:
   user already has the role or does not have it. An unknown user gives `UnknownUserException`, an unknown role the new
   `UnknownRoleException`. The version of the user is not raised, because its row does not change. `UserDTO.roles` stays
   read-only, and the Javadoc of `UserService` says so.
-- **What identifies a user** (D5): `idx_users_2` goes. `auth.users` gets
+- **What identifies a user** (D5): `V33__add_username_and_email_to_users.sql` drops `idx_users_2`. `auth.users` gets
   - `email`: mandatory and unique without regard to case (unique index on `lower(email)`), `@Email`, at most 254
     characters;
   - `username`: optional in the DTO. When it is null or blank, the service builds it from first and last name in
@@ -49,7 +49,8 @@ Limits for the design:
   through `UserDeletedEvent`. ArchUnit: classes ending in `Event` live in `..api.event..`, with a fixture test.
 
 Known limit: a meal inserted at the very moment its user is deleted can still be left over, because no foreign key
-connects the schemas. Not solved here.
+connects the schemas. Two requests that take the same user name or e-mail, or assign the same role, at the same moment:
+the second one fails at the unique index with Spring's `DataIntegrityViolationException`. Not solved here.
 
 ## Decisions (accepted 2026-12-29)
 D1-D4 as recommended. D5: a unique e-mail (option b), plus an optional user name that is generated when it is missing,
@@ -95,6 +96,11 @@ plus the missing middle name. D6 as recommended. D7: option b, the column stays 
 - `auth/internal/repository`: cases for the new queries on `UserRoleRepository` and `UserPreferenceRepository`
 - `diary/api/service/UserDeletionTest` (new, PostgreSQL): shouldDeleteMealsAndHealthMetricsOfDeletedUser,
   shouldKeepDiaryDataOfOtherUsers, shouldKeepUserWhenDiaryDeletionFails
+- `UserServiceImplTest`, step 9: missing, taken and own e-mail and user name, generated name (PascalCase, next free
+  number, fallback `User` for a name without letters), kept name in update and patch
+- `auth/api/service/AuthServiceRoundTripTest`: shouldInsertUsersWithSameNameUnderDifferentUsernames,
+  shouldRaiseVersionOnceWhenPatchGeneratesUsername
+- `auth/internal/repository/UserRepositoryTest`, `auth/internal/mapper/UserMapperTest`: the new fields and queries
 - `config/AuthMigrationTest`: shouldAllowUsersWithSameName; nullable e-mail, unique e-mail and user name
   without regard to case
 - `architecture/ArchitectureRulesTest`: event placement
@@ -109,7 +115,8 @@ D1-D4 come first, because they were decided first.
 3. `RED/GREEN test condition for AUTH delete assigned role - #72` (finding 7, D3)
 4. `RED/GREEN test condition for ARCHITECTURE event placement - #72`
 5. `RED/GREEN test condition for AUTH delete user with roles and preferences - #72` (finding 7, D1)
-6. `RED/GREEN test condition for DIARY data of deleted user - #72` (finding 11, D2), with the CLAUDE.md changes
+6. `RED/GREEN test condition for DIARY queries to delete data of a user - #72`, then
+   `RED/GREEN test condition for DIARY data of deleted user - #72` (finding 11, D2), with the CLAUDE.md changes
 7. `RED/GREEN test condition for AUTH user name and e-mail columns - #72` (finding 13, D5-D7): V33, entity
 8. `RED/GREEN test condition for AUTH user name and e-mail mapping - #72`: DTO, mapper, repository queries
 9. `RED/GREEN test condition for AUTH user name and e-mail rules - #72`: service. Existing tests that insert or update a

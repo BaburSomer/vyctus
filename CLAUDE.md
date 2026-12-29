@@ -84,6 +84,9 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   must run in the same transaction, so that an error keeps the user and all data.
 - A role that is assigned cannot be deleted (RoleInUseException). Roles are assigned only with
   `UserService.assignRole` and `removeRole`; `UserDTO.roles` is read-only.
+- First and last name do not identify a user. `username` and `email` are unique without regard to case; every query on
+  them uses the expression of the unique index in V33 (`lower(... COLLATE "und-x-icu")`).
+- `email` is required by UserService only: the column is nullable, because users from before V33 have none.
 
 ## Naming: locale_id
 - The primary key of localization.locales is locale_id, not locale.
