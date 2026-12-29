@@ -20,6 +20,8 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -46,8 +48,8 @@ class DiaryEntityPersistenceTest {
 	@Test
 	void shouldPersistMealWithItems() {
 		Meal meal = newMeal(UUID.randomUUID(), "BREAKFAST");
-		meal.addMealItem(newFoodItem("g", "50.00", "80.00"));
-		meal.addMealItem(newFoodItem("piece", "2.00", "150.00"));
+		meal.addMealItem(newFoodItem("GRAM", "50.00", "80.00"));
+		meal.addMealItem(newFoodItem("PIECE", "2.00", "150.00"));
 
 		UUID oid = em.persistFlushFind(meal).getOid();
 		em.clear();
@@ -72,7 +74,7 @@ class DiaryEntityPersistenceTest {
 	@Test
 	void shouldNotRecurseInToStringOfMealAndMealItem() {
 		Meal meal = newMeal(UUID.randomUUID(), "DINNER");
-		MealItem item = newFoodItem("g", "100.00", "120.00");
+		MealItem item = newFoodItem("GRAM", "100.00", "120.00");
 		meal.addMealItem(item);
 
 		assertThatCode(meal::toString).doesNotThrowAnyException();
@@ -127,6 +129,40 @@ class DiaryEntityPersistenceTest {
 		MealType mealType = MealType.builder().name("SECOND_BREAKFAST").description("Second-Breakfast").build();
 
 		assertThatThrownBy(() -> em.persistAndFlush(mealType)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "g, 100.00, 80.00", "GRAM, 0.004, 80.00", "GRAM, -1.00, 80.00", "GRAM, 100.00, -1.00" })
+	void shouldRejectInvalidMealItem(String unit, String amount, String calories) {
+		Meal meal = newMeal(UUID.randomUUID(), "LUNCH");
+		meal.addMealItem(newFoodItem(unit, amount, calories));
+
+		assertThatThrownBy(() -> em.persistAndFlush(meal)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@Test
+	void shouldRejectMealItemUnitLongerThan50Characters() {
+		Meal meal = newMeal(UUID.randomUUID(), "LUNCH");
+		meal.addMealItem(newFoodItem("U".repeat(51), "100.00", "80.00"));
+
+		assertThatThrownBy(() -> em.persistAndFlush(meal)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@Test
+	void shouldRejectMealWithNegativeTotalCalories() {
+		Meal meal = newMeal(UUID.randomUUID(), "LUNCH");
+		meal.setTotalCalories(new BigDecimal("-1.00"));
+
+		assertThatThrownBy(() -> em.persistAndFlush(meal)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "0.004, 25.30", "-72.50, 25.30", "72.50, -25.30" })
+	void shouldRejectInvalidHealthMetric(String weight, String bmi) {
+		HealthMetric metric = HealthMetric.builder().userOid(UUID.randomUUID()).measurementTime(MEASUREMENT_TIME)
+				.weight(new BigDecimal(weight)).bmi(new BigDecimal(bmi)).createdBy("The Tester").build();
+
+		assertThatThrownBy(() -> em.persistAndFlush(metric)).isInstanceOf(ConstraintViolationException.class);
 	}
 
 	private Meal newMeal(UUID userOid, String mealType) {

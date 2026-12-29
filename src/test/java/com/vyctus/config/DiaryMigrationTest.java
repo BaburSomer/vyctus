@@ -7,11 +7,15 @@
 package com.vyctus.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -117,6 +121,57 @@ class DiaryMigrationTest {
 		assertThatThrownBy(() -> jdbcTemplate.update(
 				"INSERT INTO diary.meal_types(name, description) VALUES ('SECOND_BREAKFAST', 'Second-Breakfast')"))
 				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "0, 80, GRAM", "0.004, 80, GRAM", "-1, 80, GRAM", "100, -1, GRAM", "100, 80, gram", "100, 80, WATER GLASS" })
+	@Transactional
+	void shouldRejectInvalidMealItem(String amount, String calories, String unit) {
+		UUID mealOid = insertMeal("80");
+
+		assertThatThrownBy(() -> insertMealItem(mealOid, amount, calories, unit))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	@Transactional
+	void shouldAcceptMealItemWithSmallestAmountAndNoCalories() {
+		UUID mealOid = insertMeal("0");
+
+		assertThatCode(() -> insertMealItem(mealOid, "0.01", "0", "WATER_GLASS")).doesNotThrowAnyException();
+	}
+
+	@Test
+	@Transactional
+	void shouldRejectMealWithNegativeTotalCalories() {
+		assertThatThrownBy(() -> insertMeal("-1")).isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "0, 25", "-70, 25", "70, -1" })
+	@Transactional
+	void shouldRejectInvalidHealthMetric(String weight, String bmi) {
+		assertThatThrownBy(() -> jdbcTemplate.update("""
+				INSERT INTO diary.health_metrics(user_oid, measurement_time, weight, bmi, created_by, version)
+				VALUES (?, now(), ?::numeric, ?::numeric, 'test', 0)
+				""", UUID.randomUUID(), weight, bmi)).isInstanceOf(DataIntegrityViolationException.class)
+				.hasMessageContaining("violates check constraint");
+	}
+
+	private UUID insertMeal(String totalCalories) {
+		UUID oid = UUID.randomUUID();
+		jdbcTemplate.update("""
+				INSERT INTO diary.meals(oid, user_oid, meal_type, meal_date, meal_time, total_calories, created_by, version)
+				VALUES (?, ?, 'LUNCH', now(), now(), ?::numeric, 'test', 0)
+				""", oid, UUID.randomUUID(), totalCalories);
+		return oid;
+	}
+
+	private void insertMealItem(UUID mealOid, String amount, String calories, String unit) {
+		jdbcTemplate.update("""
+				INSERT INTO diary.meal_items(meal_oid, food_oid, amount, calories, unit, created_by, version)
+				VALUES (?, ?, ?::numeric, ?::numeric, ?, 'test', 0)
+				""", mealOid, UUID.randomUUID(), amount, calories, unit);
 	}
 
 }
