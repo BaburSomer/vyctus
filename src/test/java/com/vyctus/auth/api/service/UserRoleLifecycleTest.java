@@ -58,6 +58,7 @@ class UserRoleLifecycleTest {
 		UserDTO newUser = new UserDTO();
 		newUser.setFirstName("Ada");
 		newUser.setLastName("Lifecycle");
+		newUser.setEmail("ada.lifecycle@example.com");
 		newUser.setBirthDate(Date.valueOf(LocalDate.of(1990, 1, 1)));
 		newUser.setHeight(new BigDecimal("170.0"));
 		this.user = userService.insert(newUser);

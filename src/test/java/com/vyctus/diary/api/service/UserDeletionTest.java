@@ -115,6 +115,7 @@ class UserDeletionTest {
 		UserDTO user = new UserDTO();
 		user.setFirstName(firstName);
 		user.setLastName("Deletion");
+		user.setEmail(firstName + ".deletion@example.com");
 		user.setBirthDate(Date.valueOf(LocalDate.of(1990, 1, 1)));
 		user.setHeight(new BigDecimal("170.0"));
 		UUID oid = userService.insert(user).getOid();

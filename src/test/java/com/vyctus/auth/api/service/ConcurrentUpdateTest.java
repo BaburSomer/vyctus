@@ -47,6 +47,7 @@ class ConcurrentUpdateTest {
 		UserDTO dto = new UserDTO();
 		dto.setFirstName("Ada");
 		dto.setLastName("Concurrent");
+		dto.setEmail("ada.concurrent@example.com");
 		dto.setBirthDate(Date.valueOf("1990-01-01"));
 		dto.setHeight(new BigDecimal("170.0"));
 		this.inserted = userService.insert(dto);

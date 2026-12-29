@@ -275,6 +275,33 @@ class AuthServiceRoundTripTest {
 		assertThat(userPreferenceService.findUserPreferenceByOid(mine.getOid()).orElseThrow().getTimezone()).isEqualTo("Europe/Rome");
 	}
 
+	@Test
+	void shouldInsertUsersWithSameNameUnderDifferentUsernames() {
+		UserDTO first = userService.insert(newUser("Ada"));
+		UserDTO second = userService.insert(newUser("Ada"));
+		flushAndClear();
+
+		assertThat(userService.findUserByOid(first.getOid()).orElseThrow().getUsername()).isEqualTo("AdaRoundtrip");
+		assertThat(userService.findUserByOid(second.getOid()).orElseThrow().getUsername()).isEqualTo("AdaRoundtrip2");
+	}
+
+	@Test
+	void shouldRaiseVersionOnceWhenPatchGeneratesUsername() {
+		UserDTO user = userService.insert(newUser("Ada"));
+		flushAndClear();
+		em.createQuery("UPDATE User u SET u.username = null, u.email = null WHERE u.oid = :oid")
+				.setParameter("oid", user.getOid()).executeUpdate();
+		UserDTO input = new UserDTO();
+		input.setVersion(user.getVersion());
+		input.setFirstName("Grace");
+
+		UserDTO patched = userService.patchByOid(user.getOid(), input).orElseThrow();
+
+		assertThat(patched.getUsername()).isEqualTo("GraceRoundtrip");
+		assertThat(patched.getEmail()).isNull();
+		assertThat(patched.getVersion()).isEqualTo(user.getVersion() + 1);
+	}
+
 	private void flushAndClear() {
 		em.flush();
 		em.clear();
@@ -284,6 +311,7 @@ class AuthServiceRoundTripTest {
 		UserDTO dto = new UserDTO();
 		dto.setFirstName(firstName);
 		dto.setLastName("Roundtrip");
+		dto.setEmail(UUID.randomUUID() + "@example.com");
 		dto.setBirthDate(Date.valueOf(LocalDate.of(1990, 1, 1)));
 		dto.setHeight(new BigDecimal("170.0"));
 		return dto;

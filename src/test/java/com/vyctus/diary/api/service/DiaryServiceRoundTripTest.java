@@ -73,6 +73,7 @@ class DiaryServiceRoundTripTest {
 		UserDTO user = new UserDTO();
 		user.setFirstName("Ada");
 		user.setLastName("Roundtrip");
+		user.setEmail("ada.roundtrip@example.com");
 		user.setBirthDate(Date.valueOf(LocalDate.of(1990, 1, 1)));
 		user.setHeight(new BigDecimal("170.0"));
 		this.userOid = userService.insert(user).getOid();
