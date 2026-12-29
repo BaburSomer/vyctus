@@ -153,6 +153,12 @@ final class ArchitectureRules {
 
 	// R7 optimistic locking ---------------------------------------------------------------------------------------
 
+	/**
+	 * javac names a lambda after its method (lambda$update$0), so ArchUnit counts its calls for that method. The Eclipse
+	 * compiler names it lambda$0: there the rule accepts the check in any lambda of the class. Maven and CI use javac.
+	 */
+	private static final String ECLIPSE_LAMBDA = "lambda\\$\\d+";
+
 	/** Every update and patchByOid of a service implementation checks the version of the DTO. */
 	static final ArchRule SERVICE_CHANGES_CHECK_VERSION = methods().that().arePublic()
 			.and().areDeclaredInClassesThat().resideInAPackage("..api.service.impl..")
@@ -160,9 +166,9 @@ final class ArchitectureRules {
 			.should(new ArchCondition<JavaMethod>("call VersionCheck.requireCurrent") {
 				@Override
 				public void check(JavaMethod method, ConditionEvents events) {
-					boolean checked = method.getMethodCallsFromSelf().stream()
-							.anyMatch(call -> call.getTargetOwner().isEquivalentTo(VersionCheck.class)
-									&& call.getName().equals("requireCurrent"));
+					boolean checked = checksVersion(method) || method.getOwner().getMethods().stream()
+							.filter(other -> other.getName().matches(ECLIPSE_LAMBDA))
+							.anyMatch(ArchitectureRules::checksVersion);
 					if (!checked) {
 						events.add(SimpleConditionEvent.violated(method,
 								method.getFullName() + " does not call VersionCheck.requireCurrent"));
@@ -171,6 +177,12 @@ final class ArchitectureRules {
 			});
 
 	// -------------------------------------------------------------------------------------------------------------
+
+	private static boolean checksVersion(JavaMethod method) {
+		return method.getMethodCallsFromSelf().stream()
+				.anyMatch(call -> call.getTargetOwner().isEquivalentTo(VersionCheck.class)
+						&& call.getName().equals("requireCurrent"));
+	}
 
 	/** The module of a class below the root package, or null for a class outside the modules. */
 	private static String module(String root, JavaClass javaClass) {
