@@ -39,6 +39,9 @@ import com.vyctus.nutrition.internal.mapper.FoodUnitConversionMapper;
 import com.vyctus.nutrition.internal.repository.FoodRepository;
 import com.vyctus.nutrition.internal.repository.FoodUnitConversionRepository;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 @Transactional(readOnly = true)
 public class FoodServiceImpl implements FoodService {
@@ -97,6 +100,7 @@ public class FoodServiceImpl implements FoodService {
 
 		Food saved = repo.saveAndFlush(food);
 		saveConversions(saved.getOid(), dto);
+		log.info("Food {} inserted", saved.getOid());
 		return toDto(saved);
 	}
 
@@ -130,6 +134,7 @@ public class FoodServiceImpl implements FoodService {
 		mergeProfiles(food, dto.getNutritionProfiles());
 		Food saved = repo.saveAndFlush(food);
 		saveConversions(oid, dto);
+		log.info("Food {} updated", oid);
 		return Optional.of(toDto(saved));
 	}
 
@@ -158,7 +163,9 @@ public class FoodServiceImpl implements FoodService {
 		if (dto.getEnabled() != null) {
 			food.setEnabled(dto.getEnabled());
 		}
-		return Optional.of(toDto(repo.saveAndFlush(food)));
+		Food saved = repo.saveAndFlush(food);
+		log.info("Food {} patched", oid);
+		return Optional.of(toDto(saved));
 	}
 
 	@Override
@@ -168,6 +175,7 @@ public class FoodServiceImpl implements FoodService {
 		found.ifPresent(food -> {
 			food.setEnabled(false);
 			repo.saveAndFlush(food);
+			log.info("Food {} disabled", oid);
 		});
 		return found.isPresent();
 	}
