@@ -6,6 +6,8 @@
  */
 package com.vyctus.diary.api.service.impl;
 
+import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
+import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +34,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
@@ -270,5 +275,62 @@ class HealthMetricServiceImplTest {
 		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(UnknownUserException.class);
 
 		verifyNoInteractions(userService, repo);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogInsertedHealthMetric(CapturedOutput output) {
+		UUID oid = UUID.randomUUID();
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mapper.toEntity(metricDto)).thenReturn(metric);
+		// Like JPA: a new entity gets its oid when it is saved.
+		when(repo.save(metric)).thenAnswer(invocation -> {
+			metric.setOid(oid);
+			return metric;
+		});
+
+		service.insert(metricDto);
+
+		assertOnlyLogged(output, HealthMetricServiceImpl.class, LogLevel.INFO, "Health metric " + oid + " inserted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogUpdatedHealthMetric(CapturedOutput output) {
+		metricDto.setVersion(metric.getVersion());
+		when(repo.findById(metric.getOid())).thenReturn(Optional.of(metric));
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(repo.save(metric)).thenReturn(metric);
+		when(mapper.toDto(metric)).thenReturn(metricDto);
+
+		service.update(metric.getOid(), metricDto);
+
+		assertOnlyLogged(output, HealthMetricServiceImpl.class, LogLevel.INFO, "Health metric " + metric.getOid() + " updated");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogDeletedHealthMetric(CapturedOutput output) {
+		when(repo.existsById(metric.getOid())).thenReturn(true);
+
+		service.deleteByOid(metric.getOid());
+
+		assertOnlyLogged(output, HealthMetricServiceImpl.class, LogLevel.INFO, "Health metric " + metric.getOid() + " deleted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogWhenNoHealthMetricIsChanged(CapturedOutput output) {
+		UUID unknown = UUID.randomUUID();
+		metricDto.setWeight(new BigDecimal("-70"));
+		when(repo.findById(unknown)).thenReturn(Optional.empty());
+		when(repo.existsById(unknown)).thenReturn(false);
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+
+		service.update(unknown, metricDto);
+		service.deleteByOid(unknown);
+		assertThatThrownBy(() -> service.insert(metricDto)).isInstanceOf(InvalidValueException.class);
+
+		assertNothingLogged(output, HealthMetricServiceImpl.class);
 	}
 }
