@@ -126,7 +126,8 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   Callers catch Spring's OptimisticLockingFailureException, the supertype of both exceptions.
 - Flush before mapping the result, so that the returned DTO carries the raised version.
 - The version of an aggregate root (Meal, Food) protects its children, whose own versions are not checked. An accepted
-  `update` of an aggregate sets `updated` on the root, so that its version is raised also when only children changed.
+  `update` of an aggregate sets `updated` on the root, so that its version is raised also when only children changed,
+  and flushes the root before it writes the children, so that a conflict is found by the version.
 
 ## Service method naming
 - list...      : returns a list without parameters (e.g. listLocales()).

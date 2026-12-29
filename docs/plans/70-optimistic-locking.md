@@ -91,5 +91,12 @@ Integration (`AuthServiceRoundTripTest`, `DiaryServiceRoundTripTest`, `Nutrition
 4. `RED/GREEN test condition for DIARY optimistic locking - #70` (findings 6, 9, 17 for meals, D3)
 5. `RED/GREEN test condition for NUTRITION optimistic locking - #70` (findings 6, 17, D3). The last GREEN commit carries
    `- closes #70` and the CLAUDE.md section.
+6. `RED/GREEN test condition for DIARY meal conflict before items - #70` (automated review, run 1): the root is flushed
+   before its children are written. Otherwise a new item for a meal that another transaction deletes ends in a
+   constraint violation instead of an `OptimisticLockingFailureException` (`MealConcurrentUpdateTest`).
+7. `RED/GREEN test condition for NUTRITION food conflict before profiles - #70` (automated review, run 1): the same when
+   two transactions add the same profile (`FoodConcurrentUpdateTest`).
+8. `RED/GREEN test condition for ARCHITECTURE version check in services - #70` (automated review, run 1): ArchUnit rule
+   R7, every `update` and `patchByOid` of a service implementation calls `VersionCheck.requireCurrent`.
 
 Then the full suite, the automated review and the pull request.
