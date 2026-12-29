@@ -23,5 +23,6 @@ public interface UserMapper {
    @Mapping(target = "oid", source = "role.oid")
    @Mapping(target = "name", source = "role.name")
    @Mapping(target = "description", source = "role.description")
+   @Mapping(target = "version", source = "role.version")
    RoleDTO userRoleToRoleDto(UserRole userRole);
 }
