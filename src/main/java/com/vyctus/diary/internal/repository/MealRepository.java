@@ -22,4 +22,8 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
 
 	@Query("SELECT m FROM Meal m WHERE m.userOid = :userOid AND m.mealDate = :mealDate ORDER BY m.mealTime")
 	List<Meal> retrieveMealsForUserAndDate(UUID userOid, Date mealDate);
+
+	/** true when the meal in the database has another version or no longer exists. */
+	@Query("SELECT COUNT(m) = 0 FROM Meal m WHERE m.oid = :oid AND m.version = :version")
+	boolean isOutdated(UUID oid, Integer version);
 }
