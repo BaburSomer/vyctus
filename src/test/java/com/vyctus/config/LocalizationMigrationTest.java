@@ -170,6 +170,12 @@ class LocalizationMigrationTest {
 	}
 
 	@Test
+	void shouldFixTyposInSeedTranslations() {
+		assertThat(translation("FISH_SEAFOOD", "tr")).isEqualTo("Balık ve Deniz Mahsulleri");
+		assertThat(translation("NUTS_SEEDS", "de")).isEqualTo("Nüsse und Samen");
+	}
+
+	@Test
 	void shouldSetTurkishAsFallbackForEnglishAndGerman() {
 		assertThat(fallbackLocaleOf("en")).isEqualTo("tr");
 		assertThat(fallbackLocaleOf("de")).isEqualTo("tr");
