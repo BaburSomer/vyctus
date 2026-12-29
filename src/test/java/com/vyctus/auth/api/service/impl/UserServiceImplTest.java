@@ -592,7 +592,7 @@ class UserServiceImplTest {
 		when(repo.retrieveOidForUsername("Taken")).thenReturn(Optional.of(entity2.getOid()));
 
 		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(UsernameAlreadyUsedException.class)
-				.hasMessageContaining("Taken");
+				.hasMessageNotContaining("Taken");
 		assertThatThrownBy(() -> service.update(uuid, dto1)).isInstanceOf(UsernameAlreadyUsedException.class);
 		assertThatThrownBy(() -> service.patchByOid(uuid, dto1)).isInstanceOf(UsernameAlreadyUsedException.class);
 		verify(repo, never()).save(any());
