@@ -748,9 +748,13 @@ class UserServiceImplTest {
 	@Test
 	@ExtendWith(OutputCaptureExtension.class)
 	void shouldLogInsertedUser(CapturedOutput output) {
-		UUID oid = entity1.getOid();
-		when(mapper.toEntity(dto1)).thenReturn(User.builder().build());
-		when(repo.save(any())).thenReturn(entity1);
+		UUID oid = UUID.randomUUID();
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+		// Like JPA: a new entity gets its oid when it is saved.
+		when(repo.save(entity1)).thenAnswer(invocation -> {
+			entity1.setOid(oid);
+			return entity1;
+		});
 
 		service.insert(dto1);
 
