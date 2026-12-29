@@ -31,9 +31,12 @@ died during the session.
 2. `scripts/cloud-setup.sh`: additionally writes `/etc/mavenrc`, one line that reads `scripts/cloud-mavenrc.sh` of the
    checkout when it exists. The logic stays in the repository; a change does not need a rebuilt environment.
 3. The developer PC and GitHub Actions are not affected: neither runs `cloud-setup.sh`, so neither has this file.
-4. `CLAUDE.md` (Commands) and the skill `tdd-red` (step 2) describe the new behaviour.
+4. `scripts/ensure-docker.sh` becomes safe for calls on every Maven run (found while verifying: a restart directly
+   after a kill hung, because the dying daemon accepts connections but does not answer): time limit for each check,
+   wait until the old processes are gone, and a lock so that two Maven calls do not kill each other's daemon.
+5. `CLAUDE.md` (Commands) and the skills `tdd-red` and `tdd-green` describe the new behaviour.
 
-## Decisions (open)
+## Decisions (accepted 2026-12-29, all as recommended)
 - D1 How JDK 25 and Docker become ready:
   a) `/etc/mavenrc`, written by the setup script (recommended: works in every kind of cloud session, needs nobody to
   remember a step, and also restarts a dead Docker);
@@ -65,4 +68,4 @@ After the merge: update the environment (card), then start a new thread and run 
 1. Add cloud session start plan - #85
 2. Prepare JDK 25 and Docker through mavenrc in cloud sessions - #85
 3. Remove the SessionStart hook - #85 (D3 a)
-4. Document cloud test runs in CLAUDE.md and tdd-red - #85 (D4 b: closes #85)
+4. Document cloud test runs in CLAUDE.md and the skills - #85 (D4 b: closes #85)
