@@ -28,7 +28,7 @@ What the trial showed:
 - **Date style** (D1): `spring.flyway.init-sqls=SET datestyle TO DMY`. Only the migrations contain date literals; the
   application binds dates as parameters. The test container keeps the PostgreSQL default, so that every test run proves
   the start on a normal database; `init-test-db.sql` goes.
-- **V30__fix_seed_user_heights.sql**: heights above 0 and below 3 are metres: multiply by 100, raise the version.
+- **V30__fix_seed_user_heights.sql**: heights above 0 and below 3 are metres: multiply by 100.
   Rows already corrected by hand stay unchanged. The administrator keeps 0 (height 0 in the BMI is finding 8, #73).
 - **Preference values** (D2, D3): enums `MeasurementSystem` and `EnergyUnit` in `auth/api/model`, used by the entity
   (`@Enumerated(EnumType.STRING)`) and the DTO.

@@ -155,6 +155,20 @@ class DiaryServiceRoundTripTest {
 	}
 
 	@Test
+	void shouldInsertHealthMetricForSeededUser() {
+		HealthMetricDTO dto = newHealthMetric(8, "70.00");
+		dto.setUserOid(jdbcTemplate.queryForObject(
+				"SELECT oid FROM auth.users WHERE created_by = 'ADMIN' ORDER BY height DESC LIMIT 1", UUID.class));
+
+		HealthMetricDTO inserted = healthMetricService.insert(dto);
+		flushAndClear();
+
+		// 70 kg and 168 cm
+		assertThat(healthMetricService.findHealthMetricByOid(inserted.getOid()).orElseThrow().getBmi())
+				.isEqualByComparingTo("24.80");
+	}
+
+	@Test
 	void shouldUpdateMealReadThroughServiceKeepingItems() {
 		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00"), newItem("150.00")));
 		jdbcTemplate.update("UPDATE diary.meal_items SET created_by = 'importer' WHERE meal_oid = ?", meal.getOid());
