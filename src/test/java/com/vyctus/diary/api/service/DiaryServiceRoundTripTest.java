@@ -390,6 +390,28 @@ class DiaryServiceRoundTripTest {
 		return found;
 	}
 
+	@Test
+	void shouldKeepSmallestAcceptedValuesOfMealItem() {
+		MealItemDTO water = newItem("0");
+		water.setAmount(new BigDecimal("0.01"));
+
+		MealDTO found = insertAndReadBack(newMeal("SNACK", water));
+
+		assertThat(found.getTotalCalories()).isEqualByComparingTo("0");
+		assertThat(found.getMealItems()).singleElement()
+				.satisfies(item -> assertThat(item.getAmount()).isEqualByComparingTo("0.01"));
+	}
+
+	@Test
+	void shouldKeepSmallestAcceptedWeight() {
+		HealthMetricDTO inserted = healthMetricService.insert(newHealthMetric(8, "0.01"));
+		flushAndClear();
+
+		HealthMetricDTO found = healthMetricService.findHealthMetricByOid(inserted.getOid()).orElseThrow();
+		assertThat(found.getWeight()).isEqualByComparingTo("0.01");
+		assertThat(found.getBmi()).isEqualByComparingTo("0");
+	}
+
 	private void flushAndClear() {
 		em.flush();
 		em.clear();

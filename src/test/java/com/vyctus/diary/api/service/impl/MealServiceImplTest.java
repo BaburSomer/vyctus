@@ -19,6 +19,7 @@ import java.sql.Date;
 import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +27,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +39,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.api.exception.InvalidValueException;
 import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.diary.api.exception.EmptyMealException;
 import com.vyctus.diary.api.exception.InvalidMealTypeException;
@@ -467,4 +470,79 @@ class MealServiceImplTest {
 		return dto;
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+			", 80.00, mealItems[1].amount, 'missing, it must be between 0.01 and 9999.99'",
+			"0.004, 80.00, mealItems[1].amount, 'too small, it must be between 0.01 and 9999.99'",
+			"-1.00, 80.00, mealItems[1].amount, 'too small, it must be between 0.01 and 9999.99'",
+			"10000.00, 80.00, mealItems[1].amount, 'too large, it must be between 0.01 and 9999.99'",
+			"100.00, , mealItems[1].calories, 'missing, it must be between 0 and 9999.99'",
+			"100.00, -800.00, mealItems[1].calories, 'too small, it must be between 0 and 9999.99'",
+			"100.00, 10000.00, mealItems[1].calories, 'too large, it must be between 0 and 9999.99'" })
+	void shouldRejectInsertAndUpdateWithInvalidItem(BigDecimal amount, BigDecimal calories, String field, String problem) {
+		MealItemDTO invalid = itemDto("80.00");
+		invalid.setAmount(amount);
+		invalid.setCalories(calories);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid " + field + ": the value is " + problem);
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithMissingItem() {
+		assertInsertAndUpdateAreRejected(Arrays.asList(itemDto("500.00"), null),
+				"Invalid mealItems[1]: the item is missing, every entry of the list must be an item");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWhenTotalCaloriesAreTooLarge() {
+		assertInsertAndUpdateAreRejected(List.of(itemDto("6000.00"), itemDto("6000.00")),
+				"Invalid totalCalories: the value is too large, it must be between 0 and 9999.99");
+	}
+
+	@Test
+	void shouldNotCheckValuesOfIgnoredItem() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		MealItemDTO own = itemDto("90.00");
+		own.setOid(stored.getOid());
+		MealItemDTO unknown = itemDto("-1.00");
+		unknown.setOid(UUID.randomUUID());
+		MealDTO input = MealDTO.builder().mealType("LUNCH").mealDate(DAY).mealTime(NOON).mealItems(List.of(own, unknown))
+				.version(VERSION).build();
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		assertThat(service.update(meal.getOid(), input)).contains(mealDto);
+
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("90.00");
+	}
+
+	@Test
+	void shouldThrowUnknownUserExceptionWhenInsertingMealWithoutUser() {
+		MealDTO input = MealDTO.builder().mealType("LUNCH").mealDate(DAY).mealTime(NOON).build();
+
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(UnknownUserException.class);
+
+		verifyNoInteractions(userService, repo);
+	}
+
+	private void assertInsertAndUpdateAreRejected(List<MealItemDTO> items, String message) {
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		MealDTO input = MealDTO.builder().userOid(userOid).mealType("LUNCH").mealDate(DAY_2).mealTime(NOON).mealItems(items)
+				.version(VERSION).build();
+
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(InvalidValueException.class).hasMessage(message);
+		assertThatThrownBy(() -> service.update(meal.getOid(), input)).isInstanceOf(InvalidValueException.class)
+				.hasMessage(message);
+
+		assertThat(meal.getMealDate()).isEqualTo(DAY);
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("80.00");
+		assertThat(meal.getMealItems()).hasSize(1);
+		verify(repo, never()).save(any());
+		verify(repo, never()).flush();
+	}
 }
