@@ -30,7 +30,7 @@ class UserMapperTest {
 	void setUp() {
 		this.mapper = Mappers.getMapper(UserMapper.class);
 
-		this.user = User.builder().oid(UUID.randomUUID()).firstName("Bab").lastName("Som").birthDate(BIRTH_DATE)
+		this.user = User.builder().oid(UUID.randomUUID()).firstName("Max").lastName("Sample").birthDate(BIRTH_DATE)
 				.height(new BigDecimal("169.3")).version(2).createdBy("The Tester").build();
 	}
 
@@ -39,8 +39,8 @@ class UserMapperTest {
 		UserDTO dto = mapper.toDto(user);
 
 		assertThat(dto.getOid()).isEqualTo(user.getOid());
-		assertThat(dto.getFirstName()).isEqualTo("Bab");
-		assertThat(dto.getLastName()).isEqualTo("Som");
+		assertThat(dto.getFirstName()).isEqualTo("Max");
+		assertThat(dto.getLastName()).isEqualTo("Sample");
 		assertThat(dto.getBirthDate()).isEqualTo(BIRTH_DATE);
 		assertThat(dto.getHeight()).isEqualByComparingTo("169.3");
 		assertThat(dto.getVersion()).isEqualTo(2);
@@ -76,8 +76,8 @@ class UserMapperTest {
 	void shouldMapDtoToUser() {
 		UserDTO dto = new UserDTO();
 		dto.setOid(UUID.randomUUID());
-		dto.setFirstName("Bab");
-		dto.setLastName("Som");
+		dto.setFirstName("Max");
+		dto.setLastName("Sample");
 		dto.setBirthDate(BIRTH_DATE);
 		dto.setHeight(new BigDecimal("169.3"));
 		dto.setVersion(2);
@@ -85,8 +85,8 @@ class UserMapperTest {
 		User entity = mapper.toEntity(dto);
 
 		assertThat(entity.getOid()).isEqualTo(dto.getOid());
-		assertThat(entity.getFirstName()).isEqualTo("Bab");
-		assertThat(entity.getLastName()).isEqualTo("Som");
+		assertThat(entity.getFirstName()).isEqualTo("Max");
+		assertThat(entity.getLastName()).isEqualTo("Sample");
 		assertThat(entity.getBirthDate()).isEqualTo(BIRTH_DATE);
 		assertThat(entity.getHeight()).isEqualByComparingTo("169.3");
 		assertThat(entity.getVersion()).isEqualTo(2);
@@ -99,16 +99,16 @@ class UserMapperTest {
 	@Test
 	void shouldMapMiddleNameUsernameAndEmail() {
 		user.setMiddleName("Augusta");
-		user.setUsername("BabSom");
-		user.setEmail("bab@example.com");
+		user.setUsername("MaxSample");
+		user.setEmail("max@example.com");
 
 		UserDTO dto = mapper.toDto(user);
 		User entity = mapper.toEntity(dto);
 
 		assertThat(dto).extracting(UserDTO::getMiddleName, UserDTO::getUsername, UserDTO::getEmail)
-				.containsExactly("Augusta", "BabSom", "bab@example.com");
+				.containsExactly("Augusta", "MaxSample", "max@example.com");
 		assertThat(entity).extracting(User::getMiddleName, User::getUsername, User::getEmail)
-				.containsExactly("Augusta", "BabSom", "bab@example.com");
+				.containsExactly("Augusta", "MaxSample", "max@example.com");
 	}
 
 	@Test

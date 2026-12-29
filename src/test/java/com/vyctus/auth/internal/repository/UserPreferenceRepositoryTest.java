@@ -46,8 +46,8 @@ class UserPreferenceRepositoryTest {
 	@BeforeEach
 	void setUp() throws Exception {
 		this.user = userRepo.saveAndFlush(User.builder()
-				.firstName("Bab")
-				.lastName("Som")
+				.firstName("Max")
+				.lastName("Sample")
 				.birthDate(Date.valueOf(LocalDate.of(1980, 1, 15)))
 				.height(new BigDecimal("169.3"))
 				.createdBy("The Tester").build());
@@ -157,7 +157,7 @@ class UserPreferenceRepositoryTest {
 
 	@Test
 	void shouldAllowSameLocaleForDifferentUsers() {
-		User user2 = userRepo.saveAndFlush(User.builder().firstName("Elf").lastName("Somi").birthDate(Date.valueOf(LocalDate.of(1985, 3, 2)))
+		User user2 = userRepo.saveAndFlush(User.builder().firstName("Mia").lastName("Specimen").birthDate(Date.valueOf(LocalDate.of(1985, 3, 2)))
 				.height(new BigDecimal("163.3")).createdBy("The Tester").build());
 
 		int numOfEnties = repo.findAll().size();
@@ -193,7 +193,7 @@ class UserPreferenceRepositoryTest {
 	@Test
 	void shouldRetrieveUserPreferencesForUser() {
 
-		User user2 = userRepo.saveAndFlush(User.builder().firstName("Elf").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1985, 3, 2)))
+		User user2 = userRepo.saveAndFlush(User.builder().firstName("Mia").lastName("Sample").birthDate(Date.valueOf(LocalDate.of(1985, 3, 2)))
 				.height(new BigDecimal("165.3")).createdBy("The Tester").build());
 
 		UserPreference preference1 = createUserPreference(this.user, "en");

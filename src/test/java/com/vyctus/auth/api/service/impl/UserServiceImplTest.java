@@ -96,16 +96,16 @@ class UserServiceImplTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		this.entity1 = User.builder().firstName("Bab").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1963, 11, 18)))
+		this.entity1 = User.builder().firstName("Max").lastName("Sample").birthDate(Date.valueOf(LocalDate.of(1980, 1, 15)))
 				.height(new BigDecimal("169.3")).createdBy("The Tester").oid(UUID.randomUUID()).version(3).build();
-		this.entity2 = User.builder().firstName("Elf").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1966, 4, 6))).height(new BigDecimal("163.3"))
+		this.entity2 = User.builder().firstName("Mia").lastName("Sample").birthDate(Date.valueOf(LocalDate.of(1985, 3, 2))).height(new BigDecimal("163.3"))
 				.createdBy("The Tester").oid(UUID.randomUUID()).build();
 
 		this.dto1 = new UserDTO();
 		this.dto1.setOid(entity1.getOid());
 		this.dto1.setFirstName(entity1.getFirstName());
 		this.dto1.setLastName(entity1.getLastName());
-		this.dto1.setEmail("bab@example.com");
+		this.dto1.setEmail("max@example.com");
 		
 		this.dto2 = new UserDTO();
 		this.dto2.setOid(entity2.getOid());
@@ -122,7 +122,7 @@ class UserServiceImplTest {
 		List<UserDTO> result = service.listUsers();
 
 		assertThat(result).hasSize(2);
-		assertThat(result).extracting(UserDTO::getFirstName).containsExactly("Bab", "Elf");
+		assertThat(result).extracting(UserDTO::getFirstName).containsExactly("Max", "Mia");
 
 		verify(repo).findAll();
 	}
@@ -137,7 +137,7 @@ class UserServiceImplTest {
 		Optional<UserDTO> result = service.findUserByOid(uuid);
 
 		assertThat(result).isPresent();
-		assertThat(result.get().getFirstName()).isEqualTo("Bab");
+		assertThat(result.get().getFirstName()).isEqualTo("Max");
 	}
 
 	@Test
@@ -581,7 +581,7 @@ class UserServiceImplTest {
 		UUID uuid = entity1.getOid();
 		when(mapper.toEntity(dto1)).thenReturn(User.builder().build());
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
-		when(repo.retrieveOidForEmail("bab@example.com")).thenReturn(Optional.of(entity2.getOid()));
+		when(repo.retrieveOidForEmail("max@example.com")).thenReturn(Optional.of(entity2.getOid()));
 
 		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(EmailAlreadyUsedException.class);
 		assertThatThrownBy(() -> service.update(uuid, dto1)).isInstanceOf(EmailAlreadyUsedException.class);
@@ -608,18 +608,18 @@ class UserServiceImplTest {
 	@Test
 	void shouldKeepOwnUsernameAndEmailInUpdate() {
 		dto1.setVersion(entity1.getVersion());
-		dto1.setUsername("BabSom");
+		dto1.setUsername("MaxSample");
 		UUID uuid = entity1.getOid();
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
-		when(repo.retrieveOidForEmail("bab@example.com")).thenReturn(Optional.of(uuid));
-		when(repo.retrieveOidForUsername("BabSom")).thenReturn(Optional.of(uuid));
+		when(repo.retrieveOidForEmail("max@example.com")).thenReturn(Optional.of(uuid));
+		when(repo.retrieveOidForUsername("MaxSample")).thenReturn(Optional.of(uuid));
 		when(repo.save(entity1)).thenReturn(entity1);
 		when(mapper.toDto(entity1)).thenReturn(dto1);
 
 		assertThat(service.update(uuid, dto1)).isPresent();
 
-		assertThat(entity1.getUsername()).isEqualTo("BabSom");
-		assertThat(entity1.getEmail()).isEqualTo("bab@example.com");
+		assertThat(entity1.getUsername()).isEqualTo("MaxSample");
+		assertThat(entity1.getEmail()).isEqualTo("max@example.com");
 	}
 
 	@ParameterizedTest
@@ -639,13 +639,13 @@ class UserServiceImplTest {
 	@Test
 	void shouldAppendNextFreeNumberToGeneratedUsername() {
 		when(mapper.toEntity(dto1)).thenReturn(entity1);
-		when(repo.retrieveOidForUsername("BabSom")).thenReturn(Optional.of(UUID.randomUUID()));
-		when(repo.retrieveOidForUsername("BabSom2")).thenReturn(Optional.of(UUID.randomUUID()));
-		when(repo.retrieveOidForUsername("BabSom3")).thenReturn(Optional.empty());
+		when(repo.retrieveOidForUsername("MaxSample")).thenReturn(Optional.of(UUID.randomUUID()));
+		when(repo.retrieveOidForUsername("MaxSample2")).thenReturn(Optional.of(UUID.randomUUID()));
+		when(repo.retrieveOidForUsername("MaxSample3")).thenReturn(Optional.empty());
 
 		service.insert(dto1);
 
-		assertThat(entity1.getUsername()).isEqualTo("BabSom3");
+		assertThat(entity1.getUsername()).isEqualTo("MaxSample3");
 	}
 
 	@Test
@@ -679,7 +679,7 @@ class UserServiceImplTest {
 
 		service.insert(dto1);
 
-		assertThat(entity1.getUsername()).isEqualTo("Ay\u015FeSom");
+		assertThat(entity1.getUsername()).isEqualTo("Ay\u015FeSample");
 	}
 
 	@Test
@@ -720,7 +720,7 @@ class UserServiceImplTest {
 
 		service.patchByOid(entity1.getOid(), input);
 
-		assertThat(entity1.getUsername()).isEqualTo("AdaSom");
+		assertThat(entity1.getUsername()).isEqualTo("AdaSample");
 		assertThat(entity1.getEmail()).isNull();
 	}
 
