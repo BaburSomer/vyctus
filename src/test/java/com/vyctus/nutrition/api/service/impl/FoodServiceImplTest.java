@@ -478,6 +478,27 @@ class FoodServiceImplTest {
 				"Invalid nutritionProfiles[0].unitConversions[1]: the entry is missing");
 	}
 
+	@ParameterizedTest
+	@CsvSource({ ", false", "false, false", "true, true" })
+	void shouldChangeEnabledStateOnUpdateAndPatchOnlyWhenGiven(Boolean given, boolean expected) {
+		givenValidReferenceData();
+		Food updated = storedRice();
+		updated.setEnabled(false);
+		Food patched = storedRice();
+		patched.setEnabled(false);
+		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(updated), Optional.of(patched));
+		when(repo.saveAndFlush(any(Food.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		when(conversionRepo.retrieveConversionsForFood(FOOD_OID)).thenReturn(List.of());
+		FoodDTO dto = riceDto("RAW", "BOILED");
+		dto.setEnabled(given);
+
+		assertThat(service.update(FOOD_OID, dto).orElseThrow().getEnabled()).isEqualTo(expected);
+		assertThat(service.patchByOid(FOOD_OID, dto).orElseThrow().getEnabled()).isEqualTo(expected);
+
+		assertThat(updated.isEnabled()).isEqualTo(expected);
+		assertThat(patched.isEnabled()).isEqualTo(expected);
+	}
+
 	private void assertInsertAndUpdateAreRejected(FoodDTO dto, Class<? extends Exception> type, String message) {
 		givenValidReferenceData();
 		Food stored = storedRice();

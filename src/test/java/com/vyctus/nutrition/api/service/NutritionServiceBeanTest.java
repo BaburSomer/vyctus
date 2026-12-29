@@ -117,7 +117,7 @@ class NutritionServiceBeanTest {
 		assertThat(foodService.disableByOid(inserted.getOid())).isTrue();
 
 		assertThat(foodService.isValidFood(inserted.getOid())).isFalse();
-		assertThat(foodService.findFoodByOid(inserted.getOid())).hasValueSatisfying(f -> assertThat(f.isEnabled()).isFalse());
+		assertThat(foodService.findFoodByOid(inserted.getOid())).hasValueSatisfying(f -> assertThat(f.getEnabled()).isFalse());
 		assertThat(foodService.retrieveFoodsForCategory("GRAINS_CEREALS")).extracting(FoodDTO::getOid)
 				.doesNotContain(inserted.getOid());
 	}

@@ -173,6 +173,22 @@ class NutritionServiceRoundTripTest {
 		assertThat(found.getUnitConversions().get(0).getAmount()).isEqualByComparingTo("0.001");
 	}
 
+	@Test
+	void shouldKeepDisabledFoodDisabledWhenUpdateCarriesNoEnabledState() {
+		FoodDTO food = insertRiceAndReadBack();
+		assertThat(food.getEnabled()).isTrue();
+		foodService.disableByOid(food.getOid());
+		flushAndClear();
+		FoodDTO disabled = foodService.findFoodByOid(food.getOid()).orElseThrow();
+		flushAndClear();
+		disabled.setEnabled(null);
+
+		foodService.update(food.getOid(), disabled);
+		flushAndClear();
+
+		assertThat(foodService.findFoodByOid(food.getOid()).orElseThrow().getEnabled()).isFalse();
+	}
+
 	private void assertVersionIsRaisedOnce(FoodDTO food) {
 		FoodDTO updated = foodService.update(food.getOid(), food).orElseThrow();
 		flushAndClear();
