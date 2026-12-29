@@ -40,16 +40,20 @@ Limits for the design:
     PascalCase (`Ada` + `Lovelace` = `AdaLovelace`), without the middle name;
   - `middle_name`: optional, varchar(50) like the other names.
 
-  Open for this part: D6 and D7.
+  - `email` is nullable in the database (D7). `UserService` requires it in insert and update, so an existing user gets one
+    with the next update; patch leaves a missing e-mail alone.
+  - `username` is unique without regard to case (D6). A generated name that is taken gets the next free number
+    (`AdaLovelace2`), a given name that is taken is rejected. Update and patch keep the stored name when the DTO has
+    none; a user without one gets it generated. Existing users have none until their next update or patch.
 - CLAUDE.md: module layout gets `api/event` and `internal/listener`; a rule that data of a deleted user is deleted
   through `UserDeletedEvent`. ArchUnit: classes ending in `Event` live in `..api.event..`, with a fixture test.
 
 Known limit: a meal inserted at the very moment its user is deleted can still be left over, because no foreign key
 connects the schemas. Not solved here.
 
-## Decisions (D1-D5 accepted 2026-12-29, D6 and D7 open)
+## Decisions (accepted 2026-12-29)
 D1-D4 as recommended. D5: a unique e-mail (option b), plus an optional user name that is generated when it is missing,
-plus the missing middle name.
+plus the missing middle name. D6 as recommended. D7: option b, the column stays empty for existing users.
 - **D1** What happens when a user is deleted:
   a) the user is really deleted, with role assignments and preferences (recommended); health data can be erased on
   request, and no query has to filter;
@@ -71,11 +75,11 @@ plus the missing middle name.
   a) the oid only; the unique index goes (recommended). A unique e-mail or user name comes with authentication;
   b) a unique e-mail now: new mandatory column, the existing users need values;
   c) name plus birth date unique; rare, but two real people can still collide.
-- **D6** (open) Is the user name unique:
+- **D6** Is the user name unique:
   a) yes (recommended); a generated name that is taken gets a number (`AdaLovelace2`), a given name that is taken is
   rejected with an api exception;
   b) no, it is a display name only.
-- **D7** (open) E-mail of the existing users:
+- **D7** E-mail of the existing users:
   a) the migration writes a unique placeholder such as `<oid>@example.invalid` (recommended); no real address gets into
   the public repository;
   b) the column stays nullable for them, only the service requires an e-mail.
@@ -91,21 +95,25 @@ plus the missing middle name.
 - `auth/internal/repository`: cases for the new queries on `UserRoleRepository` and `UserPreferenceRepository`
 - `diary/api/service/UserDeletionTest` (new, PostgreSQL): shouldDeleteMealsAndHealthMetricsOfDeletedUser,
   shouldKeepDiaryDataOfOtherUsers, shouldKeepUserWhenDiaryDeletionFails
-- `config/AuthMigrationTest`: shouldAllowUsersWithSameName; the cases for D5-D7 follow with step 7
+- `config/AuthMigrationTest`: shouldAllowUsersWithSameName; nullable e-mail, unique e-mail and user name
+  without regard to case
 - `architecture/ArchitectureRulesTest`: event placement
 
 `UserRoleRepositoryTest.shouldNotDeleteUserWithExistingRoleAssignments` and the same case for roles stay valid: the
 foreign keys do not change, the service deletes the dependent rows first.
 
 ## Steps (each RED and GREEN a separate commit)
-D1-D4 come first, because they do not depend on D6 and D7.
+D1-D4 come first, because they were decided first.
 1. `RED/GREEN test condition for AUTH queries for assignments and preferences of a user - #72`
 2. `RED/GREEN test condition for AUTH role assignment - #72` (finding 12, D4)
 3. `RED/GREEN test condition for AUTH delete assigned role - #72` (finding 7, D3)
 4. `RED/GREEN test condition for ARCHITECTURE event placement - #72`
 5. `RED/GREEN test condition for AUTH delete user with roles and preferences - #72` (finding 7, D1)
 6. `RED/GREEN test condition for DIARY data of deleted user - #72` (finding 11, D2), with the CLAUDE.md changes
-7. E-mail, user name and middle name (finding 13, D5-D7): migration, entity, mapper and service steps are written here
-   when D6 and D7 are answered. The last GREEN commit carries `- closes #72`.
+7. `RED/GREEN test condition for AUTH user name and e-mail columns - #72` (finding 13, D5-D7): V33, entity
+8. `RED/GREEN test condition for AUTH user name and e-mail mapping - #72`: DTO, mapper, repository queries
+9. `RED/GREEN test condition for AUTH user name and e-mail rules - #72`: service. Existing tests that insert or update a
+   user through the service get an e-mail in their input in the RED commit; their expected results stay. The GREEN
+   commit carries `- closes #72`.
 
 Then the full suite, the automated review and the pull request.
