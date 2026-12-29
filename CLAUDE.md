@@ -12,10 +12,11 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   every *.internal.mapper package lines 90 %. A drop below fails ./mvnw test, locally and in CI;
   the check is skipped when -Dtest selects single tests. Changing a threshold is a decision of mine, made in pom.xml.
   On a pull request, CI posts the coverage table and the threshold result as one PR comment, updated on every push.
-- Cloud agent sessions (GitHub issue #48): the environment "Vyctus" runs scripts/cloud-setup.sh
-  (JDK 25, Maven cache, postgres image); the SessionStart hook (.claude/settings.json ->
-  scripts/session-start.sh) sets JAVA_HOME to JDK 25 and starts Docker. If Docker dies during a session
-  ("Could not find a valid Docker environment"), run bash scripts/ensure-docker.sh and re-run the tests.
+- Cloud agent sessions (GitHub issues #48 and #85): the environment "Vyctus" runs scripts/cloud-setup.sh
+  (JDK 25, Maven cache, postgres image, /etc/mavenrc). Every ./mvnw call reads /etc/mavenrc, which sources
+  scripts/cloud-mavenrc.sh: it selects JDK 25 and starts Docker when it is not running. No manual step is needed;
+  if Docker dies during a run ("Could not find a valid Docker environment"), run the tests again.
+  Repository hooks (.claude/settings.json) do not run in the threads of a Claude project, so do not rely on them.
 
 ## Module layout (the auth module is the reference implementation)
 - <module>/api/model              DTOs (Lombok @Data)
