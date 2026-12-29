@@ -6,6 +6,8 @@
  */
 package com.vyctus.nutrition.api.service.impl;
 
+import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
+import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,6 +39,9 @@ import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.vyctus.common.api.exception.InvalidValueException;
@@ -563,4 +568,67 @@ class FoodServiceImplTest {
 		return (ArgumentCaptor) ArgumentCaptor.forClass(List.class);
 	}
 
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogInsertedFood(CapturedOutput output) {
+		givenValidReferenceData();
+		when(repo.saveAndFlush(any(Food.class))).thenAnswer(invocation -> {
+			Food food = invocation.getArgument(0);
+			food.setOid(FOOD_OID);
+			return food;
+		});
+
+		service.insert(riceDto("RAW"));
+
+		assertOnlyLogged(output, FoodServiceImpl.class, LogLevel.INFO, "Food " + FOOD_OID + " inserted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogUpdatedFood(CapturedOutput output) {
+		givenValidReferenceData();
+		Food stored = storedRice();
+		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(stored));
+		when(repo.saveAndFlush(stored)).thenReturn(stored);
+
+		service.update(FOOD_OID, riceDto("RAW"));
+
+		assertOnlyLogged(output, FoodServiceImpl.class, LogLevel.INFO, "Food " + FOOD_OID + " updated");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogPatchedFood(CapturedOutput output) {
+		Food stored = storedRice();
+		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(stored));
+		when(repo.saveAndFlush(stored)).thenReturn(stored);
+
+		service.patchByOid(FOOD_OID, FoodDTO.builder().name("White rice").version(VERSION).build());
+
+		assertOnlyLogged(output, FoodServiceImpl.class, LogLevel.INFO, "Food " + FOOD_OID + " patched");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogDisabledFood(CapturedOutput output) {
+		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(storedRice()));
+
+		service.disableByOid(FOOD_OID);
+
+		assertOnlyLogged(output, FoodServiceImpl.class, LogLevel.INFO, "Food " + FOOD_OID + " disabled");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogWhenNoFoodIsChanged(CapturedOutput output) {
+		when(repo.findById(FOOD_OID)).thenReturn(Optional.empty());
+		when(foodCategoryService.isValidFoodCategory("GRAINS_CEREALS")).thenReturn(false);
+
+		service.update(FOOD_OID, riceDto("RAW"));
+		service.patchByOid(FOOD_OID, riceDto("RAW"));
+		service.disableByOid(FOOD_OID);
+		assertThatThrownBy(() -> service.insert(riceDto("RAW"))).isInstanceOf(InvalidFoodCategoryException.class);
+
+		assertNothingLogged(output, FoodServiceImpl.class);
+	}
 }
