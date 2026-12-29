@@ -216,4 +216,53 @@ class UserRoleRepositoryTest {
 
 		return roleRepo.saveAndFlush(role);
 	}
+
+	@Test
+	void shouldFindUserRole() {
+		UserRole userRole = assign(createAndSaveUser(), createAndSaveRole());
+
+		assertThat(userRoleRepo.findUserRole(userRole.getUser().getOid(), userRole.getRole().getOid())).contains(userRole);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUserDoesNotHaveRole() {
+		User user = createAndSaveUser();
+		Role role = createAndSaveRole();
+
+		assertThat(userRoleRepo.findUserRole(user.getOid(), role.getOid())).isEmpty();
+	}
+
+	@Test
+	void shouldTellWhetherRoleIsAssigned() {
+		Role role = createAndSaveRole();
+		assertThat(userRoleRepo.existsByRoleOid(role.getOid())).isFalse();
+
+		assign(createAndSaveUser(), role);
+
+		assertThat(userRoleRepo.existsByRoleOid(role.getOid())).isTrue();
+	}
+
+	@Test
+	void shouldDeleteOnlyUserRolesOfGivenUser() {
+		Role role = createAndSaveRole();
+		UserRole deleted = assign(createAndSaveUser(), role);
+		User otherUser = userRepo.saveAndFlush(User.builder().firstName("Ada").lastName("Other")
+				.birthDate(Date.valueOf(LocalDate.of(1990, 1, 1))).height(new BigDecimal("170.0")).createdBy("The Tester")
+				.build());
+		UserRole kept = assign(otherUser, role);
+
+		userRoleRepo.deleteByUserOid(deleted.getUser().getOid());
+		userRoleRepo.flush();
+
+		assertThat(userRoleRepo.findById(deleted.getOid())).isEmpty();
+		assertThat(userRoleRepo.findById(kept.getOid())).isPresent();
+	}
+
+	private UserRole assign(User user, Role role) {
+		UserRole userRole = new UserRole();
+		userRole.setUser(user);
+		userRole.setRole(role);
+		userRole.setCreatedBy("The Tester");
+		return userRoleRepo.saveAndFlush(userRole);
+	}
 }

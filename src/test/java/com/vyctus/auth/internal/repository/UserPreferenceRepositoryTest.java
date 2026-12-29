@@ -213,4 +213,20 @@ class UserPreferenceRepositoryTest {
 		assertThat(result).extracting(UserPreference::getLocaleId).containsExactlyInAnyOrder("en", "de");
 	}
 
+	@Test
+	void shouldDeleteOnlyUserPreferencesOfGivenUser() {
+		User otherUser = userRepo.saveAndFlush(User.builder().firstName("Ada").lastName("Other")
+				.birthDate(Date.valueOf(LocalDate.of(1990, 1, 1))).height(new BigDecimal("170.0")).createdBy("The Tester")
+				.build());
+		repo.saveAndFlush(createUserPreference(this.user, "en"));
+		repo.saveAndFlush(createUserPreference(this.user, "de"));
+		UserPreference kept = repo.saveAndFlush(createUserPreference(otherUser, "tr"));
+
+		repo.deleteByUserOid(this.user.getOid());
+		repo.flush();
+
+		assertThat(repo.retrieveUserPreferencesForUser(this.user.getOid())).isEmpty();
+		assertThat(repo.findById(kept.getOid())).isPresent();
+	}
+
 }
