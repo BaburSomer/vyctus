@@ -344,6 +344,17 @@ class NutritionMigrationTest {
 				referenceAmount, foodOid)).isInstanceOf(DataIntegrityViolationException.class);
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "calories", "proteins", "carbs", "fat", "fiber" })
+	@Transactional
+	void shouldRejectNutritionProfileWithNegativeNutrient(String column) {
+		UUID foodOid = insertFoodWithRawProfile();
+
+		assertThatThrownBy(() -> jdbcTemplate.update(
+				"UPDATE nutrition.food_nutrition_profiles SET " + column + " = -1 WHERE food_oid = ?", foodOid))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
 	private UUID insertFoodWithRawProfile() {
 		UUID foodOid = UUID.randomUUID();
 		jdbcTemplate.update("""

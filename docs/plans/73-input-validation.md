@@ -124,4 +124,11 @@ Not in this issue:
 12. `Document input rules of the services - #73` (37): Javadoc, CLAUDE.md section "Input validation"; carries
     `- closes #73`
 
+13. From the automated review, run 1:
+    `RED/GREEN test condition for NUTRITION constraints of nutrients - #73`: V37, CHECK (>= 0) for calories, proteins,
+    carbs, fat and fiber;
+    `RED/GREEN test condition for NUTRITION explanation of invalid food entries - #73`: the messages for a missing list
+    entry and an invalid base unit name the place and what is allowed; then one `Fix review finding` commit (CLAUDE.md:
+    the rule about rounding to 0 is meant for values that must be positive).
+
 Then the full suite, the automated review and one pull request.
