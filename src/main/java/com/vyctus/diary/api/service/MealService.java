@@ -25,7 +25,11 @@ public interface MealService {
 
 	List<MealDTO> retrieveMealsForUserAndDate(UUID userOid, Date mealDate);
 
-	/** A meal without items is rejected with an EmptyMealException. */
+	/**
+	 * A meal without items is rejected with an EmptyMealException, an unknown or missing user with an
+	 * UnknownUserException. The amount of an item must be between 0.01 and 9999.99, its calories and the total of the meal
+	 * between 0 and 9999.99, otherwise an InvalidValueException is thrown.
+	 */
 	MealDTO insert(MealDTO dto);
 
 	/**
@@ -34,7 +38,8 @@ public interface MealService {
 	 * logged and ignored when every item of the meal is present, otherwise the update is rejected with an
 	 * UnknownMealItemException. When no item would be left, a warning is logged and the unchanged meal is returned.
 	 * The DTO must carry the current version of the meal, otherwise a StaleVersionException is thrown. The versions of the
-	 * items are not checked: every accepted update raises the version of the meal.
+	 * items are not checked: every accepted update raises the version of the meal. Amounts and calories are checked like
+	 * in insert, but not those of ignored items.
 	 */
 	Optional<MealDTO> update(UUID oid, MealDTO dto);
 
