@@ -14,13 +14,14 @@ public interface NutritionCalculationService {
 	/**
 	 * Converts an amount of a food in a preparation state from one unit into another.
 	 *
-	 * @throws com.vyctus.nutrition.api.exception.InvalidUnitException        for an unknown unit
+	 * @throws com.vyctus.nutrition.api.exception.InvalidUnitException        for an unknown or missing unit
+	 * @throws com.vyctus.common.api.exception.InvalidValueException          for a missing or negative amount
 	 * @throws com.vyctus.nutrition.api.exception.UnconvertibleUnitException  when no conversion path exists
 	 */
 	BigDecimal convert(UUID foodOid, String preparationState, BigDecimal amount, String fromUnit, String toUnit);
 
 	/**
-	 * Nutrition values of an amount of a food in a preparation state.
+	 * Nutrition values of an amount of a food in a preparation state. Amount and unit are checked like in convert.
 	 *
 	 * @throws com.vyctus.nutrition.api.exception.UnknownFoodException              for an unknown food
 	 * @throws com.vyctus.nutrition.api.exception.MissingNutritionProfileException  when the food has no profile
