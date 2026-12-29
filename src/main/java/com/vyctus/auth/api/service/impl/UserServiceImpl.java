@@ -13,29 +13,39 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.auth.api.exception.UnknownRoleException;
+import com.vyctus.auth.api.exception.UnknownUserException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.auth.internal.entity.Role;
 import com.vyctus.auth.internal.entity.User;
 import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.mapper.UserMapper;
+import com.vyctus.auth.internal.repository.RoleRepository;
 import com.vyctus.auth.internal.repository.UserRepository;
+import com.vyctus.auth.internal.repository.UserRoleRepository;
 import com.vyctus.common.version.VersionCheck;
 
 @Service
 @Transactional
 public class UserServiceImpl implements UserService {
 
-	private final UserRepository repo;
-	private final UserMapper     mapper;
-	private final RoleMapper     roleMapper;
+	private final UserRepository     repo;
+	private final UserMapper         mapper;
+	private final RoleMapper         roleMapper;
+	private final RoleRepository     roleRepo;
+	private final UserRoleRepository userRoleRepo;
 
-	public UserServiceImpl(UserRepository repo, UserMapper mapper, RoleMapper roleMapper) {
+	public UserServiceImpl(UserRepository repo, UserMapper mapper, RoleMapper roleMapper, RoleRepository roleRepo,
+			UserRoleRepository userRoleRepo) {
 		super();
-		this.repo       = repo;
-		this.mapper     = mapper;
-		this.roleMapper = roleMapper;
+		this.repo         = repo;
+		this.mapper       = mapper;
+		this.roleMapper   = roleMapper;
+		this.roleRepo     = roleRepo;
+		this.userRoleRepo = userRoleRepo;
 	}
 
 	@Override
@@ -121,5 +131,42 @@ public class UserServiceImpl implements UserService {
 
 			return mapper.toDto(updated);
 		});
+	}
+
+	@Override
+	public boolean assignRole(UUID userOid, UUID roleOid) {
+		User user = requireUser(userOid);
+		Role role = requireRole(roleOid);
+
+		if (userRoleRepo.findUserRole(userOid, roleOid).isPresent()) {
+			return false;
+		}
+
+		UserRole userRole = new UserRole();
+		userRole.setUser(user);
+		userRole.setRole(role);
+		userRoleRepo.save(userRole);
+		user.getUserRoles().add(userRole);
+		return true;
+	}
+
+	@Override
+	public boolean removeRole(UUID userOid, UUID roleOid) {
+		User user = requireUser(userOid);
+		requireRole(roleOid);
+
+		return userRoleRepo.findUserRole(userOid, roleOid).map(userRole -> {
+			user.getUserRoles().remove(userRole);
+			userRoleRepo.delete(userRole);
+			return true;
+		}).orElse(false);
+	}
+
+	private User requireUser(UUID oid) {
+		return Optional.ofNullable(oid).flatMap(repo::findById).orElseThrow(() -> new UnknownUserException(oid));
+	}
+
+	private Role requireRole(UUID oid) {
+		return Optional.ofNullable(oid).flatMap(roleRepo::findById).orElseThrow(() -> new UnknownRoleException(oid));
 	}
 }
