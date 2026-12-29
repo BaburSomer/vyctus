@@ -58,11 +58,13 @@ public class HealthMetric implements Auditable {
 	@NotNull
 	@DecimalMin("0.01")
 	@Column(name = "weight", precision = 6, scale = 2, nullable = false)
+	@ToString.Exclude
 	private BigDecimal weight;
 
 	@NotNull
 	@DecimalMin("0")
 	@Column(name = "bmi", precision = 6, scale = 2, nullable = false)
+	@ToString.Exclude
 	private BigDecimal bmi;
 
 	/* Audit fields */

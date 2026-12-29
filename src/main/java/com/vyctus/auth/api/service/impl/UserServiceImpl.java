@@ -224,7 +224,7 @@ public class UserServiceImpl implements UserService {
 		if (!isBlank(given)) {
 			String normalized = normalize(given);
 			if (belongsToOther(repo.retrieveOidForUsername(normalized), userOid)) {
-				throw new UsernameAlreadyUsedException(normalized);
+				throw new UsernameAlreadyUsedException();
 			}
 			return normalized;
 		}

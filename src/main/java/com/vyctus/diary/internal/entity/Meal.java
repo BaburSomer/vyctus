@@ -76,6 +76,7 @@ public class Meal implements Auditable {
 	private BigDecimal totalCalories;
 
 	@Column(name = "notes")
+	@ToString.Exclude
 	private String notes;
 
 	@ToString.Exclude
