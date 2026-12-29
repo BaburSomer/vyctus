@@ -49,8 +49,8 @@ All as recommended; D2 was extended and D4 confirmed by the owner.
   - Implemented by one aspect, `com.vyctus.common.logging.MethodLoggingAspect`, instead of two lines in each method: no
     method can be forgotten, new controllers are covered automatically, and "exiting" is also logged when the method throws
     (`exiting <method> with UnknownUserException`). Spring AOP is already on the classpath (data-jpa starter).
-  - Parameters, results and exception messages are not part of the line (D3). The logger is the one of the class that
-    declares the method. The aspect runs outside the transaction: "exiting" means that the commit is over.
+  - Parameters, results and exception messages are not part of the line (D3). The logger is the one of the
+    implementing class. The aspect runs outside the transaction: "exiting" means that the commit is over.
   - Limit of the aspect: only public calls between beans are seen, not private methods or calls inside the same class.
 - **D3 Personal data:** the rule plus technical protection:
   1. `logServerErrorDetail=false` for the PostgreSQL driver: the `Detail:` line disappears, the constraint name stays.
