@@ -108,6 +108,16 @@ class ArchitectureRulesTest {
 	}
 
 	@Test
+	void shouldAllowEventInEventPackage() {
+		assertNoViolation(ArchitectureRules.EVENTS_IN_EVENT_PACKAGE, "archfixture.r4.good");
+	}
+
+	@Test
+	void shouldRejectMisplacedEvent() {
+		assertViolation(ArchitectureRules.EVENTS_IN_EVENT_PACKAGE, "archfixture.r4.bad", "BadEvent");
+	}
+
+	@Test
 	void shouldAllowTransactionalServiceImplementations() {
 		assertNoViolation(ArchitectureRules.SERVICE_IMPLS_ARE_TRANSACTIONAL_SERVICES, "archfixture.r5.good");
 	}
