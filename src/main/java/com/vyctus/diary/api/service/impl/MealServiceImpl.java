@@ -22,6 +22,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -181,9 +182,14 @@ public class MealServiceImpl implements MealService {
 	 *
 	 * Changes nothing; see {@link #applyItemChanges}.
 	 */
-	private static ItemChanges matchItems(Meal meal, List<MealItemDTO> itemDtos) {
+	private ItemChanges matchItems(Meal meal, List<MealItemDTO> itemDtos) {
 		Map<UUID, MealItem> missing = meal.getMealItems().stream()
 				.collect(Collectors.toMap(MealItem::getOid, Function.identity()));
+		// The items were loaded after the meal: do not judge the DTO by items of a newer version.
+		if (repo.isOutdated(meal.getOid(), meal.getVersion())) {
+			throw new ObjectOptimisticLockingFailureException(Meal.class, meal.getOid());
+		}
+
 		Set<UUID> matchedOids = new HashSet<>();
 		Map<MealItem, MealItemDTO> changed = new LinkedHashMap<>();
 		List<MealItemDTO> added = new ArrayList<>();
