@@ -27,7 +27,8 @@ class PostgresConnectionTest {
         assertThat(one).isEqualTo(1);
         
         String dateStyle = jdbcTemplate.queryForObject("show datestyle", String.class);
-        assertThat(dateStyle).contains("DMY");
+        // the PostgreSQL default: the migrations must not depend on the date style of the database (#71)
+        assertThat(dateStyle).contains("MDY");
 
         String database = jdbcTemplate.queryForObject("select current_database()", String.class);
         assertThat(database).isEqualTo("vyctus_test");

@@ -20,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.auth.api.model.EnergyUnit;
+import com.vyctus.auth.api.model.MeasurementSystem;
 import com.vyctus.auth.api.exception.UnknownUserException;
 import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.auth.api.model.RoleDTO;
@@ -296,6 +298,6 @@ class AuthServiceRoundTripTest {
 
 	private static UserPreferenceDTO newPreference(UserDTO user) {
 		return UserPreferenceDTO.builder().userOid(user.getOid()).localeId("tr").timezone("Europe/Istanbul")
-				.measurementSystem("METRIC").energyUnit("KCAL").build();
+				.measurementSystem(MeasurementSystem.METRIC).energyUnit(EnergyUnit.KCAL).build();
 	}
 }
