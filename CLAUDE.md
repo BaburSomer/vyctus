@@ -131,7 +131,8 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   InvalidUnitException, ...).
 - The message explains everything: the field, what is wrong and what is allowed, e.g. "Invalid weight: the value is too
   small, it must be between 0.01 and 1000 kg". It never contains personal values such as weight or height.
-- The smallest accepted positive value is the smallest one the column can store, so that nothing is rounded to 0.
+- A value that must be positive (amount, weight) starts at the smallest value its column can store (e.g. 0.01), so that
+  it is not rounded to 0. Values that may be 0 (calories, nutrients) are rounded by the column.
   The entity (@DecimalMin) and a CHECK in the migration enforce the lower limit again.
 - A null list in an `update` is never treated as "delete all".
 
