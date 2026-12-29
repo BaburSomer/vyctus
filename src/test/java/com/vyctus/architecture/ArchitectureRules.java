@@ -15,8 +15,11 @@ import java.util.stream.Stream;
 import org.mapstruct.Mapper;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
@@ -145,6 +148,19 @@ final class ArchitectureRules {
 							&& annotation.get("componentModel").map("spring"::equals).orElse(false);
 				}
 			});
+
+	// R8 listeners ------------------------------------------------------------------------------------------------
+
+	static final ArchRule LISTENERS_IN_LISTENER_PACKAGE = methods().that().areMetaAnnotatedWith(EventListener.class)
+			.or().areAnnotatedWith(EventListener.class)
+			.should().beDeclaredInClassesThat().resideInAPackage("..internal.listener..");
+
+	/** A listener deletes its data in the transaction of the publisher, so that an error keeps everything. */
+	static final ArchRule LISTENERS_RUN_IN_SAME_TRANSACTION = methods().that().areMetaAnnotatedWith(EventListener.class)
+			.or().areAnnotatedWith(EventListener.class)
+			.should().notBeAnnotatedWith(TransactionalEventListener.class)
+			.andShould().notBeAnnotatedWith(Async.class)
+			.andShould().beDeclaredInClassesThat().areNotAnnotatedWith(Async.class);
 
 	// R6 service method naming in repositories --------------------------------------------------------------------
 
