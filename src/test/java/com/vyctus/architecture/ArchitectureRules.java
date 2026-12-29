@@ -27,6 +27,7 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.vyctus.common.version.VersionCheck;
 
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
@@ -149,6 +150,25 @@ final class ArchitectureRules {
 			.areDeclaredInClassesThat().areAssignableTo(Repository.class)
 			.and().haveNameMatching("(list|find|retrieve).*")
 			.should().beAnnotatedWith(Query.class);
+
+	// R7 optimistic locking ---------------------------------------------------------------------------------------
+
+	/** Every update and patchByOid of a service implementation checks the version of the DTO. */
+	static final ArchRule SERVICE_CHANGES_CHECK_VERSION = methods().that().arePublic()
+			.and().areDeclaredInClassesThat().resideInAPackage("..api.service.impl..")
+			.and().haveNameMatching("update|patchByOid")
+			.should(new ArchCondition<JavaMethod>("call VersionCheck.requireCurrent") {
+				@Override
+				public void check(JavaMethod method, ConditionEvents events) {
+					boolean checked = method.getMethodCallsFromSelf().stream()
+							.anyMatch(call -> call.getTargetOwner().isEquivalentTo(VersionCheck.class)
+									&& call.getName().equals("requireCurrent"));
+					if (!checked) {
+						events.add(SimpleConditionEvent.violated(method,
+								method.getFullName() + " does not call VersionCheck.requireCurrent"));
+					}
+				}
+			});
 
 	// -------------------------------------------------------------------------------------------------------------
 
