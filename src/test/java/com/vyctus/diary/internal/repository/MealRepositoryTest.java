@@ -17,6 +17,8 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -183,6 +185,26 @@ class MealRepositoryTest {
 		assertThat(repo.retrieveMealsForUser(user1)).isEmpty();
 		assertThat(em.find(MealItem.class, deleted.getMealItems().iterator().next().getOid())).isNull();
 		assertThat(repo.findById(kept.getOid())).isPresent();
+	}
+
+	@Test
+	void shouldDeleteMealsOfUserWithTwoStatements() {
+		for (Time time : new Time[] { MORNING, NOON, EVENING }) {
+			Meal meal = newMeal(user1, "LUNCH", DAY_1, time);
+			meal.addMealItem(newFoodItem("GRAM", "100.00", "80.00"));
+			repo.saveAndFlush(meal);
+		}
+		em.clear();
+		Statistics statistics = em.getEntityManager().getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+		statistics.setStatisticsEnabled(true);
+		statistics.clear();
+
+		repo.deleteByUserOid(user1);
+		em.flush();
+
+		assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+		statistics.setStatisticsEnabled(false);
+		assertThat(repo.retrieveMealsForUser(user1)).isEmpty();
 	}
 
 	private Meal newMeal(UUID userOid, String mealType, Date mealDate, Time mealTime) {
