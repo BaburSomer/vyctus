@@ -12,7 +12,10 @@ public class UserDTO {
 
 	private UUID         oid;
 	private String       firstName;
+	private String       middleName;
 	private String       lastName;
+	private String       username;
+	private String       email;
 	private Date         birthDate;
 	private BigDecimal   height;
 	private Set<RoleDTO> roles;
