@@ -16,6 +16,7 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   (JDK 25, Maven cache, postgres image, /etc/mavenrc). Every ./mvnw call reads /etc/mavenrc, which sources
   scripts/cloud-mavenrc.sh: it selects JDK 25 and starts Docker when it is not running. No manual step is needed;
   if Docker dies during a run ("Could not find a valid Docker environment"), run the tests again.
+  Outside Maven run bash scripts/ensure-docker.sh and set JAVA_HOME yourself; MAVEN_SKIP_RC=1 skips /etc/mavenrc.
   Repository hooks (.claude/settings.json) do not run in the threads of a Claude project, so do not rely on them.
 
 ## Module layout (the auth module is the reference implementation)

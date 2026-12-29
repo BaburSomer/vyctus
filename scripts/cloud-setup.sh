@@ -18,10 +18,14 @@ fi
 cd vyctus
 chmod +x mvnw
 
-# mvn reads /etc/mavenrc on every call. The logic stays in the repository; a checkout without the file is no error.
+# mvn reads /etc/mavenrc on every call. The logic stays in the repository; a checkout without the file only gets a message.
 cat > /etc/mavenrc <<RC
 VYCTUS_SCRIPTS="$PWD/scripts"
-if [ -f "\$VYCTUS_SCRIPTS/cloud-mavenrc.sh" ]; then . "\$VYCTUS_SCRIPTS/cloud-mavenrc.sh"; fi
+if [ -f "\$VYCTUS_SCRIPTS/cloud-mavenrc.sh" ]; then
+	. "\$VYCTUS_SCRIPTS/cloud-mavenrc.sh"
+else
+	echo "/etc/mavenrc: \$VYCTUS_SCRIPTS/cloud-mavenrc.sh is missing, JDK 25 and Docker are not prepared." >&2
+fi
 RC
 
 # Warm the Maven cache, so that the first ./mvnw test only compiles and runs.

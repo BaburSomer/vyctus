@@ -34,6 +34,7 @@ died during the session.
 4. `scripts/ensure-docker.sh` becomes safe for calls on every Maven run (found while verifying: a restart directly
    after a kill hung, because the dying daemon accepts connections but does not answer): time limit for each check,
    wait until the old processes are gone, and a lock so that two Maven calls do not kill each other's daemon.
+   A daemon that is alive but slow gets 30 s before it is replaced (review finding).
 5. `CLAUDE.md` (Commands) and the skills `tdd-red` and `tdd-green` describe the new behaviour.
 
 ## Decisions (accepted 2026-12-29, all as recommended)
