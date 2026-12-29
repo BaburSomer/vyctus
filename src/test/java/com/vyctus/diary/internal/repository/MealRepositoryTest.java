@@ -158,6 +158,15 @@ class MealRepositoryTest {
 		assertThatThrownBy(() -> repo.saveAndFlush(meal)).isInstanceOf(DataIntegrityViolationException.class);
 	}
 
+	@Test
+	void shouldTellWhetherVersionOfMealIsOutdated() {
+		Meal meal = repo.saveAndFlush(newMeal(user1, "LUNCH", DAY_1, NOON));
+
+		assertThat(repo.isOutdated(meal.getOid(), meal.getVersion())).isFalse();
+		assertThat(repo.isOutdated(meal.getOid(), meal.getVersion() + 1)).isTrue();
+		assertThat(repo.isOutdated(UUID.randomUUID(), meal.getVersion())).isTrue();
+	}
+
 	private Meal newMeal(UUID userOid, String mealType, Date mealDate, Time mealTime) {
 		return Meal.builder().userOid(userOid).mealType(mealType).mealDate(mealDate).mealTime(mealTime)
 				.totalCalories(new BigDecimal("230.00")).createdBy("The Tester").build();

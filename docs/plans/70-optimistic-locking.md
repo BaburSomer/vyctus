@@ -98,5 +98,11 @@ Integration (`AuthServiceRoundTripTest`, `DiaryServiceRoundTripTest`, `Nutrition
    two transactions add the same profile (`FoodConcurrentUpdateTest`).
 8. `RED/GREEN test condition for ARCHITECTURE version check in services - #70` (automated review, run 1): ArchUnit rule
    R7, every `update` and `patchByOid` of a service implementation calls `VersionCheck.requireCurrent`.
+9. `RED/GREEN test condition for DIARY outdated meal query - #70` (automated review, run 2): `MealRepository.isOutdated`
+   reads the version from the database, not from the loaded entity.
+10. `RED/GREEN test condition for DIARY items changed at the same time - #70` (automated review, run 2): the items are
+   loaded after the meal, so they can already be those of a newer commit. `update` then threw
+   `UnknownMealItemException` instead of an `OptimisticLockingFailureException`; now it asks `isOutdated` after the
+   items are loaded (`MealConcurrentUpdateTest`).
 
 Then the full suite, the automated review and the pull request.
