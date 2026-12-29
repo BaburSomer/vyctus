@@ -22,9 +22,11 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - <module>/api/service            service interfaces; expose DTOs only, never entities
 - <module>/api/service/impl       service implementations, constructor injection
 - <module>/api/exception          exceptions thrown by the api services
+- <module>/api/event              events that other modules listen to (records named ...Event)
 - <module>/internal/entity        JPA entities (Lombok @Builder, @Getter, @Setter)
 - <module>/internal/mapper        MapStruct mappers (componentModel = "spring")
 - <module>/internal/repository    Spring Data JPA repositories
+- <module>/internal/listener      listeners for the events of other modules
 
 ## TDD rules
 - Red-green-refactor. Write the test first, run it, and show that it fails
@@ -73,6 +75,15 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   recipe_oid through the nutrition and recipe api services in GitHub issue #43.
 - Migration tests must assert that no cross-schema foreign key exists, by querying
   information_schema.table_constraints, key_column_usage and constraint_column_usage.
+
+## Deleting users and roles
+- `UserService.deleteByOid` really deletes the user, with role assignments and preferences, and publishes
+  `UserDeletedEvent` (auth/api/event) (GitHub issue #72). auth never calls the modules that depend on it.
+- A module that stores a user_oid deletes these rows in an `@EventListener` for `UserDeletedEvent`
+  (see diary/internal/listener/UserDeletedListener). Not `@TransactionalEventListener` and not `@Async`: the deletion
+  must run in the same transaction, so that an error keeps the user and all data.
+- A role that is assigned cannot be deleted (RoleInUseException). Roles are assigned only with
+  `UserService.assignRole` and `removeRole`; `UserDTO.roles` is read-only.
 
 ## Naming: locale_id
 - The primary key of localization.locales is locale_id, not locale.
@@ -145,7 +156,7 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - The architecture rules of this file are ArchUnit rules in
   src/test/java/com/vyctus/architecture/ArchitectureRules (GitHub issue #47): module boundaries
   (other modules only through their api packages), common depends on no module, no cycles between modules,
-  api services expose no internal type, placement of entities/repositories/mappers/DTOs/exceptions,
+  api services expose no internal type, placement of entities/repositories/mappers/DTOs/exceptions/events,
   @Service + @Transactional on service impls, @Mapper(componentModel = "spring"), @Query on
   list/find/retrieve repository methods, VersionCheck in update/patchByOid of service impls.
 - ArchitectureTest applies them to the production classes; ArchitectureRulesTest proves each rule against
