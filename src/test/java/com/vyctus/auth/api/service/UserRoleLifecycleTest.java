@@ -1,0 +1,100 @@
+/**
+ * @Autor: 	 Babür Somer
+ * @Date:	 29.December 2026
+ * @Version: 1.0
+ *
+ */
+package com.vyctus.auth.api.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.time.LocalDate;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.vyctus.auth.api.model.RoleDTO;
+import com.vyctus.auth.api.model.UserDTO;
+import com.vyctus.config.PostgresTestConfiguration;
+
+import jakarta.persistence.EntityManager;
+
+/**
+ * Assigning roles and deleting users and roles through the real services and PostgreSQL (GitHub issue #72).
+ */
+@SpringBootTest
+@Import(PostgresTestConfiguration.class)
+@Transactional
+class UserRoleLifecycleTest {
+
+	@Autowired
+	private UserService userService;
+
+	@Autowired
+	private RoleService roleService;
+
+	@Autowired
+	private EntityManager em;
+
+	private UserDTO user;
+	private RoleDTO role;
+
+	@BeforeEach
+	void setUp() {
+		UserDTO newUser = new UserDTO();
+		newUser.setFirstName("Ada");
+		newUser.setLastName("Lifecycle");
+		newUser.setBirthDate(Date.valueOf(LocalDate.of(1990, 1, 1)));
+		newUser.setHeight(new BigDecimal("170.0"));
+		this.user = userService.insert(newUser);
+
+		RoleDTO newRole = new RoleDTO();
+		newRole.setName("LIFECYCLE");
+		this.role = roleService.insert(newRole);
+		flushAndClear();
+	}
+
+	@Test
+	void shouldAssignAndRemoveRole() {
+		assertThat(userService.assignRole(user.getOid(), role.getOid())).isTrue();
+		flushAndClear();
+		assertThat(userService.retrieveRolesForUser(user.getOid())).extracting(RoleDTO::getOid)
+				.containsExactly(role.getOid());
+		assertThat(userService.assignRole(user.getOid(), role.getOid())).isFalse();
+
+		assertThat(userService.removeRole(user.getOid(), role.getOid())).isTrue();
+		flushAndClear();
+		assertThat(userService.retrieveRolesForUser(user.getOid())).isEmpty();
+		assertThat(userService.removeRole(user.getOid(), role.getOid())).isFalse();
+	}
+
+	@Test
+	void shouldShowRoleChangesInSameTransaction() {
+		assertThat(userService.retrieveRolesForUser(user.getOid())).isEmpty();
+
+		userService.assignRole(user.getOid(), role.getOid());
+		assertThat(userService.retrieveRolesForUser(user.getOid())).hasSize(1);
+
+		userService.removeRole(user.getOid(), role.getOid());
+		assertThat(userService.retrieveRolesForUser(user.getOid())).isEmpty();
+	}
+
+	@Test
+	void shouldKeepUserVersionWhenRoleIsAssigned() {
+		userService.assignRole(user.getOid(), role.getOid());
+		flushAndClear();
+
+		assertThat(userService.findUserByOid(user.getOid()).orElseThrow().getVersion()).isEqualTo(user.getVersion());
+	}
+
+	private void flushAndClear() {
+		em.flush();
+		em.clear();
+	}
+}

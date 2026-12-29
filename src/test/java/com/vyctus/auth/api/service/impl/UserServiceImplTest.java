@@ -27,11 +27,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.vyctus.common.api.exception.StaleVersionException;
+import com.vyctus.auth.api.exception.UnknownRoleException;
+import com.vyctus.auth.api.exception.UnknownUserException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.internal.entity.Role;
@@ -39,7 +42,9 @@ import com.vyctus.auth.internal.entity.User;
 import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.mapper.UserMapper;
+import com.vyctus.auth.internal.repository.RoleRepository;
 import com.vyctus.auth.internal.repository.UserRepository;
+import com.vyctus.auth.internal.repository.UserRoleRepository;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceImplTest {
@@ -52,6 +57,12 @@ class UserServiceImplTest {
 
 	@Mock
 	private RoleMapper roleMapper;
+
+	@Mock
+	private RoleRepository roleRepo;
+
+	@Mock
+	private UserRoleRepository userRoleRepo;
 
 	@InjectMocks
 	private UserServiceImpl service;
@@ -421,4 +432,91 @@ class UserServiceImplTest {
 		verify(repo, never()).save(any());
 	}
 
+	@Test
+	void shouldAssignRole() {
+		Role role = newRole();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.empty());
+
+		assertThat(service.assignRole(entity1.getOid(), role.getOid())).isTrue();
+
+		ArgumentCaptor<UserRole> saved = ArgumentCaptor.forClass(UserRole.class);
+		verify(userRoleRepo).save(saved.capture());
+		assertThat(saved.getValue().getUser()).isSameAs(entity1);
+		assertThat(saved.getValue().getRole()).isSameAs(role);
+	}
+
+	@Test
+	void shouldReturnFalseWhenUserAlreadyHasRole() {
+		Role role = newRole();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.of(new UserRole()));
+
+		assertThat(service.assignRole(entity1.getOid(), role.getOid())).isFalse();
+
+		verify(userRoleRepo, never()).save(any());
+	}
+
+	@Test
+	void shouldRemoveRole() {
+		Role role = newRole();
+		UserRole userRole = new UserRole();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.of(userRole));
+
+		assertThat(service.removeRole(entity1.getOid(), role.getOid())).isTrue();
+
+		verify(userRoleRepo).delete(userRole);
+	}
+
+	@Test
+	void shouldReturnFalseWhenUserDoesNotHaveRole() {
+		Role role = newRole();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.empty());
+
+		assertThat(service.removeRole(entity1.getOid(), role.getOid())).isFalse();
+
+		verify(userRoleRepo, never()).delete(any());
+	}
+
+	@Test
+	void shouldThrowUnknownUserExceptionWhenChangingRolesOfUnknownUser() {
+		UUID unknown = UUID.randomUUID();
+		UUID roleOid = UUID.randomUUID();
+		when(repo.findById(unknown)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.assignRole(unknown, roleOid)).isInstanceOf(UnknownUserException.class)
+				.hasMessageContaining(unknown.toString());
+		assertThatThrownBy(() -> service.removeRole(unknown, roleOid)).isInstanceOf(UnknownUserException.class);
+		verifyNoInteractions(userRoleRepo);
+	}
+
+	@Test
+	void shouldThrowUnknownRoleExceptionWhenChangingUnknownRole() {
+		UUID unknown = UUID.randomUUID();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(unknown)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.assignRole(entity1.getOid(), unknown)).isInstanceOf(UnknownRoleException.class)
+				.hasMessageContaining(unknown.toString());
+		assertThatThrownBy(() -> service.removeRole(entity1.getOid(), unknown)).isInstanceOf(UnknownRoleException.class);
+		verifyNoInteractions(userRoleRepo);
+	}
+
+	@Test
+	void shouldRejectChangingRolesWithoutOids() {
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+
+		assertThatThrownBy(() -> service.assignRole(null, UUID.randomUUID())).isInstanceOf(UnknownUserException.class);
+		assertThatThrownBy(() -> service.assignRole(entity1.getOid(), null)).isInstanceOf(UnknownRoleException.class);
+	}
+
+	private static Role newRole() {
+		return Role.builder().oid(UUID.randomUUID()).name("AUDITOR").createdBy("The Tester").build();
+	}
 }
