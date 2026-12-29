@@ -95,6 +95,21 @@ class UserRoleLifecycleTest {
 	}
 
 	@Test
+	void shouldShowUsersOfRoleChangesInSameTransaction() {
+		assertThat(roleService.retrieveUsersForRole(role.getOid())).isEmpty();
+
+		userService.assignRole(user.getOid(), role.getOid());
+		assertThat(roleService.retrieveUsersForRole(role.getOid())).hasSize(1);
+
+		userService.removeRole(user.getOid(), role.getOid());
+		assertThat(roleService.retrieveUsersForRole(role.getOid())).isEmpty();
+
+		userService.assignRole(user.getOid(), role.getOid());
+		userService.deleteByOid(user.getOid());
+		assertThat(roleService.retrieveUsersForRole(role.getOid())).isEmpty();
+	}
+
+	@Test
 	void shouldKeepUserVersionWhenRoleIsAssigned() {
 		userService.assignRole(user.getOid(), role.getOid());
 		flushAndClear();
