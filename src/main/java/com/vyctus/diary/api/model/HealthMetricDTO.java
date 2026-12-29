@@ -26,4 +26,13 @@ public class HealthMetricDTO {
 
 	/* Audit fields */
 	private Integer version;
+
+	/** Lombok adds the rest; its own toString would print the personal data (#75). */
+	public static class HealthMetricDTOBuilder {
+
+		@Override
+		public String toString() {
+			return "HealthMetricDTO.HealthMetricDTOBuilder";
+		}
+	}
 }

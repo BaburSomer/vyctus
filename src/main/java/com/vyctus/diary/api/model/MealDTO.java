@@ -32,4 +32,13 @@ public class MealDTO {
 
 	/* Audit fields */
 	private Integer version;
+
+	/** Lombok adds the rest; its own toString would print the personal data (#75). */
+	public static class MealDTOBuilder {
+
+		@Override
+		public String toString() {
+			return "MealDTO.MealDTOBuilder";
+		}
+	}
 }

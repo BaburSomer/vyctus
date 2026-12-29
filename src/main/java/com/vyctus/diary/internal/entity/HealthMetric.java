@@ -86,4 +86,13 @@ public class HealthMetric implements Auditable {
 	@Size(max = 50)
 	@Column(length = 50)
 	private String updatedBy;
+
+	/** Lombok adds the rest; its own toString would print the personal data (#75). */
+	public static class HealthMetricBuilder {
+
+		@Override
+		public String toString() {
+			return "HealthMetric.HealthMetricBuilder";
+		}
+	}
 }
