@@ -20,8 +20,8 @@ public class FoodDTO {
 	private String  name;
 	private String  alternateName;
 	private String  description;
-	@Builder.Default
-	private boolean enabled = true;
+	/** null: a new food is enabled, an update or patch keeps the stored state. */
+	private Boolean enabled;
 	@Builder.Default
 	private List<FoodNutritionProfileDTO> nutritionProfiles = new ArrayList<>();
 

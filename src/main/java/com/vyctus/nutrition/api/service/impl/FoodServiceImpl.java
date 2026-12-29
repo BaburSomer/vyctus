@@ -115,7 +115,9 @@ public class FoodServiceImpl implements FoodService {
 		food.setName(dto.getName());
 		food.setAlternateName(dto.getAlternateName());
 		food.setDescription(dto.getDescription());
-		food.setEnabled(dto.isEnabled());
+		if (dto.getEnabled() != null) {
+			food.setEnabled(dto.getEnabled());
+		}
 		// Changes the row of the food itself, so that its version is raised also when only profiles or conversions changed.
 		food.setUpdated(Timestamp.from(Instant.now()));
 		// The food goes first: a conflict must be found by its version, not by a constraint of the profiles.
@@ -152,6 +154,9 @@ public class FoodServiceImpl implements FoodService {
 		}
 		if (dto.getDescription() != null) {
 			food.setDescription(dto.getDescription());
+		}
+		if (dto.getEnabled() != null) {
+			food.setEnabled(dto.getEnabled());
 		}
 		return Optional.of(toDto(repo.saveAndFlush(food)));
 	}
