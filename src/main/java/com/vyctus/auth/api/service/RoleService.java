@@ -24,6 +24,10 @@ public interface RoleService {
 	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<RoleDTO> update(UUID oid, RoleDTO dto);
 
+	/**
+	 * Returns false for an unknown oid. Throws a RoleInUseException while a user has the role, or Spring's
+	 * DataIntegrityViolationException when the role is assigned at the same moment.
+	 */
 	Boolean deleteByOid(UUID oid);
 
 	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */

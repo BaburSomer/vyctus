@@ -108,6 +108,16 @@ class ArchitectureRulesTest {
 	}
 
 	@Test
+	void shouldAllowEventInEventPackage() {
+		assertNoViolation(ArchitectureRules.EVENTS_IN_EVENT_PACKAGE, "archfixture.r4.good");
+	}
+
+	@Test
+	void shouldRejectMisplacedEvent() {
+		assertViolation(ArchitectureRules.EVENTS_IN_EVENT_PACKAGE, "archfixture.r4.bad", "BadEvent");
+	}
+
+	@Test
 	void shouldAllowTransactionalServiceImplementations() {
 		assertNoViolation(ArchitectureRules.SERVICE_IMPLS_ARE_TRANSACTIONAL_SERVICES, "archfixture.r5.good");
 	}
@@ -166,6 +176,24 @@ class ArchitectureRulesTest {
 		assertViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.bad", "UncheckedServiceImpl.update(");
 		assertViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.bad",
 				"UncheckedServiceImpl.patchByOid(");
+	}
+
+	@Test
+	void shouldAllowListenerInListenerPackageAndSameTransaction() {
+		assertNoViolation(ArchitectureRules.LISTENERS_IN_LISTENER_PACKAGE, "archfixture.r8.good");
+		assertNoViolation(ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION, "archfixture.r8.good");
+	}
+
+	@Test
+	void shouldRejectMisplacedListener() {
+		assertViolation(ArchitectureRules.LISTENERS_IN_LISTENER_PACKAGE, "archfixture.r8.bad", "MisplacedListener");
+	}
+
+	@Test
+	void shouldRejectListenerOutsideTheTransaction() {
+		assertViolation(ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION, "archfixture.r8.bad", "AfterCommitListener");
+		assertViolation(ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION, "archfixture.r8.bad", "AsyncListener");
+		assertViolation(ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION, "archfixture.r8.bad", "AsyncClassListener");
 	}
 
 	private static EvaluationResult evaluate(ArchRule rule, String fixturePackage) {

@@ -22,6 +22,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -43,6 +44,9 @@ import lombok.ToString;
 @Table(name = "users", schema = "auth")
 public class User implements Auditable {
 
+	/** First and last name together, plus a number. */
+	private static final int USERNAME_MAX_LENGTH = 110;
+
 	@Id
 	@GeneratedValue(generator = "UUID")
 	@UuidGenerator
@@ -55,11 +59,26 @@ public class User implements Auditable {
 	@Column(length = 50)
 	private String firstName;
 
+	@Size(max = 50)
+	@Column(length = 50)
+	private String middleName;
+
 	@NotNull
 	@NotBlank
 	@Size(max = 50)
 	@Column(length = 50)
 	private String lastName;
+
+	/** Unique without regard to case; the service generates it when it is missing. */
+	@Size(max = USERNAME_MAX_LENGTH)
+	@Column(length = USERNAME_MAX_LENGTH)
+	private String username;
+
+	/** Unique without regard to case. Required by the service only: users from before #72 have none. */
+	@Email
+	@Size(max = 254)
+	@Column(length = 254)
+	private String email;
 
 	@NotNull
 	@Column(name = "birthdate")
@@ -115,7 +134,10 @@ public class User implements Auditable {
 			
 		cloned.setOid(this.getOid());
 		cloned.setFirstName(this.getFirstName());
+		cloned.setMiddleName(this.getMiddleName());
 		cloned.setLastName(this.getLastName());
+		cloned.setUsername(this.getUsername());
+		cloned.setEmail(this.getEmail());
 		cloned.setBirthDate(this.getBirthDate());
 		cloned.setHeight(this.getHeight());
 		cloned.setVersion(this.getVersion());

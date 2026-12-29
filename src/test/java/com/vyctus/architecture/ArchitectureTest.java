@@ -47,6 +47,9 @@ class ArchitectureTest {
 	static final ArchRule exceptionsResideInExceptionPackage = ArchitectureRules.EXCEPTIONS_IN_EXCEPTION_PACKAGE;
 
 	@ArchTest
+	static final ArchRule eventsResideInEventPackage = ArchitectureRules.EVENTS_IN_EVENT_PACKAGE;
+
+	@ArchTest
 	static final ArchRule serviceImplementationsAreTransactionalServices = ArchitectureRules.SERVICE_IMPLS_ARE_TRANSACTIONAL_SERVICES;
 
 	@ArchTest
@@ -57,5 +60,11 @@ class ArchitectureTest {
 
 	@ArchTest
 	static final ArchRule serviceChangesCheckVersion = ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION;
+
+	@ArchTest
+	static final ArchRule listenersResideInListenerPackage = ArchitectureRules.LISTENERS_IN_LISTENER_PACKAGE;
+
+	@ArchTest
+	static final ArchRule listenersRunInSameTransaction = ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION;
 
 }

@@ -25,13 +25,23 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.vyctus.common.api.exception.StaleVersionException;
+import com.vyctus.auth.api.event.UserDeletedEvent;
+import com.vyctus.auth.api.exception.EmailAlreadyUsedException;
+import com.vyctus.auth.api.exception.MissingEmailException;
+import com.vyctus.auth.api.exception.UnknownRoleException;
+import com.vyctus.auth.api.exception.UnknownUserException;
+import com.vyctus.auth.api.exception.UsernameAlreadyUsedException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.internal.entity.Role;
@@ -39,7 +49,10 @@ import com.vyctus.auth.internal.entity.User;
 import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.mapper.UserMapper;
+import com.vyctus.auth.internal.repository.RoleRepository;
+import com.vyctus.auth.internal.repository.UserPreferenceRepository;
 import com.vyctus.auth.internal.repository.UserRepository;
+import com.vyctus.auth.internal.repository.UserRoleRepository;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceImplTest {
@@ -52,6 +65,18 @@ class UserServiceImplTest {
 
 	@Mock
 	private RoleMapper roleMapper;
+
+	@Mock
+	private RoleRepository roleRepo;
+
+	@Mock
+	private UserRoleRepository userRoleRepo;
+
+	@Mock
+	private UserPreferenceRepository userPreferenceRepo;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private UserServiceImpl service;
@@ -73,6 +98,7 @@ class UserServiceImplTest {
 		this.dto1.setOid(entity1.getOid());
 		this.dto1.setFirstName(entity1.getFirstName());
 		this.dto1.setLastName(entity1.getLastName());
+		this.dto1.setEmail("bab@example.com");
 		
 		this.dto2 = new UserDTO();
 		this.dto2.setOid(entity2.getOid());
@@ -155,6 +181,7 @@ class UserServiceImplTest {
 		input.setVersion(entity1.getVersion());
 		input.setFirstName("Tester");
 		input.setLastName("The Tester");
+		input.setEmail("tester@example.com");
 
 		UserDTO expected = new UserDTO();
 		expected.setOid(uuid);
@@ -421,4 +448,295 @@ class UserServiceImplTest {
 		verify(repo, never()).save(any());
 	}
 
+	@Test
+	void shouldAssignRole() {
+		Role role = newRole();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.empty());
+
+		assertThat(service.assignRole(entity1.getOid(), role.getOid())).isTrue();
+
+		ArgumentCaptor<UserRole> saved = ArgumentCaptor.forClass(UserRole.class);
+		verify(userRoleRepo).save(saved.capture());
+		assertThat(saved.getValue().getUser()).isSameAs(entity1);
+		assertThat(saved.getValue().getRole()).isSameAs(role);
+	}
+
+	@Test
+	void shouldReturnFalseWhenUserAlreadyHasRole() {
+		Role role = newRole();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.of(new UserRole()));
+
+		assertThat(service.assignRole(entity1.getOid(), role.getOid())).isFalse();
+
+		verify(userRoleRepo, never()).save(any());
+	}
+
+	@Test
+	void shouldRemoveRole() {
+		Role role = newRole();
+		UserRole userRole = new UserRole();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.of(userRole));
+
+		assertThat(service.removeRole(entity1.getOid(), role.getOid())).isTrue();
+
+		verify(userRoleRepo).delete(userRole);
+	}
+
+	@Test
+	void shouldReturnFalseWhenUserDoesNotHaveRole() {
+		Role role = newRole();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.empty());
+
+		assertThat(service.removeRole(entity1.getOid(), role.getOid())).isFalse();
+
+		verify(userRoleRepo, never()).delete(any());
+	}
+
+	@Test
+	void shouldThrowUnknownUserExceptionWhenChangingRolesOfUnknownUser() {
+		UUID unknown = UUID.randomUUID();
+		UUID roleOid = UUID.randomUUID();
+		when(repo.findById(unknown)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.assignRole(unknown, roleOid)).isInstanceOf(UnknownUserException.class)
+				.hasMessageContaining(unknown.toString());
+		assertThatThrownBy(() -> service.removeRole(unknown, roleOid)).isInstanceOf(UnknownUserException.class);
+		verifyNoInteractions(userRoleRepo);
+	}
+
+	@Test
+	void shouldThrowUnknownRoleExceptionWhenChangingUnknownRole() {
+		UUID unknown = UUID.randomUUID();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(unknown)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.assignRole(entity1.getOid(), unknown)).isInstanceOf(UnknownRoleException.class)
+				.hasMessageContaining(unknown.toString());
+		assertThatThrownBy(() -> service.removeRole(entity1.getOid(), unknown)).isInstanceOf(UnknownRoleException.class);
+		verifyNoInteractions(userRoleRepo);
+	}
+
+	@Test
+	void shouldRejectChangingRolesWithoutOids() {
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+
+		assertThatThrownBy(() -> service.assignRole(null, UUID.randomUUID())).isInstanceOf(UnknownUserException.class);
+		assertThatThrownBy(() -> service.assignRole(entity1.getOid(), null)).isInstanceOf(UnknownRoleException.class);
+	}
+
+	@Test
+	void shouldDeleteRolesAndPreferencesAndPublishEventWhenDeletingUser() {
+		UUID uuid = entity1.getOid();
+		when(repo.existsById(uuid)).thenReturn(true);
+
+		assertThat(service.deleteByOid(uuid)).isTrue();
+
+		verify(userRoleRepo).deleteByUserOid(uuid);
+		verify(userPreferenceRepo).deleteByUserOid(uuid);
+		verify(eventPublisher).publishEvent(new UserDeletedEvent(uuid));
+	}
+
+	@Test
+	void shouldNotPublishEventWhenDeletingUnknownUser() {
+		UUID unknown = UUID.randomUUID();
+		when(repo.existsById(unknown)).thenReturn(false);
+
+		assertThat(service.deleteByOid(unknown)).isFalse();
+
+		verifyNoInteractions(eventPublisher, userRoleRepo, userPreferenceRepo);
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = "  ")
+	void shouldRejectInsertAndUpdateWithoutEmail(String email) {
+		dto1.setEmail(email);
+		dto1.setVersion(entity1.getVersion());
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+
+		assertThatThrownBy(() -> service.update(entity1.getOid(), dto1)).isInstanceOf(MissingEmailException.class);
+		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(MissingEmailException.class);
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldRejectEmailOfAnotherUser() {
+		dto1.setVersion(entity1.getVersion());
+		UUID uuid = entity1.getOid();
+		when(mapper.toEntity(dto1)).thenReturn(User.builder().build());
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.retrieveOidForEmail("bab@example.com")).thenReturn(Optional.of(entity2.getOid()));
+
+		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(EmailAlreadyUsedException.class);
+		assertThatThrownBy(() -> service.update(uuid, dto1)).isInstanceOf(EmailAlreadyUsedException.class);
+		assertThatThrownBy(() -> service.patchByOid(uuid, dto1)).isInstanceOf(EmailAlreadyUsedException.class);
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldRejectUsernameOfAnotherUser() {
+		dto1.setVersion(entity1.getVersion());
+		dto1.setUsername("Taken");
+		UUID uuid = entity1.getOid();
+		when(mapper.toEntity(dto1)).thenReturn(User.builder().build());
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.retrieveOidForUsername("Taken")).thenReturn(Optional.of(entity2.getOid()));
+
+		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(UsernameAlreadyUsedException.class)
+				.hasMessageContaining("Taken");
+		assertThatThrownBy(() -> service.update(uuid, dto1)).isInstanceOf(UsernameAlreadyUsedException.class);
+		assertThatThrownBy(() -> service.patchByOid(uuid, dto1)).isInstanceOf(UsernameAlreadyUsedException.class);
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldKeepOwnUsernameAndEmailInUpdate() {
+		dto1.setVersion(entity1.getVersion());
+		dto1.setUsername("BabSom");
+		UUID uuid = entity1.getOid();
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+		when(repo.retrieveOidForEmail("bab@example.com")).thenReturn(Optional.of(uuid));
+		when(repo.retrieveOidForUsername("BabSom")).thenReturn(Optional.of(uuid));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		assertThat(service.update(uuid, dto1)).isPresent();
+
+		assertThat(entity1.getUsername()).isEqualTo("BabSom");
+		assertThat(entity1.getEmail()).isEqualTo("bab@example.com");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "Ada, Lovelace, AdaLovelace", "ada, lovelace, AdaLovelace", "ayşe nur, yılmaz-öz, AyşeNurYılmazÖz",
+			"Sinéad, O'Connor, SinéadOConnor", "Ada, McDonald, AdaMcDonald", "-, -, User" })
+	void shouldGenerateUsernameInPascalCase(String firstName, String lastName, String expected) {
+		dto1.setFirstName(firstName);
+		dto1.setLastName(lastName);
+		dto1.setMiddleName("Ignored");
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+
+		service.insert(dto1);
+
+		assertThat(entity1.getUsername()).isEqualTo(expected);
+	}
+
+	@Test
+	void shouldAppendNextFreeNumberToGeneratedUsername() {
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+		when(repo.retrieveOidForUsername("BabSom")).thenReturn(Optional.of(UUID.randomUUID()));
+		when(repo.retrieveOidForUsername("BabSom2")).thenReturn(Optional.of(UUID.randomUUID()));
+		when(repo.retrieveOidForUsername("BabSom3")).thenReturn(Optional.empty());
+
+		service.insert(dto1);
+
+		assertThat(entity1.getUsername()).isEqualTo("BabSom3");
+	}
+
+	@Test
+	void shouldTrimGivenUsernameAndEmail() {
+		dto1.setUsername(" ada ");
+		dto1.setEmail(" ada@example.com ");
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+
+		service.insert(dto1);
+
+		assertThat(entity1.getUsername()).isEqualTo("ada");
+		assertThat(entity1.getEmail()).isEqualTo("ada@example.com");
+	}
+
+	@Test
+	void shouldStoreUsernameAndEmailInComposedForm() {
+		dto1.setUsername("Ays\u0327e");
+		dto1.setEmail("ays\u0327e@example.com");
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+
+		service.insert(dto1);
+
+		assertThat(entity1.getUsername()).isEqualTo("Ay\u015Fe");
+		assertThat(entity1.getEmail()).isEqualTo("ay\u015Fe@example.com");
+	}
+
+	@Test
+	void shouldGenerateUsernameInComposedForm() {
+		dto1.setFirstName("Ays\u0327e");
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+
+		service.insert(dto1);
+
+		assertThat(entity1.getUsername()).isEqualTo("Ay\u015FeSom");
+	}
+
+	@Test
+	void shouldRejectBlankEmailInPatch() {
+		UserDTO input = new UserDTO();
+		input.setVersion(entity1.getVersion());
+		input.setEmail(" ");
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+
+		assertThatThrownBy(() -> service.patchByOid(entity1.getOid(), input)).isInstanceOf(MissingEmailException.class);
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldKeepStoredUsernameWhenUpdateHasNone() {
+		entity1.setUsername("Stored");
+		entity1.setMiddleName("Old");
+		dto1.setVersion(entity1.getVersion());
+		dto1.setFirstName("Ada");
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		service.update(entity1.getOid(), dto1);
+
+		assertThat(entity1.getUsername()).isEqualTo("Stored");
+		assertThat(entity1.getMiddleName()).isNull();
+	}
+
+	@Test
+	void shouldGenerateMissingUsernameInPatchAndLeaveMissingEmailAlone() {
+		UserDTO input = new UserDTO();
+		input.setVersion(entity1.getVersion());
+		input.setFirstName("Ada");
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		service.patchByOid(entity1.getOid(), input);
+
+		assertThat(entity1.getUsername()).isEqualTo("AdaSom");
+		assertThat(entity1.getEmail()).isNull();
+	}
+
+	@Test
+	void shouldPatchMiddleNameUsernameAndEmail() {
+		entity1.setUsername("Stored");
+		UserDTO input = new UserDTO();
+		input.setVersion(entity1.getVersion());
+		input.setMiddleName("Augusta");
+		input.setUsername("ada");
+		input.setEmail("ada@example.com");
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		service.patchByOid(entity1.getOid(), input);
+
+		assertThat(entity1.getMiddleName()).isEqualTo("Augusta");
+		assertThat(entity1.getUsername()).isEqualTo("ada");
+		assertThat(entity1.getEmail()).isEqualTo("ada@example.com");
+	}
+
+	private static Role newRole() {
+		return Role.builder().oid(UUID.randomUUID()).name("AUDITOR").createdBy("The Tester").build();
+	}
 }

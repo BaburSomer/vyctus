@@ -97,6 +97,21 @@ class UserMapperTest {
 	}
 
 	@Test
+	void shouldMapMiddleNameUsernameAndEmail() {
+		user.setMiddleName("Augusta");
+		user.setUsername("BabSom");
+		user.setEmail("bab@example.com");
+
+		UserDTO dto = mapper.toDto(user);
+		User entity = mapper.toEntity(dto);
+
+		assertThat(dto).extracting(UserDTO::getMiddleName, UserDTO::getUsername, UserDTO::getEmail)
+				.containsExactly("Augusta", "BabSom", "bab@example.com");
+		assertThat(entity).extracting(User::getMiddleName, User::getUsername, User::getEmail)
+				.containsExactly("Augusta", "BabSom", "bab@example.com");
+	}
+
+	@Test
 	void shouldMapUserRoleToRoleDtoWhenRoleIsMissing() {
 		RoleDTO dto = mapper.userRoleToRoleDto(new UserRole());
 

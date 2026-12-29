@@ -65,6 +65,7 @@ class MealConcurrentUpdateTest {
 		UserDTO user = new UserDTO();
 		user.setFirstName("Ada");
 		user.setLastName("Concurrent");
+		user.setEmail("ada.meal@example.com");
 		user.setBirthDate(Date.valueOf("1990-01-01"));
 		user.setHeight(new BigDecimal("170.0"));
 		this.userOid = userService.insert(user).getOid();

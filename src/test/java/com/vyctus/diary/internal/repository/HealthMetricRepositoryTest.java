@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import com.vyctus.config.PostgresTestConfiguration;
 import com.vyctus.diary.internal.entity.HealthMetric;
+
+import jakarta.persistence.EntityManagerFactory;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -38,6 +42,9 @@ class HealthMetricRepositoryTest {
 
 	@Autowired
 	private HealthMetricRepository repo;
+
+	@Autowired
+	private EntityManagerFactory entityManagerFactory;
 
 	private UUID user1;
 	private UUID user2;
@@ -157,6 +164,31 @@ class HealthMetricRepositoryTest {
 		repo.saveAndFlush(newMetric(user1, TIME_1, "72.50"));
 
 		assertThat(repo.retrieveClosestHealthMetricForUser(user2, TIME_1)).isEmpty();
+	}
+
+	@Test
+	void shouldDeleteOnlyHealthMetricsOfGivenUser() {
+		saveThreeMetricsOfUser1AndOneOfUser2();
+
+		repo.deleteByUserOid(user1);
+		repo.flush();
+
+		assertThat(repo.retrieveHealthMetricsForUser(user1)).isEmpty();
+		assertThat(repo.retrieveHealthMetricsForUser(user2)).hasSize(1);
+	}
+
+	@Test
+	void shouldDeleteHealthMetricsOfUserWithOneStatement() {
+		saveThreeMetricsOfUser1AndOneOfUser2();
+		Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+		statistics.setStatisticsEnabled(true);
+		statistics.clear();
+
+		repo.deleteByUserOid(user1);
+		repo.flush();
+
+		assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+		statistics.setStatisticsEnabled(false);
 	}
 
 	private void saveThreeMetricsOfUser1AndOneOfUser2() {

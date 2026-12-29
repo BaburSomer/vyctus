@@ -18,4 +18,6 @@ public interface UserPreferenceRepository extends JpaRepository<UserPreference, 
 
 	@Query("SELECT up FROM UserPreference up WHERE up.user.oid = :userOid")
 	List<UserPreference> retrieveUserPreferencesForUser(UUID userOid);
+
+	void deleteByUserOid(UUID userOid);
 }
