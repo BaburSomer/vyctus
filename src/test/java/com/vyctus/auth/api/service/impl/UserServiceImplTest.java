@@ -6,6 +6,8 @@
  */
 package com.vyctus.auth.api.service.impl;
 
+import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
+import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,6 +35,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 import com.vyctus.common.api.exception.StaleVersionException;
@@ -738,5 +743,101 @@ class UserServiceImplTest {
 
 	private static Role newRole() {
 		return Role.builder().oid(UUID.randomUUID()).name("AUDITOR").createdBy("The Tester").build();
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogInsertedUser(CapturedOutput output) {
+		UUID oid = entity1.getOid();
+		when(mapper.toEntity(dto1)).thenReturn(User.builder().build());
+		when(repo.save(any())).thenReturn(entity1);
+
+		service.insert(dto1);
+
+		assertOnlyLogged(output, UserServiceImpl.class, LogLevel.INFO, "User " + oid + " inserted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogUpdatedUser(CapturedOutput output) {
+		dto1.setVersion(entity1.getVersion());
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		service.update(entity1.getOid(), dto1);
+
+		assertOnlyLogged(output, UserServiceImpl.class, LogLevel.INFO, "User " + entity1.getOid() + " updated");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogPatchedUser(CapturedOutput output) {
+		dto1.setVersion(entity1.getVersion());
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		service.patchByOid(entity1.getOid(), dto1);
+
+		assertOnlyLogged(output, UserServiceImpl.class, LogLevel.INFO, "User " + entity1.getOid() + " patched");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogDeletedUser(CapturedOutput output) {
+		when(repo.existsById(entity1.getOid())).thenReturn(true);
+
+		service.deleteByOid(entity1.getOid());
+
+		assertOnlyLogged(output, UserServiceImpl.class, LogLevel.INFO, "User " + entity1.getOid() + " deleted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogAssignedRole(CapturedOutput output) {
+		Role role = Role.builder().oid(UUID.randomUUID()).build();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.empty());
+
+		service.assignRole(entity1.getOid(), role.getOid());
+
+		assertOnlyLogged(output, UserServiceImpl.class, LogLevel.INFO, "Role " + role.getOid() + " assigned to user " + entity1.getOid());
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogRemovedRole(CapturedOutput output) {
+		Role role = Role.builder().oid(UUID.randomUUID()).build();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.of(new UserRole()));
+
+		service.removeRole(entity1.getOid(), role.getOid());
+
+		assertOnlyLogged(output, UserServiceImpl.class, LogLevel.INFO, "Role " + role.getOid() + " removed from user " + entity1.getOid());
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogWhenNoUserIsChanged(CapturedOutput output) {
+		UUID unknown = UUID.randomUUID();
+		Role role = Role.builder().oid(UUID.randomUUID()).build();
+		when(repo.findById(unknown)).thenReturn(Optional.empty());
+		when(repo.existsById(unknown)).thenReturn(false);
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.of(new UserRole()),
+				Optional.empty());
+
+		service.update(unknown, dto1);
+		service.patchByOid(unknown, dto1);
+		service.deleteByOid(unknown);
+		service.assignRole(entity1.getOid(), role.getOid()); // already assigned
+		service.removeRole(entity1.getOid(), role.getOid()); // not assigned any more
+		assertThatThrownBy(() -> service.update(entity1.getOid(), dto1)).isInstanceOf(StaleVersionException.class);
+
+		assertNothingLogged(output, UserServiceImpl.class);
 	}
 }

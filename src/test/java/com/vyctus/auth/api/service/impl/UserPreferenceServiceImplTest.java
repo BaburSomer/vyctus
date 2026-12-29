@@ -1,5 +1,7 @@
 package com.vyctus.auth.api.service.impl;
 
+import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
+import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,6 +26,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import com.vyctus.auth.api.model.EnergyUnit;
 import com.vyctus.auth.api.model.MeasurementSystem;
@@ -474,4 +479,69 @@ class UserPreferenceServiceImplTest {
 		verify(repo, never()).save(any());
 	}
 
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogInsertedUserPreference(CapturedOutput output) {
+		UUID oid = entity1.getOid();
+		when(localeService.isValidLocale("tr")).thenReturn(true);
+		when(userRepo.findById(user1.getOid())).thenReturn(Optional.of(user1));
+		when(mapper.toEntity(dto1)).thenReturn(UserPreference.builder().build());
+		when(repo.save(any())).thenReturn(entity1);
+
+		service.insert(dto1);
+
+		assertOnlyLogged(output, UserPreferenceServiceImpl.class, LogLevel.INFO, "User preference " + oid + " inserted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogUpdatedUserPreference(CapturedOutput output) {
+		dto1.setVersion(entity1.getVersion());
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		service.update(entity1.getOid(), dto1);
+
+		assertOnlyLogged(output, UserPreferenceServiceImpl.class, LogLevel.INFO, "User preference " + entity1.getOid() + " updated");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogPatchedUserPreference(CapturedOutput output) {
+		dto1.setVersion(entity1.getVersion());
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(mapper.toDto(entity1)).thenReturn(dto1);
+
+		service.patchByOid(entity1.getOid(), dto1);
+
+		assertOnlyLogged(output, UserPreferenceServiceImpl.class, LogLevel.INFO, "User preference " + entity1.getOid() + " patched");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogDeletedUserPreference(CapturedOutput output) {
+		when(repo.existsById(entity1.getOid())).thenReturn(true);
+
+		service.deleteByOid(entity1.getOid());
+
+		assertOnlyLogged(output, UserPreferenceServiceImpl.class, LogLevel.INFO, "User preference " + entity1.getOid() + " deleted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogWhenNoUserPreferenceIsChanged(CapturedOutput output) {
+		UUID unknown = UUID.randomUUID();
+		when(repo.findById(unknown)).thenReturn(Optional.empty());
+		when(repo.existsById(unknown)).thenReturn(false);
+		when(localeService.isValidLocale("tr")).thenReturn(false);
+
+		service.update(unknown, dto1);
+		service.patchByOid(unknown, dto1);
+		service.deleteByOid(unknown);
+		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(InvalidLocaleException.class);
+
+		assertNothingLogged(output, UserPreferenceServiceImpl.class);
+	}
 }
