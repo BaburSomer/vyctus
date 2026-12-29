@@ -44,6 +44,9 @@ class ArchitectureTest {
 	static final ArchRule dtosResideInModelPackage = ArchitectureRules.DTOS_IN_MODEL_PACKAGE;
 
 	@ArchTest
+	static final ArchRule dtosCompareByValue = ArchitectureRules.DTOS_COMPARE_BY_VALUE;
+
+	@ArchTest
 	static final ArchRule exceptionsResideInExceptionPackage = ArchitectureRules.EXCEPTIONS_IN_EXCEPTION_PACKAGE;
 
 	@ArchTest

@@ -196,6 +196,16 @@ class ArchitectureRulesTest {
 		assertViolation(ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION, "archfixture.r8.bad", "AsyncClassListener");
 	}
 
+	@Test
+	void shouldAllowDtoWithEquals() {
+		assertNoViolation(ArchitectureRules.DTOS_COMPARE_BY_VALUE, "archfixture.r9.good");
+	}
+
+	@Test
+	void shouldRejectDtoWithoutEquals() {
+		assertViolation(ArchitectureRules.DTOS_COMPARE_BY_VALUE, "archfixture.r9.bad", "IdentityDTO");
+	}
+
 	private static EvaluationResult evaluate(ArchRule rule, String fixturePackage) {
 		JavaClasses classes = new ClassFileImporter().importPackages(fixturePackage);
 		return rule.evaluate(classes);
