@@ -24,6 +24,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -31,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.diary.api.exception.UnknownUserException;
 import com.vyctus.diary.api.model.HealthMetricDTO;
 import com.vyctus.diary.internal.entity.HealthMetric;
@@ -70,7 +74,7 @@ class HealthMetricServiceImplTest {
 		this.user.setHeight(new BigDecimal("169.3"));
 
 		this.metric = HealthMetric.builder().oid(UUID.randomUUID()).userOid(userOid).measurementTime(TIME_1)
-				.weight(new BigDecimal("72.50")).bmi(new BigDecimal("25.29")).createdBy("The Tester").build();
+				.weight(new BigDecimal("72.50")).bmi(new BigDecimal("25.29")).version(3).createdBy("The Tester").build();
 		this.metricDto = HealthMetricDTO.builder().oid(metric.getOid()).userOid(userOid).measurementTime(TIME_1)
 				.weight(new BigDecimal("72.50")).bmi(new BigDecimal("25.29")).build();
 	}
@@ -159,7 +163,8 @@ class HealthMetricServiceImplTest {
 
 	@Test
 	void shouldUpdateWeightAndMeasurementTimeAndRecalculateBmi() {
-		HealthMetricDTO input = HealthMetricDTO.builder().measurementTime(TIME_2).weight(new BigDecimal("70.00")).build();
+		HealthMetricDTO input = HealthMetricDTO.builder().measurementTime(TIME_2).weight(new BigDecimal("70.00"))
+				.version(3).build();
 		when(repo.findById(metric.getOid())).thenReturn(Optional.of(metric));
 		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
 		when(repo.save(metric)).thenReturn(metric);
@@ -172,6 +177,20 @@ class HealthMetricServiceImplTest {
 		assertThat(metric.getWeight()).isEqualByComparingTo("70.00");
 		assertThat(metric.getBmi()).isEqualByComparingTo("24.42");
 		assertThat(metric.getUserOid()).isEqualTo(userOid);
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectUpdateWhenVersionIsMissingOrNotCurrent(Integer version) {
+		HealthMetricDTO input = HealthMetricDTO.builder().measurementTime(TIME_2).weight(new BigDecimal("70.00"))
+				.version(version).build();
+		when(repo.findById(metric.getOid())).thenReturn(Optional.of(metric));
+
+		assertThatThrownBy(() -> service.update(metric.getOid(), input)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(metric.getWeight()).isEqualByComparingTo("72.50");
+		verify(repo, never()).save(any());
 	}
 
 	@Test

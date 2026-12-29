@@ -26,6 +26,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.mockito.ArgumentCaptor;
@@ -35,6 +37,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.diary.api.exception.EmptyMealException;
 import com.vyctus.diary.api.exception.InvalidMealTypeException;
 import com.vyctus.diary.api.exception.UnknownMealItemException;
@@ -55,6 +58,7 @@ class MealServiceImplTest {
 	private static final Date DAY_2 = Date.valueOf(LocalDate.of(2026, 12, 22));
 	private static final Time NOON  = Time.valueOf(LocalTime.of(12, 30));
 	private static final Time EVENING = Time.valueOf(LocalTime.of(19, 0));
+	private static final Integer VERSION = 3;
 
 	@Mock
 	private MealRepository repo;
@@ -87,7 +91,7 @@ class MealServiceImplTest {
 		this.user.setOid(userOid);
 
 		this.meal = Meal.builder().oid(UUID.randomUUID()).userOid(userOid).mealType("LUNCH").mealDate(DAY).mealTime(NOON)
-				.totalCalories(new BigDecimal("80.00")).notes("salad").createdBy("The Tester").build();
+				.totalCalories(new BigDecimal("80.00")).notes("salad").version(VERSION).createdBy("The Tester").build();
 		this.meal.addMealItem(item("80.00"));
 		this.mealDto = MealDTO.builder().oid(meal.getOid()).userOid(userOid).mealType("LUNCH").mealDate(DAY).mealTime(NOON)
 				.totalCalories(new BigDecimal("80.00")).notes("salad").build();
@@ -202,7 +206,7 @@ class MealServiceImplTest {
 		MealItem newItem1 = item("100.00");
 		MealItem newItem2 = item("250.00");
 		MealDTO input = MealDTO.builder().mealType("DINNER").mealDate(DAY_2).mealTime(EVENING).notes("pasta")
-				.mealItems(List.of(newItemDto1, newItemDto2)).build();
+				.mealItems(List.of(newItemDto1, newItemDto2)).version(VERSION).build();
 
 		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
 		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
@@ -226,7 +230,7 @@ class MealServiceImplTest {
 
 	@Test
 	void shouldThrowInvalidMealTypeExceptionWhenUpdatingMealWithUnknownMealType() {
-		MealDTO input = MealDTO.builder().mealType("BRUNCH").mealDate(DAY).mealTime(NOON).build();
+		MealDTO input = MealDTO.builder().mealType("BRUNCH").mealDate(DAY).mealTime(NOON).version(VERSION).build();
 		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
 		when(mealTypeService.isValidMealType("BRUNCH")).thenReturn(false);
 
@@ -246,7 +250,7 @@ class MealServiceImplTest {
 
 	@Test
 	void shouldPatchOnlyGivenFieldsAndKeepItems() {
-		MealDTO input = MealDTO.builder().notes("salad with olive oil").build();
+		MealDTO input = MealDTO.builder().notes("salad with olive oil").version(VERSION).build();
 		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
 		when(repo.save(meal)).thenReturn(meal);
 		when(mapper.toDto(meal)).thenReturn(mealDto);
@@ -265,7 +269,7 @@ class MealServiceImplTest {
 
 	@Test
 	void shouldThrowInvalidMealTypeExceptionWhenPatchingMealWithUnknownMealType() {
-		MealDTO input = MealDTO.builder().mealType("BRUNCH").build();
+		MealDTO input = MealDTO.builder().mealType("BRUNCH").version(VERSION).build();
 		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
 		when(mealTypeService.isValidMealType("BRUNCH")).thenReturn(false);
 
@@ -303,7 +307,8 @@ class MealServiceImplTest {
 
 	@Test
 	void shouldPatchAllGivenFields() {
-		MealDTO input = MealDTO.builder().mealType("DINNER").mealDate(DAY_2).mealTime(EVENING).notes("soup").build();
+		MealDTO input = MealDTO.builder().mealType("DINNER").mealDate(DAY_2).mealTime(EVENING).notes("soup")
+				.version(VERSION).build();
 		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
 		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
 		when(repo.save(meal)).thenReturn(meal);
@@ -324,7 +329,7 @@ class MealServiceImplTest {
 		when(repo.save(meal)).thenReturn(meal);
 		when(mapper.toDto(meal)).thenReturn(mealDto);
 
-		assertThat(service.patchByOid(meal.getOid(), MealDTO.builder().build())).contains(mealDto);
+		assertThat(service.patchByOid(meal.getOid(), MealDTO.builder().version(VERSION).build())).contains(mealDto);
 
 		assertThat(meal.getMealType()).isEqualTo("LUNCH");
 		assertThat(meal.getMealDate()).isEqualTo(DAY);
@@ -412,6 +417,38 @@ class MealServiceImplTest {
 		verify(repo, never()).save(any());
 	}
 
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectUpdateWhenVersionIsMissingOrNotCurrent(Integer version) {
+		MealDTO input = updateInput(itemDto(UUID.randomUUID(), "250.00"));
+		input.setVersion(version);
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+
+		assertThatThrownBy(() -> service.update(meal.getOid(), input)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(meal.getMealType()).isEqualTo("LUNCH");
+		assertThat(meal.getMealItems()).hasSize(1);
+		verify(repo, never()).save(any());
+		verifyNoInteractions(mealTypeService);
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectPatchWhenVersionIsMissingOrNotCurrent(Integer version) {
+		MealDTO input = updateInput(itemDto(UUID.randomUUID(), "250.00"));
+		input.setVersion(version);
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+
+		assertThatThrownBy(() -> service.patchByOid(meal.getOid(), input)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(meal.getMealType()).isEqualTo("LUNCH");
+		assertThat(meal.getMealItems()).hasSize(1);
+		verify(repo, never()).save(any());
+		verifyNoInteractions(mealTypeService);
+	}
+
 	private void givenMealIsUpdated() {
 		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
 		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
@@ -420,7 +457,8 @@ class MealServiceImplTest {
 	}
 
 	private static MealDTO updateInput(MealItemDTO... items) {
-		return MealDTO.builder().mealType("DINNER").mealDate(DAY_2).mealTime(EVENING).mealItems(List.of(items)).build();
+		return MealDTO.builder().mealType("DINNER").mealDate(DAY_2).mealTime(EVENING).mealItems(List.of(items))
+				.version(VERSION).build();
 	}
 
 	private static MealItemDTO itemDto(UUID oid, String calories) {

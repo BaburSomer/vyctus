@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.config.PostgresTestConfiguration;
 import com.vyctus.diary.api.exception.EmptyMealException;
 import com.vyctus.diary.api.exception.UnknownMealItemException;
@@ -43,7 +44,7 @@ import com.vyctus.diary.api.model.MealItemDTO;
 import jakarta.persistence.EntityManager;
 
 /**
- * Inserts and read-change-write round trips through the real services and PostgreSQL (GitHub issue #69).
+ * Inserts and read-change-write round trips through the real services and PostgreSQL (GitHub issues #69 and #70).
  */
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
@@ -228,6 +229,7 @@ class DiaryServiceRoundTripTest {
 		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
 		MealDTO other = insertAndReadBack(newMeal("DINNER", newItem("150.00")));
 		MealDTO input = newMeal("LUNCH", other.getMealItems().get(0));
+		input.setVersion(meal.getVersion());
 		input.setNotes("with tea");
 
 		assertThatThrownBy(() -> mealService.update(meal.getOid(), input)).isInstanceOf(UnknownMealItemException.class)
@@ -270,6 +272,7 @@ class DiaryServiceRoundTripTest {
 	void shouldLogWarningAndKeepMealWhenUpdateHasNoItems(CapturedOutput output) {
 		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
 		MealDTO input = newMeal("DINNER");
+		input.setVersion(meal.getVersion());
 		input.setNotes("with tea");
 
 		assertThat(mealService.update(meal.getOid(), input)).contains(meal);
@@ -278,6 +281,86 @@ class DiaryServiceRoundTripTest {
 		assertThat(mealService.findMealByOid(meal.getOid())).contains(meal);
 		assertThat(output.getOut().lines())
 				.anyMatch(line -> line.contains("WARN") && line.contains(meal.getOid().toString()));
+	}
+
+	@Test
+	void shouldReturnStoredVersionAfterMealUpdateAndPatch() {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+
+		meal.setNotes("with tea");
+		MealDTO updated = mealService.update(meal.getOid(), meal).orElseThrow();
+		flushAndClear();
+		assertThat(updated.getVersion()).isEqualTo(readVersion(meal)).isGreaterThan(meal.getVersion());
+
+		updated.setNotes("with coffee");
+		MealDTO patched = mealService.patchByOid(meal.getOid(), updated).orElseThrow();
+		flushAndClear();
+		assertThat(patched.getVersion()).isEqualTo(readVersion(meal)).isGreaterThan(updated.getVersion());
+	}
+
+	@Test
+	void shouldKeepItemAddedByOtherClientWhenUpdateIsOutdated() {
+		MealDTO mine = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		MealDTO theirs = mealService.findMealByOid(mine.getOid()).orElseThrow();
+		flushAndClear();
+		theirs.getMealItems().add(newItem("150.00"));
+		mealService.update(theirs.getOid(), theirs);
+		flushAndClear();
+		mine.setNotes("with tea");
+
+		assertThatThrownBy(() -> mealService.update(mine.getOid(), mine)).isInstanceOf(StaleVersionException.class);
+		flushAndClear();
+
+		MealDTO found = mealService.findMealByOid(mine.getOid()).orElseThrow();
+		assertThat(found.getMealItems()).hasSize(2);
+		assertThat(found.getNotes()).isNull();
+	}
+
+	@Test
+	void shouldRaiseMealVersionOnceWhenOnlyItemChanges() {
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00")));
+		meal.getMealItems().get(0).setAmount(new BigDecimal("120.00"));
+
+		MealDTO updated = mealService.update(meal.getOid(), meal).orElseThrow();
+		flushAndClear();
+
+		assertThat(updated.getVersion()).isEqualTo(meal.getVersion() + 1).isEqualTo(readVersion(meal));
+	}
+
+	@Test
+	void shouldReturnStoredVersionAfterHealthMetricUpdate() {
+		HealthMetricDTO metric = healthMetricService.insert(newHealthMetric(8, "70.00"));
+		flushAndClear();
+		metric.setWeight(new BigDecimal("71.00"));
+
+		HealthMetricDTO updated = healthMetricService.update(metric.getOid(), metric).orElseThrow();
+		flushAndClear();
+
+		HealthMetricDTO found = healthMetricService.findHealthMetricByOid(metric.getOid()).orElseThrow();
+		assertThat(updated.getVersion()).isEqualTo(found.getVersion()).isGreaterThan(metric.getVersion());
+	}
+
+	@Test
+	void shouldRejectHealthMetricUpdateFromOutdatedCopy() {
+		HealthMetricDTO metric = healthMetricService.insert(newHealthMetric(8, "70.00"));
+		flushAndClear();
+		metric.setWeight(new BigDecimal("71.00"));
+		healthMetricService.update(metric.getOid(), metric);
+		flushAndClear();
+		metric.setWeight(new BigDecimal("72.00"));
+
+		assertThatThrownBy(() -> healthMetricService.update(metric.getOid(), metric))
+				.isInstanceOf(StaleVersionException.class);
+		flushAndClear();
+
+		assertThat(healthMetricService.findHealthMetricByOid(metric.getOid()).orElseThrow().getWeight())
+				.isEqualByComparingTo("71.00");
+	}
+
+	private Integer readVersion(MealDTO meal) {
+		Integer version = mealService.findMealByOid(meal.getOid()).orElseThrow().getVersion();
+		flushAndClear();
+		return version;
 	}
 
 	private static List<UUID> oidsOf(MealDTO meal) {
