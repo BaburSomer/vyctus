@@ -6,6 +6,8 @@
  */
 package com.vyctus.auth.internal.entity;
 
+import com.vyctus.auth.api.model.EnergyUnit;
+import com.vyctus.auth.api.model.MeasurementSystem;
 import com.vyctus.common.audit.AuditFieldsListener;
 import com.vyctus.common.audit.Auditable;
 
@@ -19,6 +21,8 @@ import org.hibernate.annotations.UuidGenerator;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
@@ -71,16 +75,14 @@ public class UserPreference implements Auditable {
 	private String timezone;
 
 	@NotNull
-	@NotBlank
-	@Size(max = 20)
+	@Enumerated(EnumType.STRING)
 	@Column(name = "measurement_system", nullable = false)
-	private String measurementSystem;
+	private MeasurementSystem measurementSystem;
 
 	@NotNull
-	@NotBlank
-	@Size(max = 10)
+	@Enumerated(EnumType.STRING)
 	@Column(name = "energy_unit", nullable = false)
-	private String energyUnit;
+	private EnergyUnit energyUnit;
 
 	/* Audit fields */
 	@Version

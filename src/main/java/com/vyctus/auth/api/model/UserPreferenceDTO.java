@@ -27,8 +27,8 @@ public class UserPreferenceDTO {
 	private UUID   userOid;
 	private String localeId;
 	private String timezone;
-	private String measurementSystem;
-	private String energyUnit;
+	private MeasurementSystem measurementSystem;
+	private EnergyUnit energyUnit;
 
 	/* Audit fields */
 	private Integer version;
