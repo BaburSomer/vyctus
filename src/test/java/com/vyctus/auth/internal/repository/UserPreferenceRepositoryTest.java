@@ -23,6 +23,8 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import com.vyctus.auth.api.model.EnergyUnit;
+import com.vyctus.auth.api.model.MeasurementSystem;
 import com.vyctus.auth.internal.entity.User;
 import com.vyctus.auth.internal.entity.UserPreference;
 import com.vyctus.config.PostgresTestConfiguration;
@@ -54,8 +56,8 @@ class UserPreferenceRepositoryTest {
 				.localeId("tr")
 				.user(this.user)
 				.timezone("GMT +3")
-				.measurementSystem("metric")
-				.energyUnit("Kcal")
+				.measurementSystem(MeasurementSystem.METRIC)
+				.energyUnit(EnergyUnit.KCAL)
 				.createdBy("The Tester").build();
 	}
 
@@ -72,8 +74,8 @@ class UserPreferenceRepositoryTest {
 		assertThat(found.getLocaleId()).isEqualTo("tr");
 		assertThat(found.getUser()).isEqualTo(this.user);
 		assertThat(found.getTimezone()).isEqualTo("GMT +3");
-		assertThat(found.getMeasurementSystem()).isEqualTo("metric");
-		assertThat(found.getEnergyUnit()).isEqualTo("Kcal");
+		assertThat(found.getMeasurementSystem()).isEqualTo(MeasurementSystem.METRIC);
+		assertThat(found.getEnergyUnit()).isEqualTo(EnergyUnit.KCAL);
 		assertThat(found.getCreatedBy()).isEqualTo("The Tester");
 
 		assertThat(found.getVersion()).isNotNull();
@@ -97,8 +99,8 @@ class UserPreferenceRepositoryTest {
 
 		saved.setLocaleId("de");
 		saved.setTimezone("UTS");
-		saved.setMeasurementSystem("royal");
-		saved.setEnergyUnit("Joule");
+		saved.setMeasurementSystem(MeasurementSystem.IMPERIAL);
+		saved.setEnergyUnit(EnergyUnit.KJ);
 		saved.setUpdatedBy("Another Tester");
 
 		UserPreference updated = repo.saveAndFlush(saved.clone());
@@ -174,11 +176,20 @@ class UserPreferenceRepositoryTest {
 				.user(user)
 				.localeId(locale)
 				.timezone("Europe/Istanbul")
-				.measurementSystem("METRIC")
-				.energyUnit("KCAL")
+				.measurementSystem(MeasurementSystem.METRIC)
+				.energyUnit(EnergyUnit.KCAL)
 				.createdBy("The Tester").build();
 	}
 	
+	@Test
+	void shouldReadSeededUserPreferences() {
+		List<UserPreference> seeded = repo.findAll().stream().filter(p -> "ADMIN".equals(p.getCreatedBy())).toList();
+
+		assertThat(seeded).extracting(UserPreference::getMeasurementSystem)
+				.containsOnly(MeasurementSystem.METRIC, MeasurementSystem.IMPERIAL);
+		assertThat(seeded).extracting(UserPreference::getEnergyUnit).containsOnly(EnergyUnit.KCAL, EnergyUnit.KJ);
+	}
+
 	@Test
 	void shouldRetrieveUserPreferencesForUser() {
 

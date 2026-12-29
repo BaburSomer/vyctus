@@ -25,6 +25,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.vyctus.auth.api.model.EnergyUnit;
+import com.vyctus.auth.api.model.MeasurementSystem;
 import com.vyctus.auth.api.exception.InvalidLocaleException;
 import com.vyctus.auth.api.exception.UnknownUserException;
 import com.vyctus.common.api.exception.StaleVersionException;
@@ -75,9 +77,9 @@ class UserPreferenceServiceImplTest {
 		this.user2 = User.builder().firstName("Elf").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1966, 4, 6))).height(new BigDecimal("163.3"))
 				.createdBy("The Tester").oid(UUID.randomUUID()).build();
 
-		this.entity1 = UserPreference.builder().energyUnit("kcal").localeId("tr").measurementSystem("metric").timezone("GMT+3").user(user1)
+		this.entity1 = UserPreference.builder().energyUnit(EnergyUnit.KCAL).localeId("tr").measurementSystem(MeasurementSystem.METRIC).timezone("GMT+3").user(user1)
 				.oid(UUID.randomUUID()).createdBy("The Tester").version(3).build();
-		this.entity2 = UserPreference.builder().energyUnit("joule").localeId("en").measurementSystem("english").timezone("GMT+0").user(user2)
+		this.entity2 = UserPreference.builder().energyUnit(EnergyUnit.KJ).localeId("en").measurementSystem(MeasurementSystem.IMPERIAL).timezone("GMT+0").user(user2)
 				.oid(UUID.randomUUID()).createdBy("The Tester").build();
 
 		this.dto1 = new UserPreferenceDTO();
@@ -280,17 +282,17 @@ class UserPreferenceServiceImplTest {
 
 		UUID uuid = entity1.getOid();
 
-		entity1.setMeasurementSystem("TEST");
+		entity1.setMeasurementSystem(MeasurementSystem.METRIC);
 		entity1.setTimezone("GMT-TEST");
 
 		UserPreferenceDTO input = new UserPreferenceDTO();
 		input.setVersion(entity1.getVersion());
-		input.setMeasurementSystem("Another TEST");
+		input.setMeasurementSystem(MeasurementSystem.IMPERIAL);
 		// Timezone intentionally omitted.
 
 		UserPreferenceDTO expected = new UserPreferenceDTO();
 		expected.setOid(uuid);
-		expected.setMeasurementSystem("Another Tester");
+		expected.setMeasurementSystem(MeasurementSystem.IMPERIAL);
 		expected.setTimezone("GMT-TEST");
 
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
@@ -300,7 +302,7 @@ class UserPreferenceServiceImplTest {
 		Optional<UserPreferenceDTO> result = service.patchByOid(uuid, input);
 
 		assertThat(result).isPresent();
-		assertThat(result.get().getMeasurementSystem()).isEqualTo("Another Tester");
+		assertThat(result.get().getMeasurementSystem()).isEqualTo(MeasurementSystem.IMPERIAL);
 		assertThat(result.get().getTimezone()).isEqualTo("GMT-TEST");
 
 		verify(repo).findById(uuid);
@@ -314,7 +316,7 @@ class UserPreferenceServiceImplTest {
 		UUID uuid = UUID.randomUUID();
 
 		UserPreferenceDTO input = new UserPreferenceDTO();
-		input.setMeasurementSystem("TEST");
+		input.setMeasurementSystem(MeasurementSystem.METRIC);
 
 		when(repo.findById(uuid)).thenReturn(Optional.empty());
 
@@ -406,8 +408,8 @@ class UserPreferenceServiceImplTest {
 		UserPreferenceDTO input = new UserPreferenceDTO();
 		input.setVersion(entity1.getVersion());
 		input.setTimezone("Europe/Berlin");
-		input.setMeasurementSystem("IMPERIAL");
-		input.setEnergyUnit("KJ");
+		input.setMeasurementSystem(MeasurementSystem.IMPERIAL);
+		input.setEnergyUnit(EnergyUnit.KJ);
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
 		when(repo.save(entity1)).thenReturn(entity1);
 		when(mapper.toDto(entity1)).thenReturn(new UserPreferenceDTO());
@@ -415,8 +417,8 @@ class UserPreferenceServiceImplTest {
 		assertThat(service.patchByOid(uuid, input)).isPresent();
 
 		assertThat(entity1.getTimezone()).isEqualTo("Europe/Berlin");
-		assertThat(entity1.getMeasurementSystem()).isEqualTo("IMPERIAL");
-		assertThat(entity1.getEnergyUnit()).isEqualTo("KJ");
+		assertThat(entity1.getMeasurementSystem()).isEqualTo(MeasurementSystem.IMPERIAL);
+		assertThat(entity1.getEnergyUnit()).isEqualTo(EnergyUnit.KJ);
 	}
 
 	@Test
@@ -425,8 +427,8 @@ class UserPreferenceServiceImplTest {
 		UserPreferenceDTO input = new UserPreferenceDTO();
 		input.setVersion(entity1.getVersion());
 		entity1.setTimezone("Europe/Istanbul");
-		entity1.setMeasurementSystem("METRIC");
-		entity1.setEnergyUnit("KCAL");
+		entity1.setMeasurementSystem(MeasurementSystem.METRIC);
+		entity1.setEnergyUnit(EnergyUnit.KCAL);
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
 		when(repo.save(entity1)).thenReturn(entity1);
 		when(mapper.toDto(entity1)).thenReturn(new UserPreferenceDTO());
@@ -434,8 +436,8 @@ class UserPreferenceServiceImplTest {
 		assertThat(service.patchByOid(uuid, input)).isPresent();
 
 		assertThat(entity1.getTimezone()).isEqualTo("Europe/Istanbul");
-		assertThat(entity1.getMeasurementSystem()).isEqualTo("METRIC");
-		assertThat(entity1.getEnergyUnit()).isEqualTo("KCAL");
+		assertThat(entity1.getMeasurementSystem()).isEqualTo(MeasurementSystem.METRIC);
+		assertThat(entity1.getEnergyUnit()).isEqualTo(EnergyUnit.KCAL);
 	}
 
 	@ParameterizedTest
