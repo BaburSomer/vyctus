@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -24,6 +26,8 @@ import com.vyctus.config.PostgresTestConfiguration;
 import com.vyctus.localization.internal.entity.Locale;
 import com.vyctus.localization.internal.entity.Translation;
 import com.vyctus.localization.internal.entity.TranslationId;
+
+import jakarta.validation.ConstraintViolationException;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -106,5 +110,17 @@ class TranslationRepositoryTest {
 
 		assertThat(translations).extracting(t -> t.getId().getLocaleId()).containsExactlyInAnyOrder("en", "tr", "de");
 		assertThat(translations).extracting(Translation::getTranslation).containsExactlyInAnyOrder("Breakfast", "Kahvaltı", "Frühstück");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "second breakfast", "Breakfast", "TOO_LONG_KEY_WITH_MORE_THAN_FIFTY_CHARACTERS_IN_TOTAL" })
+	void shouldRejectTranslationKeyThatBreaksTheKeyRule(String key) {
+		Translation translation = new Translation();
+		translation.setId(new TranslationId(key, "en"));
+		translation.setLocale(entityManager.find(Locale.class, "en"));
+		translation.setTranslation("Test");
+
+		assertThatThrownBy(() -> entityManager.persistAndFlush(translation))
+				.isInstanceOf(ConstraintViolationException.class);
 	}
 }
