@@ -206,6 +206,32 @@ class ArchitectureRulesTest {
 		assertViolation(ArchitectureRules.DTOS_COMPARE_BY_VALUE, "archfixture.r9.bad", "IdentityDTO");
 	}
 
+	@Test
+	void shouldAllowSlf4jLogger() {
+		assertNoViolation(ArchitectureRules.LOGGERS_ARE_UNIFORM, "archfixture.r10.good");
+		assertNoViolation(ArchitectureRules.NO_STANDARD_STREAMS, "archfixture.r10.good");
+		assertNoViolation(ArchitectureRules.NO_JAVA_UTIL_LOGGING, "archfixture.r10.good");
+	}
+
+	@Test
+	void shouldRejectLoggerFieldWithOtherNameOrModifiers() {
+		assertViolation(ArchitectureRules.LOGGERS_ARE_UNIFORM, "archfixture.r10.bad", "OtherNameLogger");
+		assertViolation(ArchitectureRules.LOGGERS_ARE_UNIFORM, "archfixture.r10.bad", "PublicLogger");
+		assertViolation(ArchitectureRules.LOGGERS_ARE_UNIFORM, "archfixture.r10.bad", "InstanceLogger");
+	}
+
+	@Test
+	void shouldRejectStandardStreamsAndStackTracePrints() {
+		assertViolation(ArchitectureRules.NO_STANDARD_STREAMS, "archfixture.r10.bad", "StreamPrinter.out(");
+		assertViolation(ArchitectureRules.NO_STANDARD_STREAMS, "archfixture.r10.bad", "StreamPrinter.err(");
+		assertViolation(ArchitectureRules.NO_STANDARD_STREAMS, "archfixture.r10.bad", "StreamPrinter.stackTrace(");
+	}
+
+	@Test
+	void shouldRejectJavaUtilLogging() {
+		assertViolation(ArchitectureRules.NO_JAVA_UTIL_LOGGING, "archfixture.r10.bad", "JavaUtilLogger");
+	}
+
 	private static EvaluationResult evaluate(ArchRule rule, String fixturePackage) {
 		JavaClasses classes = new ClassFileImporter().importPackages(fixturePackage);
 		return rule.evaluate(classes);

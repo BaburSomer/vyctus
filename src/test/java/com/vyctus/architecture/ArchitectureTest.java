@@ -70,4 +70,13 @@ class ArchitectureTest {
 	@ArchTest
 	static final ArchRule listenersRunInSameTransaction = ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION;
 
+	@ArchTest
+	static final ArchRule loggersAreUniform = ArchitectureRules.LOGGERS_ARE_UNIFORM;
+
+	@ArchTest
+	static final ArchRule noStandardStreams = ArchitectureRules.NO_STANDARD_STREAMS;
+
+	@ArchTest
+	static final ArchRule noJavaUtilLogging = ArchitectureRules.NO_JAVA_UTIL_LOGGING;
+
 }
