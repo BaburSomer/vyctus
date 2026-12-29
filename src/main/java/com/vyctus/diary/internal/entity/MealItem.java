@@ -21,8 +21,10 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -59,10 +61,13 @@ public class MealItem implements Auditable {
 
 	@NotNull
 	@NotBlank
-	@Column(name = "unit", length = 100)
+	@Size(max = 50)
+	@Pattern(regexp = MealType.I18N_KEY_PATTERN)
+	@Column(name = "unit", length = 50, nullable = false)
 	private String unit;
 
 	@NotNull
+	@DecimalMin("0.01")
 	@Column(name = "amount", precision = 6, scale = 2, nullable = false)
 	private BigDecimal amount;
 
@@ -70,6 +75,7 @@ public class MealItem implements Auditable {
 	private String amountSource;
 
 	@NotNull
+	@DecimalMin("0")
 	@Column(name = "calories", nullable = false)
 	private BigDecimal calories;
 

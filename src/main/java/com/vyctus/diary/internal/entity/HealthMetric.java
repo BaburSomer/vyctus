@@ -18,6 +18,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -55,10 +56,12 @@ public class HealthMetric implements Auditable {
 	private Timestamp measurementTime;
 
 	@NotNull
+	@DecimalMin("0.01")
 	@Column(name = "weight", precision = 6, scale = 2, nullable = false)
 	private BigDecimal weight;
 
 	@NotNull
+	@DecimalMin("0")
 	@Column(name = "bmi", precision = 6, scale = 2, nullable = false)
 	private BigDecimal bmi;
 
