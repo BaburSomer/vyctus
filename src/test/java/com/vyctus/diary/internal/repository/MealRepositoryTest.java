@@ -167,6 +167,24 @@ class MealRepositoryTest {
 		assertThat(repo.isOutdated(UUID.randomUUID(), meal.getVersion())).isTrue();
 	}
 
+	@Test
+	void shouldDeleteOnlyMealsOfGivenUserWithItems() {
+		Meal deleted = newMeal(user1, "LUNCH", DAY_1, NOON);
+		deleted.addMealItem(newFoodItem("GRAM", "100.00", "80.00"));
+		repo.saveAndFlush(deleted);
+		repo.saveAndFlush(newMeal(user1, "DINNER", DAY_1, EVENING));
+		Meal kept = repo.saveAndFlush(newMeal(user2, "LUNCH", DAY_1, NOON));
+		em.clear();
+
+		repo.deleteByUserOid(user1);
+		em.flush();
+		em.clear();
+
+		assertThat(repo.retrieveMealsForUser(user1)).isEmpty();
+		assertThat(em.find(MealItem.class, deleted.getMealItems().iterator().next().getOid())).isNull();
+		assertThat(repo.findById(kept.getOid())).isPresent();
+	}
+
 	private Meal newMeal(UUID userOid, String mealType, Date mealDate, Time mealTime) {
 		return Meal.builder().userOid(userOid).mealType(mealType).mealDate(mealDate).mealTime(mealTime)
 				.totalCalories(new BigDecimal("230.00")).createdBy("The Tester").build();

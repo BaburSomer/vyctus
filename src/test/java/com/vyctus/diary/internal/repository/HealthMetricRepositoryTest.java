@@ -159,6 +159,17 @@ class HealthMetricRepositoryTest {
 		assertThat(repo.retrieveClosestHealthMetricForUser(user2, TIME_1)).isEmpty();
 	}
 
+	@Test
+	void shouldDeleteOnlyHealthMetricsOfGivenUser() {
+		saveThreeMetricsOfUser1AndOneOfUser2();
+
+		repo.deleteByUserOid(user1);
+		repo.flush();
+
+		assertThat(repo.retrieveHealthMetricsForUser(user1)).isEmpty();
+		assertThat(repo.retrieveHealthMetricsForUser(user2)).hasSize(1);
+	}
+
 	private void saveThreeMetricsOfUser1AndOneOfUser2() {
 		repo.saveAndFlush(newMetric(user1, TIME_1, "73.00"));
 		repo.saveAndFlush(newMetric(user1, TIME_2, "72.50"));
