@@ -8,6 +8,8 @@ package com.vyctus.diary.api.service.impl;
 
 import java.math.BigDecimal;
 import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -23,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.version.VersionCheck;
 import com.vyctus.diary.api.exception.EmptyMealException;
 import com.vyctus.diary.api.exception.InvalidMealTypeException;
 import com.vyctus.diary.api.exception.UnknownMealItemException;
@@ -98,6 +101,7 @@ public class MealServiceImpl implements MealService {
 	@Override
 	public Optional<MealDTO> update(UUID oid, MealDTO dto) {
 		return repo.findById(oid).map(meal -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), meal.getVersion());
 			validateMealType(dto.getMealType());
 			if (!mergeItems(meal, itemsOf(dto))) {
 				log.warn("Meal {} is not updated: a meal must have at least one item", meal.getOid());
@@ -110,14 +114,17 @@ public class MealServiceImpl implements MealService {
 			meal.setNotes(dto.getNotes());
 
 			meal.setTotalCalories(sumCalories(meal));
+			// Changes the row of the meal itself, so that its version is raised also when only items changed.
+			meal.setUpdated(Timestamp.from(Instant.now()));
 
-			return mapper.toDto(repo.save(meal));
+			return saveAndMap(meal);
 		});
 	}
 
 	@Override
 	public Optional<MealDTO> patchByOid(UUID oid, MealDTO dto) {
 		return repo.findById(oid).map(meal -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), meal.getVersion());
 			if (dto.getMealType() != null) {
 				validateMealType(dto.getMealType());
 				meal.setMealType(dto.getMealType());
@@ -135,7 +142,7 @@ public class MealServiceImpl implements MealService {
 				meal.setNotes(dto.getNotes());
 			}
 
-			return mapper.toDto(repo.save(meal));
+			return saveAndMap(meal);
 		});
 	}
 
@@ -147,6 +154,13 @@ public class MealServiceImpl implements MealService {
 
 		repo.deleteById(oid);
 		return true;
+	}
+
+	/** Flushes before mapping, so that the DTO carries the raised version. */
+	private MealDTO saveAndMap(Meal meal) {
+		Meal saved = repo.save(meal);
+		repo.flush();
+		return mapper.toDto(saved);
 	}
 
 	private void validateMealType(String mealType) {

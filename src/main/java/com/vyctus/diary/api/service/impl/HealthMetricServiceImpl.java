@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.version.VersionCheck;
 import com.vyctus.diary.api.exception.UnknownUserException;
 import com.vyctus.diary.api.model.HealthMetricDTO;
 import com.vyctus.diary.api.service.HealthMetricService;
@@ -71,13 +72,17 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 	@Override
 	public Optional<HealthMetricDTO> update(UUID oid, HealthMetricDTO dto) {
 		return repo.findById(oid).map(metric -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), metric.getVersion());
 			UserDTO user = findUser(metric.getUserOid());
 
 			metric.setMeasurementTime(dto.getMeasurementTime());
 			metric.setWeight(dto.getWeight());
 			metric.setBmi(calculateBmi(dto.getWeight(), user.getHeight()));
 
-			return mapper.toDto(repo.save(metric));
+			HealthMetric updated = repo.save(metric);
+			repo.flush(); // raises the version before it is mapped
+
+			return mapper.toDto(updated);
 		});
 	}
 
