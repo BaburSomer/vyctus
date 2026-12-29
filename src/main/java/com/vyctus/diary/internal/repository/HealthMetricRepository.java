@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import com.vyctus.diary.internal.entity.HealthMetric;
@@ -34,6 +35,8 @@ public interface HealthMetricRepository extends JpaRepository<HealthMetric, UUID
 			""")
 	Optional<HealthMetric> retrieveClosestHealthMetricForUser(UUID userOid, Timestamp time);
 
-	/** Deletes the health metrics of the user. */
+	/** Deletes the health metrics of the user in one statement. */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("DELETE FROM HealthMetric h WHERE h.userOid = :userOid")
 	void deleteByUserOid(UUID userOid);
 }
