@@ -416,7 +416,7 @@ class FoodServiceImplTest {
 		dto.getNutritionProfiles().get(0).getUnitConversions().get(0).setBaseUnit(baseUnit);
 
 		assertInsertAndUpdateAreRejected(dto, InvalidUnitException.class,
-				"Invalid unit: " + baseUnit + ", the base unit of a conversion must be GRAM or MILLILITER");
+				"Invalid unit: " + baseUnit + ", nutritionProfiles[0].unitConversions[0].baseUnit must be GRAM or MILLILITER");
 	}
 
 	@Test
@@ -425,7 +425,7 @@ class FoodServiceImplTest {
 		dto.getNutritionProfiles().get(0).getUnitConversions().get(0).setUnit("GRAM");
 
 		assertInsertAndUpdateAreRejected(dto, InvalidUnitException.class,
-				"Invalid unit: GRAM, a conversion needs a base unit other than its own unit");
+				"Invalid unit: GRAM, nutritionProfiles[0].unitConversions[0].baseUnit must differ from the unit of the conversion");
 	}
 
 	@Test
@@ -473,9 +473,10 @@ class FoodServiceImplTest {
 		withoutConversion.getNutritionProfiles().get(0).getUnitConversions().add(null);
 
 		assertInsertAndUpdateAreRejected(withoutProfile, InvalidValueException.class,
-				"Invalid nutritionProfiles[1]: the entry is missing");
+				"Invalid nutritionProfiles[1]: the entry is missing, every entry of the list must be a nutrition profile");
 		assertInsertAndUpdateAreRejected(withoutConversion, InvalidValueException.class,
-				"Invalid nutritionProfiles[0].unitConversions[1]: the entry is missing");
+				"Invalid nutritionProfiles[0].unitConversions[1]: the entry is missing, "
+						+ "every entry of the list must be a unit conversion");
 	}
 
 	@ParameterizedTest
