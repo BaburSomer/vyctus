@@ -59,8 +59,8 @@ Run on 2026-12-29 with a throwaway test (not committed): real services, PostgreS
 Not in this issue:
 - required dates and texts without a value (e.g. `mealDate`, `name`): bean validation stops them before the database;
   this stays.
-- item unit against the units of nutrition, food or recipe of an item (finding 23): #43. Until then an item unit that
-  breaks the key rule is stopped by bean validation.
+- item unit against the units of nutrition, food or recipe of an item (finding 23): #43. Until then the service
+  checks only the key rule of the item unit (added after review run 2; the plan had left it to bean validation).
 - the height in `UserService`: the seeded administrator has height 0 and must stay editable.
 
 ## Decisions (accepted 2026-12-29, all as recommended)
@@ -130,5 +130,7 @@ Not in this issue:
     `RED/GREEN test condition for NUTRITION explanation of invalid food entries - #73`: the messages for a missing list
     entry and an invalid base unit name the place and what is allowed; then one `Fix review finding` commit (CLAUDE.md:
     the rule about rounding to 0 is meant for values that must be positive).
+14. From the automated review, run 2: `RED/GREEN test condition for DIARY unit key of meal items - #73`. The test data
+    `"g"` in `MealServiceImplTest` becomes `GRAM`, like in D6.
 
 Then the full suite, the automated review and one pull request.

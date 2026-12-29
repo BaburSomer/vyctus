@@ -299,12 +299,12 @@ class MealServiceImplTest {
 	}
 
 	private static MealItem item(String calories) {
-		return MealItem.builder().oid(UUID.randomUUID()).foodOid(UUID.randomUUID()).unit("g").amount(new BigDecimal("100.00"))
+		return MealItem.builder().oid(UUID.randomUUID()).foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
 				.calories(new BigDecimal(calories)).build();
 	}
 
 	private static MealItemDTO itemDto(String calories) {
-		return MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("g").amount(new BigDecimal("100.00"))
+		return MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
 				.calories(new BigDecimal(calories)).build();
 	}
 
@@ -486,6 +486,17 @@ class MealServiceImplTest {
 
 		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
 				"Invalid " + field + ": the value is " + problem);
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = { "", "g", "WATER GLASS", "TOO_LONG_UNIT_KEY_WITH_MORE_THAN_FIFTY_CHARACTERS_IN_TOTAL" })
+	void shouldRejectInsertAndUpdateWithInvalidUnitKey(String unit) {
+		MealItemDTO invalid = itemDto("80.00");
+		invalid.setUnit(unit);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid mealItems[1].unit: it must be a unit key in UPPER_SNAKE_CASE with 1 to 50 characters, e.g. GRAM");
 	}
 
 	@Test
