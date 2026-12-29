@@ -64,6 +64,7 @@ public class RoleServiceImpl implements RoleService {
 		role.setVersion(null);
 
 		Role saved = this.repo.save(role);
+		repo.flush(); // a constraint error must come before the log line
 		log.info("Role {} inserted", saved.getOid());
 		return this.mapper.toDto(saved);
 	}
@@ -93,6 +94,7 @@ public class RoleServiceImpl implements RoleService {
 		}
 
 		repo.deleteById(oid);
+		repo.flush(); // a constraint error must come before the log line
 		log.info("Role {} deleted", oid);
 		return true;
 	}

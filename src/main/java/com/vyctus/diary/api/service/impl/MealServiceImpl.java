@@ -108,6 +108,7 @@ public class MealServiceImpl implements MealService {
 		meal.setTotalCalories(sumCalories(dto.getMealItems()));
 
 		Meal saved = repo.save(meal);
+		repo.flush(); // a constraint error must come before the log line
 		log.info("Meal {} inserted", saved.getOid());
 		return mapper.toDto(saved);
 	}
@@ -177,6 +178,7 @@ public class MealServiceImpl implements MealService {
 		}
 
 		repo.deleteById(oid);
+		repo.flush(); // a constraint error must come before the log line
 		log.info("Meal {} deleted", oid);
 		return true;
 	}

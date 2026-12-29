@@ -76,6 +76,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	    entity.setVersion(null);
 
 	    UserPreference saved = repo.save(entity);
+	    repo.flush(); // a constraint error must come before the log line
 	    log.info("User preference {} inserted", saved.getOid());
 	    return mapper.toDto(saved);
 	}
@@ -104,6 +105,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	    }
 
 	    repo.deleteById(oid);
+	    repo.flush(); // a constraint error must come before the log line
 	    log.info("User preference {} deleted", oid);
 	    return true;
 	}

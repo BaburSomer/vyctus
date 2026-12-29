@@ -105,6 +105,7 @@ public class UserServiceImpl implements UserService {
 		user.setUsername(chooseUsername(dto.getUsername(), null, dto.getFirstName(), dto.getLastName(), null));
 
 		User saved = this.repo.save(user);
+		repo.flush(); // a constraint error must come before the log line
 		log.info("User {} inserted", user.getOid());
 		return this.mapper.toDto(saved);
 	}
@@ -145,6 +146,7 @@ public class UserServiceImpl implements UserService {
 		userPreferenceRepo.deleteByUserOid(oid);
 		this.repo.deleteById(oid);
 		eventPublisher.publishEvent(new UserDeletedEvent(oid));
+		repo.flush(); // a constraint error must come before the log line
 		log.info("User {} deleted", oid);
 		return true;
 	}
@@ -199,6 +201,7 @@ public class UserServiceImpl implements UserService {
 		if (Hibernate.isInitialized(role.getUserRoles())) {
 			role.getUserRoles().add(userRole);
 		}
+		userRoleRepo.flush(); // a constraint error must come before the log line
 		log.info("Role {} assigned to user {}", roleOid, userOid);
 		return true;
 	}
@@ -212,6 +215,7 @@ public class UserServiceImpl implements UserService {
 			user.getUserRoles().remove(userRole);
 			removeFromLoadedRole(role, userRole);
 			userRoleRepo.delete(userRole);
+			userRoleRepo.flush(); // a constraint error must come before the log line
 			log.info("Role {} removed from user {}", roleOid, userOid);
 			return true;
 		}).orElse(false);

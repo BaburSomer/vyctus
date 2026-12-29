@@ -77,6 +77,7 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 		entity.setBmi(bmi);
 
 		HealthMetric saved = repo.save(entity);
+		repo.flush(); // a constraint error must come before the log line
 		log.info("Health metric {} inserted", saved.getOid());
 		return mapper.toDto(saved);
 	}
@@ -107,6 +108,7 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 		}
 
 		repo.deleteById(oid);
+		repo.flush(); // a constraint error must come before the log line
 		log.info("Health metric {} deleted", oid);
 		return true;
 	}
