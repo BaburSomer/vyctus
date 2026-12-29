@@ -145,6 +145,24 @@ class UserRepositoryTest {
 	}
 
 	@Test
+	void shouldFindOidByUsernameWithoutRegardToCase() {
+		this.user.setUsername("ÇiğdemI");
+		User saved = repo.saveAndFlush(this.user);
+
+		assertThat(repo.findOidByUsername("çiğdemi")).contains(saved.getOid());
+		assertThat(repo.findOidByUsername("Unknown")).isEmpty();
+	}
+
+	@Test
+	void shouldFindOidByEmailWithoutRegardToCase() {
+		this.user.setEmail("Info@example.com");
+		User saved = repo.saveAndFlush(this.user);
+
+		assertThat(repo.findOidByEmail("INFO@example.com")).contains(saved.getOid());
+		assertThat(repo.findOidByEmail("unknown@example.com")).isEmpty();
+	}
+
+	@Test
 	void shouldNotFindDeletedRecord() {
 		User saved = repo.saveAndFlush(this.user);
 		
