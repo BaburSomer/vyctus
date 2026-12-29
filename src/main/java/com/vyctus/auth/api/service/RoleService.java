@@ -21,10 +21,12 @@ public interface RoleService {
 
 	RoleDTO insert(RoleDTO dto);
 
+	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<RoleDTO> update(UUID oid, RoleDTO dto);
 
 	Boolean deleteByOid(UUID oid);
 
+	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<RoleDTO> patchByOid(UUID oid, RoleDTO dto);
 
 	List<UserDTO> retrieveUsersForRole(UUID oid);

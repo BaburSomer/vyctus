@@ -21,6 +21,7 @@ import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.mapper.UserMapper;
 import com.vyctus.auth.internal.repository.UserRepository;
+import com.vyctus.common.version.VersionCheck;
 
 @Service
 @Transactional
@@ -74,12 +75,14 @@ public class UserServiceImpl implements UserService {
 	@Override
 	public Optional<UserDTO> update(UUID oid, UserDTO dto) {
 		return repo.findById(oid).map(user -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), user.getVersion());
 			user.setFirstName(dto.getFirstName());
 			user.setLastName(dto.getLastName());
 			user.setBirthDate(dto.getBirthDate());
 			user.setHeight(dto.getHeight());
 
 			User updated = repo.save(user);
+			repo.flush(); // raises the version before it is mapped
 
 			return mapper.toDto(updated);
 		});
@@ -98,6 +101,7 @@ public class UserServiceImpl implements UserService {
 	@Override
 	public Optional<UserDTO> patchByOid(UUID oid, UserDTO dto) {
 		return repo.findById(oid).map(user -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), user.getVersion());
 
 			if (dto.getFirstName() != null) {
 				user.setFirstName(dto.getFirstName());
@@ -113,6 +117,7 @@ public class UserServiceImpl implements UserService {
 			}
 
 			User updated = repo.save(user);
+			repo.flush(); // raises the version before it is mapped
 
 			return mapper.toDto(updated);
 		});

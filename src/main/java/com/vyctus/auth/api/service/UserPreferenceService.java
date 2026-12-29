@@ -20,10 +20,12 @@ public interface UserPreferenceService {
 
 	UserPreferenceDTO insert(UserPreferenceDTO dto);
 
+	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<UserPreferenceDTO> update(UUID oid, UserPreferenceDTO dto);
 
 	Boolean deleteByOid(UUID oid);
 
+	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<UserPreferenceDTO> patchByOid(UUID oid, UserPreferenceDTO dto);
 
 	List<UserPreferenceDTO> retrieveUserPreferencesForUser(UUID userOid);

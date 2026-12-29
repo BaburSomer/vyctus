@@ -23,10 +23,12 @@ public interface UserService {
 
 	UserDTO insert(UserDTO dto);
 
+	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<UserDTO> update(UUID oid, UserDTO dto);
 
 	Boolean deleteByOid(UUID oid);
 
+	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<UserDTO> patchByOid(UUID oid, UserDTO dto);
 
 }

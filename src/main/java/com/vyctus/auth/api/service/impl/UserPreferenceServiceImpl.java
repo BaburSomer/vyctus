@@ -22,6 +22,7 @@ import com.vyctus.auth.internal.entity.UserPreference;
 import com.vyctus.auth.internal.mapper.UserPreferenceMapper;
 import com.vyctus.auth.internal.repository.UserPreferenceRepository;
 import com.vyctus.auth.internal.repository.UserRepository;
+import com.vyctus.common.version.VersionCheck;
 import com.vyctus.localization.api.service.LocaleService;
 
 @Service
@@ -79,11 +80,13 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	public Optional<UserPreferenceDTO> update(UUID oid, UserPreferenceDTO dto) {
 	    return repo.findById(oid)
 	            .map(preference -> {
+	                VersionCheck.requireCurrent(oid, dto.getVersion(), preference.getVersion());
 	                preference.setTimezone(dto.getTimezone());
 	                preference.setMeasurementSystem(dto.getMeasurementSystem());
 	                preference.setEnergyUnit(dto.getEnergyUnit());
 
 	                UserPreference updated = repo.save(preference);
+	                repo.flush(); // raises the version before it is mapped
 
 	                return mapper.toDto(updated);
 	            });
@@ -103,6 +106,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	public Optional<UserPreferenceDTO> patchByOid(UUID oid, UserPreferenceDTO dto) {
 	    return repo.findById(oid)
 	            .map(preference -> {
+	                VersionCheck.requireCurrent(oid, dto.getVersion(), preference.getVersion());
 
 	                if (dto.getTimezone() != null) {
 	                    preference.setTimezone(dto.getTimezone());
@@ -117,6 +121,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	                }
 
 	                UserPreference updated = repo.save(preference);
+	                repo.flush(); // raises the version before it is mapped
 
 	                return mapper.toDto(updated);
 	            });	}
