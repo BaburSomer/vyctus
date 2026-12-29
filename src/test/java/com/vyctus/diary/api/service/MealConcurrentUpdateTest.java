@@ -32,6 +32,9 @@ import com.vyctus.auth.api.service.UserService;
 import com.vyctus.config.PostgresTestConfiguration;
 import com.vyctus.diary.api.model.MealDTO;
 import com.vyctus.diary.api.model.MealItemDTO;
+import com.vyctus.diary.internal.entity.Meal;
+
+import jakarta.persistence.EntityManager;
 
 /**
  * A conflict on a meal has to be found on the meal itself, before its items are written: otherwise the caller gets a
@@ -47,6 +50,9 @@ class MealConcurrentUpdateTest {
 
 	@Autowired
 	private MealService mealService;
+
+	@Autowired
+	private EntityManager em;
 
 	@Autowired
 	private PlatformTransactionManager transactionManager;
@@ -90,6 +96,27 @@ class MealConcurrentUpdateTest {
 		});
 
 		assertThat(mealService.findMealByOid(mealOid)).isEmpty();
+	}
+
+	@Test
+	void shouldRejectUpdateWhenItemsAreReplacedAfterMealIsLoaded() {
+		TransactionTemplate second = new TransactionTemplate(transactionManager);
+		TransactionTemplate first = new TransactionTemplate(transactionManager);
+		first.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+		MealDTO mine = mealService.findMealByOid(mealOid).orElseThrow();
+
+		second.executeWithoutResult(status -> {
+			em.find(Meal.class, mealOid); // loads the meal without its items, as the update does
+			first.executeWithoutResult(other -> {
+				MealDTO theirs = mealService.findMealByOid(mealOid).orElseThrow();
+				theirs.setMealItems(new ArrayList<>(List.of(newItem())));
+				mealService.update(mealOid, theirs);
+			});
+
+			assertThatThrownBy(() -> mealService.update(mealOid, mine))
+					.isInstanceOf(OptimisticLockingFailureException.class);
+			status.setRollbackOnly();
+		});
 	}
 
 	private static MealItemDTO newItem() {
