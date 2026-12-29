@@ -156,6 +156,12 @@ class ArchitectureRulesTest {
 	}
 
 	@Test
+	void shouldRejectMissingVersionCheckInOneOfTwoLambdasOfEclipseCompiler() {
+		assertViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.eclipsebad",
+				"EclipseHalfCheckedServiceImpl.patchByOid(");
+	}
+
+	@Test
 	void shouldRejectServiceChangesWithoutVersionCheck() {
 		assertViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.bad", "UncheckedServiceImpl.update(");
 		assertViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.bad",
