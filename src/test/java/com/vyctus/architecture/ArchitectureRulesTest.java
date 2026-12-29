@@ -151,6 +151,11 @@ class ArchitectureRulesTest {
 	}
 
 	@Test
+	void shouldAllowVersionCheckInLambdaOfEclipseCompiler() {
+		assertNoViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.eclipse");
+	}
+
+	@Test
 	void shouldRejectServiceChangesWithoutVersionCheck() {
 		assertViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.bad", "UncheckedServiceImpl.update(");
 		assertViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.bad",
