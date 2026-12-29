@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.auth.api.exception.RoleInUseException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.RoleService;
@@ -21,21 +22,25 @@ import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.mapper.UserMapper;
 import com.vyctus.auth.internal.repository.RoleRepository;
+import com.vyctus.auth.internal.repository.UserRoleRepository;
 import com.vyctus.common.version.VersionCheck;
 
 @Service
 @Transactional
 public class RoleServiceImpl implements RoleService {
 
-	private final RoleRepository repo;
-	private final RoleMapper     mapper;
-	private final UserMapper     userMapper;
+	private final RoleRepository     repo;
+	private final RoleMapper         mapper;
+	private final UserMapper         userMapper;
+	private final UserRoleRepository userRoleRepo;
 
-	public RoleServiceImpl(RoleRepository repository, RoleMapper mapper, UserMapper userMapper) {
+	public RoleServiceImpl(RoleRepository repository, RoleMapper mapper, UserMapper userMapper,
+			UserRoleRepository userRoleRepo) {
 		super();
-		this.repo       = repository;
-		this.mapper     = mapper;
-		this.userMapper = userMapper;
+		this.repo         = repository;
+		this.mapper       = mapper;
+		this.userMapper   = userMapper;
+		this.userRoleRepo = userRoleRepo;
 	}
 
 	@Override
@@ -76,6 +81,9 @@ public class RoleServiceImpl implements RoleService {
 	public Boolean deleteByOid(UUID oid) {
 		if (!repo.existsById(oid)) {
 			return false;
+		}
+		if (userRoleRepo.existsByRoleOid(oid)) {
+			throw new RoleInUseException(oid);
 		}
 
 		repo.deleteById(oid);
