@@ -20,7 +20,7 @@ import com.vyctus.auth.internal.entity.UserRole;
 
 class UserMapperTest {
 
-	private static final Date BIRTH_DATE = Date.valueOf(LocalDate.of(1964, 12, 19));
+	private static final Date BIRTH_DATE = Date.valueOf(LocalDate.of(1980, 1, 15));
 
 	private UserMapper mapper;
 

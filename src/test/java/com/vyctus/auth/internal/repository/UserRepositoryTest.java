@@ -50,7 +50,7 @@ class UserRepositoryTest {
 		this.user = User.builder()
 				.firstName("Bab")
 				.lastName("Som")
-				.birthDate(Date.valueOf(LocalDate.of(1964, 12, 19)))
+				.birthDate(Date.valueOf(LocalDate.of(1980, 1, 15)))
 				.height(new BigDecimal("170.3"))
 				.createdBy("Babre Somre")
 				.build();
@@ -76,7 +76,7 @@ class UserRepositoryTest {
 
 		assertThat(found.getFirstName()).isEqualTo("Bab");
 		assertThat(found.getLastName()).isEqualTo("Som");
-		assertThat(found.getBirthDate()).isEqualTo(Date.valueOf(LocalDate.of(1964, 12, 19)));
+		assertThat(found.getBirthDate()).isEqualTo(Date.valueOf(LocalDate.of(1980, 1, 15)));
 		assertThat(found.getHeight()).isEqualByComparingTo("170.3");
 		assertThat(found.getCreatedBy()).isEqualTo("Babre Somre");
 
@@ -99,7 +99,7 @@ class UserRepositoryTest {
 		
 		saved.setFirstName("Elf");
 		saved.setLastName("Şen");
-		saved.setBirthDate(Date.valueOf(LocalDate.of(1967, 3, 5)));
+		saved.setBirthDate(Date.valueOf(LocalDate.of(1985, 3, 2)));
 		saved.setHeight(new BigDecimal("165.6"));
 		saved.setUpdatedBy("Another Tester");
 		

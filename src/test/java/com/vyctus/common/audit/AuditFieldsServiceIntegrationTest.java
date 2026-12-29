@@ -74,7 +74,7 @@ class AuditFieldsServiceIntegrationTest {
 	@Test
 	void shouldSetCreatedByOnMealAndItemsWhenMealIsInsertedThroughService() {
 		UUID userOid = jdbcTemplate.queryForObject(
-				"SELECT oid FROM auth.users WHERE first_name = 'Babür'", UUID.class);
+				"SELECT oid FROM auth.users WHERE created_by = 'ADMIN' ORDER BY height DESC LIMIT 1", UUID.class);
 		MealDTO meal = MealDTO.builder().userOid(userOid).mealType("BREAKFAST")
 				.mealDate(Date.valueOf(LocalDate.of(2026, 12, 24))).mealTime(Time.valueOf(LocalTime.of(8, 0)))
 				.mealItems(List.of(MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM")

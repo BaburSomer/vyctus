@@ -34,7 +34,7 @@ class UserPreferenceMapperTest {
 		this.mapper = Mappers.getMapper(UserPreferenceMapper.class);
 
 		this.user = User.builder().oid(UUID.randomUUID()).firstName("Bab").lastName("Som")
-				.birthDate(Date.valueOf(LocalDate.of(1964, 12, 19))).height(new BigDecimal("169.3")).createdBy("The Tester").build();
+				.birthDate(Date.valueOf(LocalDate.of(1980, 1, 15))).height(new BigDecimal("169.3")).createdBy("The Tester").build();
 	}
 
 	@Test

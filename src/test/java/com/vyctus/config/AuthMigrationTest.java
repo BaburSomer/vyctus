@@ -20,7 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Seed data and constraints of the auth schema (GitHub issues #71 and #72). */
+/** Seed data and constraints of the auth schema (GitHub issues #71, #72 and #78). */
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
 @Transactional
@@ -36,6 +36,18 @@ class AuthMigrationTest {
 				"SELECT height FROM auth.users WHERE created_by = 'ADMIN' AND height <> 0 ORDER BY height", BigDecimal.class);
 
 		assertThat(heights).containsExactly(new BigDecimal("163.00"), new BigDecimal("168.00"));
+	}
+
+	@Test
+	void shouldSeedFictionalUsers() {
+		List<String> users = jdbcTemplate.queryForList("""
+				SELECT first_name || ' ' || last_name || ' ' || to_char(birthdate, 'YYYY-MM-DD') FROM auth.users
+				WHERE created_by = 'ADMIN' AND height <> 0 ORDER BY first_name
+				""", String.class);
+
+		// Compared as a boolean: a failure message would print the stored names and dates into the public CI log
+		assertThat(users.equals(List.of("Ada Example 1980-01-15", "Grace Example 1985-03-02")))
+				.as("the seed users are the fictional ones").isTrue();
 	}
 
 	@Test
