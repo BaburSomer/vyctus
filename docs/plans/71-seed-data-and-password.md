@@ -9,14 +9,13 @@ Tried on 2026-12-29 with throwaway copies (not committed) on PostgreSQL 15.5 wit
 | Finding | Today |
 |---|---|
 | 4 | `auth.users.height` is in cm for the BMI, V15 seeds 1.68 and 1.63 (m). The administrator has 0.0. |
-| 5 | A new database stops at V15: `date/time field value out of range: "19.12.1964"`. V15 is the only migration with such literals. The tests hide it: `PostgresTestConfiguration` and `init-test-db.sql` set DMY. |
+| 5 | A new database stops at V15: `date/time field value out of range`. V15 is the only migration with such literals. The tests hide it: `PostgresTestConfiguration` and `init-test-db.sql` set DMY. |
 | 18 | `UserPreference.measurementSystem` and `energyUnit` are free text. V8 defaults to `METRIC` / `KCAL`, V15 seeds `metric`, `imperial`, `kcal`, `kJ`, a test stores `royal` / `Joule`. |
 | 19 | `application.properties` holds the password in plain text, and an older one in a comment. The repository is public, and the password is also in its history. |
 | 36 | `FISH_SEAFOOD` / `tr` is "Balık ve Deniz Mahsülleri", `NUTS_SEEDS` / `de` is "Nüsse und samen". |
 
 What the trial showed:
-- `spring.flyway.init-sqls=SET datestyle TO DMY`: all migrations run and the application starts, dates are correct
-  (1964-12-19, 1967-03-05). The value must not contain a comma, because the property is a list.
+- `spring.flyway.init-sqls=SET datestyle TO DMY`: all migrations run and the application starts, dates are correct. The value must not contain a comma, because the property is a list.
 - `spring.datasource.hikari.connection-init-sql`: works in the application, but not in the tests. There Flyway opens
   its own connection to the container, outside the pool.
 - Without a password property the application takes `SPRING_DATASOURCE_PASSWORD` from the environment. If it is

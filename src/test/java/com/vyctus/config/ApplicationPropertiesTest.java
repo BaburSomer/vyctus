@@ -21,6 +21,6 @@ class ApplicationPropertiesTest {
 	void shouldNotContainDatabasePassword() throws IOException {
 		String properties = new ClassPathResource("application.properties").getContentAsString(StandardCharsets.UTF_8);
 
-		assertThat(properties.lines()).noneMatch(line -> line.matches(".*password\\s*[=:].*"));
+		assertThat(properties.lines()).noneMatch(line -> line.matches("(?i).*password\\s*[=:].*"));
 	}
 }
