@@ -126,6 +126,9 @@ final class ArchitectureRules {
 	static final ArchRule EXCEPTIONS_IN_EXCEPTION_PACKAGE = classes().that().areAssignableTo(Exception.class)
 			.should().resideInAPackage("..api.exception..");
 
+	static final ArchRule EVENTS_IN_EVENT_PACKAGE = classes().that().haveSimpleNameEndingWith("Event")
+			.should().resideInAPackage("..api.event..");
+
 	// R5 Spring wiring --------------------------------------------------------------------------------------------
 
 	static final ArchRule SERVICE_IMPLS_ARE_TRANSACTIONAL_SERVICES = classes().that()
