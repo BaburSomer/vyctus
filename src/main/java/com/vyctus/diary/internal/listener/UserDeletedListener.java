@@ -33,8 +33,10 @@ public class UserDeletedListener {
 
 	@EventListener
 	public void onUserDeleted(UserDeletedEvent event) {
-		mealRepo.deleteByUserOid(event.userOid());
-		healthMetricRepo.deleteByUserOid(event.userOid());
-		log.info("Meals and health metrics of user {} deleted", event.userOid());
+		int meals = mealRepo.deleteByUserOid(event.userOid());
+		int healthMetrics = healthMetricRepo.deleteByUserOid(event.userOid());
+		if (meals + healthMetrics > 0) {
+			log.info("{} meals and {} health metrics of user {} deleted", meals, healthMetrics, event.userOid());
+		}
 	}
 }

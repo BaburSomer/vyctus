@@ -28,10 +28,10 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
 	@Query("SELECT COUNT(m) = 0 FROM Meal m WHERE m.oid = :oid AND m.version = :version")
 	boolean isOutdated(UUID oid, Integer version);
 
-	/** Deletes the meals of the user with their items, in two statements however many meals there are. */
-	default void deleteByUserOid(UUID userOid) {
+	/** Deletes the meals of the user with their items, in two statements however many meals there are. Returns the number of meals. */
+	default int deleteByUserOid(UUID userOid) {
 		deleteItemsOfMealsByUserOid(userOid);
-		deleteMealsByUserOid(userOid);
+		return deleteMealsByUserOid(userOid);
 	}
 
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -40,5 +40,5 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
 
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("DELETE FROM Meal m WHERE m.userOid = :userOid")
-	void deleteMealsByUserOid(UUID userOid);
+	int deleteMealsByUserOid(UUID userOid);
 }

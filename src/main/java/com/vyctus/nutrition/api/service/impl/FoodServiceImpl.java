@@ -172,7 +172,7 @@ public class FoodServiceImpl implements FoodService {
 	@Transactional
 	public boolean disableByOid(UUID oid) {
 		Optional<Food> found = repo.findById(oid);
-		found.ifPresent(food -> {
+		found.filter(Food::isEnabled).ifPresent(food -> {
 			food.setEnabled(false);
 			repo.saveAndFlush(food);
 			log.info("Food {} disabled", oid);
@@ -294,6 +294,7 @@ public class FoodServiceImpl implements FoodService {
 		}
 		if (!conversions.isEmpty()) {
 			conversionRepo.saveAll(conversions);
+			conversionRepo.flush(); // a constraint error must come before the log line
 		}
 	}
 

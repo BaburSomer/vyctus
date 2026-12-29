@@ -35,8 +35,8 @@ public interface HealthMetricRepository extends JpaRepository<HealthMetric, UUID
 			""")
 	Optional<HealthMetric> retrieveClosestHealthMetricForUser(UUID userOid, Timestamp time);
 
-	/** Deletes the health metrics of the user in one statement. */
+	/** Deletes the health metrics of the user in one statement and returns their number. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("DELETE FROM HealthMetric h WHERE h.userOid = :userOid")
-	void deleteByUserOid(UUID userOid);
+	int deleteByUserOid(UUID userOid);
 }

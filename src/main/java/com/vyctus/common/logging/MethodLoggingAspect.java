@@ -19,7 +19,8 @@ import org.springframework.stereotype.Component;
  * Logs entering and exiting of every public method of services, controllers and listeners at DEBUG (#75). Parameters,
  * results and exception messages are left out, because they can contain personal data.
  * <p>
- * The order puts the aspect around the transaction: "exiting" means that the commit is over.
+ * The order puts the aspect around the transaction: for the outermost call "exiting" means that the commit is over. A call
+ * that joins a transaction, e.g. of a listener, exits before the commit.
  */
 @Aspect
 @Component
