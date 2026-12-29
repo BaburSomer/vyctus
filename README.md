@@ -75,6 +75,18 @@ The project follows these architectural and engineering principles:
 - TDD with red-green-refactor cycle.
 - Avoiding premature microservice decomposition.
 
+## Running Locally
+
+The application expects PostgreSQL on `localhost:5432` with the database `Vyctus` and the user `vyctus_admin`.
+The password is not in the repository. Set it in the environment variable `SPRING_DATASOURCE_PASSWORD`:
+
+- **IDE:** in the run configuration of `VyctusApplication`, under *Environment*.
+- **PowerShell:** `$env:SPRING_DATASOURCE_PASSWORD = '<password>'`, then `.\mvnw.cmd spring-boot:run`.
+- **Linux / macOS:** `SPRING_DATASOURCE_PASSWORD='<password>' ./mvnw spring-boot:run`.
+
+Without the variable the start fails with "no password was provided". The tests do not need it: Testcontainers starts
+its own database.
+
 ## Test Coverage
 
 Coverage is measured with JaCoCo on every test run.

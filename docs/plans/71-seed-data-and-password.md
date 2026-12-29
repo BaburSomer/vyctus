@@ -34,6 +34,8 @@ What the trial showed:
   (`@Enumerated(EnumType.STRING)`) and the DTO.
   **V31__restrict_user_preference_values.sql**: stored values to upper case, then a CHECK per column. A value that is
   still unknown stops the migration with the constraint name; it is not replaced silently.
+  `upper(... COLLATE "C")`, because in a database with a Turkish locale `upper('metric')` is `METRİC` (tried with the ICU
+  locale tr-TR).
 - **V32__fix_seed_translation_typos.sql**: "Balık ve Deniz Mahsulleri", "Nüsse und Samen".
 - **Password** (D4): both password lines and the commented user name leave `application.properties`; the README gets a
   short section on starting the application with `SPRING_DATASOURCE_PASSWORD`.
