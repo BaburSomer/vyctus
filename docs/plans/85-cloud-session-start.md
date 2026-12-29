@@ -28,13 +28,13 @@ died during the session.
 1. `scripts/cloud-mavenrc.sh` (new, POSIX sh, because `mvn` reads it with `sh`): sets JAVA_HOME to JDK 25 when that
    JDK exists, and runs `scripts/ensure-docker.sh`. A Docker problem prints its message but does not stop Maven,
    so that compiling still works.
-2. `scripts/cloud-setup.sh`: additionally writes `/etc/mavenrc`, one line that reads `scripts/cloud-mavenrc.sh` of the
-   checkout when it exists. The logic stays in the repository; a change does not need a rebuilt environment.
+2. `scripts/cloud-setup.sh`: additionally writes `/etc/mavenrc`, which reads `scripts/cloud-mavenrc.sh` of the
+   checkout, or prints a message when that file is missing. The logic stays in the repository; a change does not need a rebuilt environment.
 3. The developer PC and GitHub Actions are not affected: neither runs `cloud-setup.sh`, so neither has this file.
 4. `scripts/ensure-docker.sh` becomes safe for calls on every Maven run (found while verifying: a restart directly
    after a kill hung, because the dying daemon accepts connections but does not answer): time limit for each check,
    wait until the old processes are gone, and a lock so that two Maven calls do not kill each other's daemon.
-   A daemon that is alive but slow gets 30 s before it is replaced (review finding).
+   A daemon that is alive but does not answer within 30 s is reported, never killed (review finding).
 5. `CLAUDE.md` (Commands) and the skills `tdd-red` and `tdd-green` describe the new behaviour.
 
 ## Decisions (accepted 2026-12-29, all as recommended)

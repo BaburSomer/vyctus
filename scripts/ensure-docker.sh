@@ -40,9 +40,13 @@ if ! flock -w 90 9; then
 	exit 1
 fi
 
-# A living daemon may only be busy, and killing it would break a running test: give it time.
+# A living daemon may only be busy, and killing it would break a running test: give it time, never replace it.
 if wait_for_answer; then
 	exit 0
+fi
+if pgrep -x dockerd > /dev/null; then
+	echo "Docker runs but does not answer. If it stays like this: pkill -9 -x dockerd, then run again." >&2
+	exit 1
 fi
 
 # Leftovers of a dead daemon keep a new one from starting: stop them and wait until they are gone.
