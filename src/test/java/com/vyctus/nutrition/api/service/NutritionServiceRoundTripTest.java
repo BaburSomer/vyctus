@@ -157,6 +157,38 @@ class NutritionServiceRoundTripTest {
 				.isEqualTo(foodService.findFoodByOid(food.getOid()).orElseThrow().getVersion());
 	}
 
+	@Test
+	void shouldKeepSmallestAcceptedValuesOfFood() {
+		FoodDTO dto = rice();
+		dto.getNutritionProfiles().get(0).setRefAmount(new BigDecimal("0.01"));
+		dto.getNutritionProfiles().get(0).setCalories(BigDecimal.ZERO);
+		dto.getNutritionProfiles().get(0).getUnitConversions().get(0).setAmount(new BigDecimal("0.001"));
+
+		FoodDTO inserted = foodService.insert(dto);
+		flushAndClear();
+
+		FoodNutritionProfileDTO found = foodService.findFoodByOid(inserted.getOid()).orElseThrow().getNutritionProfiles().get(0);
+		assertThat(found.getRefAmount()).isEqualByComparingTo("0.01");
+		assertThat(found.getCalories()).isEqualByComparingTo("0");
+		assertThat(found.getUnitConversions().get(0).getAmount()).isEqualByComparingTo("0.001");
+	}
+
+	@Test
+	void shouldKeepDisabledFoodDisabledWhenUpdateCarriesNoEnabledState() {
+		FoodDTO food = insertRiceAndReadBack();
+		assertThat(food.getEnabled()).isTrue();
+		foodService.disableByOid(food.getOid());
+		flushAndClear();
+		FoodDTO disabled = foodService.findFoodByOid(food.getOid()).orElseThrow();
+		flushAndClear();
+		disabled.setEnabled(null);
+
+		foodService.update(food.getOid(), disabled);
+		flushAndClear();
+
+		assertThat(foodService.findFoodByOid(food.getOid()).orElseThrow().getEnabled()).isFalse();
+	}
+
 	private void assertVersionIsRaisedOnce(FoodDTO food) {
 		FoodDTO updated = foodService.update(food.getOid(), food).orElseThrow();
 		flushAndClear();

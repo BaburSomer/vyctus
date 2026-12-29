@@ -61,8 +61,8 @@ class MealRepositoryTest {
 	@Test
 	void shouldSaveMealWithItemsByCascade() {
 		Meal meal = newMeal(user1, "BREAKFAST", DAY_1, MORNING);
-		meal.addMealItem(newFoodItem("g", "50.00", "80.00"));
-		meal.addMealItem(newFoodItem("piece", "2.00", "150.00"));
+		meal.addMealItem(newFoodItem("GRAM", "50.00", "80.00"));
+		meal.addMealItem(newFoodItem("PIECE", "2.00", "150.00"));
 
 		UUID oid = repo.saveAndFlush(meal).getOid();
 		em.clear();
@@ -75,9 +75,9 @@ class MealRepositoryTest {
 	@Test
 	void shouldRemoveOrphanMealItem() {
 		Meal meal = newMeal(user1, "BREAKFAST", DAY_1, MORNING);
-		MealItem item1 = newFoodItem("g", "50.00", "80.00");
+		MealItem item1 = newFoodItem("GRAM", "50.00", "80.00");
 		meal.addMealItem(item1);
-		meal.addMealItem(newFoodItem("piece", "2.00", "150.00"));
+		meal.addMealItem(newFoodItem("PIECE", "2.00", "150.00"));
 		repo.saveAndFlush(meal);
 		UUID removedOid = item1.getOid();
 
@@ -92,7 +92,7 @@ class MealRepositoryTest {
 	@Test
 	void shouldDeleteMealWithItems() {
 		Meal meal = newMeal(user1, "DINNER", DAY_1, EVENING);
-		MealItem item = newFoodItem("g", "200.00", "300.00");
+		MealItem item = newFoodItem("GRAM", "200.00", "300.00");
 		meal.addMealItem(item);
 		repo.saveAndFlush(meal);
 
@@ -154,7 +154,7 @@ class MealRepositoryTest {
 	@Test
 	void shouldRejectMealItemWithoutFoodAndRecipe() {
 		Meal meal = newMeal(user1, "LUNCH", DAY_1, NOON);
-		meal.addMealItem(MealItem.builder().unit("g").amount(new BigDecimal("10.00"))
+		meal.addMealItem(MealItem.builder().unit("GRAM").amount(new BigDecimal("10.00"))
 				.calories(new BigDecimal("10.00")).createdBy("The Tester").build());
 
 		assertThatThrownBy(() -> repo.saveAndFlush(meal)).isInstanceOf(DataIntegrityViolationException.class);

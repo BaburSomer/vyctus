@@ -27,6 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.api.exception.InvalidValueException;
+import com.vyctus.common.validation.ValueRange;
 import com.vyctus.common.version.VersionCheck;
 import com.vyctus.diary.api.exception.EmptyMealException;
 import com.vyctus.diary.api.exception.InvalidMealTypeException;
@@ -38,6 +40,7 @@ import com.vyctus.diary.api.service.MealService;
 import com.vyctus.diary.api.service.MealTypeService;
 import com.vyctus.diary.internal.entity.Meal;
 import com.vyctus.diary.internal.entity.MealItem;
+import com.vyctus.diary.internal.entity.MealType;
 import com.vyctus.diary.internal.mapper.MealItemMapper;
 import com.vyctus.diary.internal.mapper.MealMapper;
 import com.vyctus.diary.internal.repository.MealRepository;
@@ -48,6 +51,11 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @Transactional
 public class MealServiceImpl implements MealService {
+
+	private static final ValueRange AMOUNT   = ValueRange.between("0.01", "9999.99");
+	private static final ValueRange CALORIES = ValueRange.between("0", "9999.99");
+
+	private static final int UNIT_MAX_LENGTH = 50;
 
 	private final MealRepository  repo;
 	private final MealMapper      mapper;
@@ -82,20 +90,22 @@ public class MealServiceImpl implements MealService {
 
 	@Override
 	public MealDTO insert(MealDTO dto) {
-		if (userService.findUserByOid(dto.getUserOid()).isEmpty()) {
+		if (Optional.ofNullable(dto.getUserOid()).flatMap(userService::findUserByOid).isEmpty()) {
 			throw new UnknownUserException(dto.getUserOid());
 		}
 		validateMealType(dto.getMealType());
 		if (itemsOf(dto).isEmpty()) {
 			throw new EmptyMealException();
 		}
+		requireItems(dto.getMealItems());
+		requireValues(dto.getMealItems(), dto.getMealItems());
 
 		Meal meal = mapper.toEntity(dto);
 		// An insert always creates new rows: the database identity of the DTO is ignored, also in the items.
 		meal.setOid(null);
 		meal.setVersion(null);
 		meal.getMealItems().forEach(MealServiceImpl::resetIdentity);
-		meal.setTotalCalories(sumCalories(meal));
+		meal.setTotalCalories(sumCalories(dto.getMealItems()));
 
 		return mapper.toDto(repo.save(meal));
 	}
@@ -105,18 +115,20 @@ public class MealServiceImpl implements MealService {
 		return repo.findById(oid).map(meal -> {
 			VersionCheck.requireCurrent(oid, dto.getVersion(), meal.getVersion());
 			validateMealType(dto.getMealType());
+			requireItems(itemsOf(dto));
 			ItemChanges changes = matchItems(meal, itemsOf(dto));
 			if (changes.leaveNoItem()) {
 				log.warn("Meal {} is not updated: a meal must have at least one item", meal.getOid());
 				return mapper.toDto(meal);
 			}
+			requireValues(itemsOf(dto), changes.written());
 
 			meal.setMealType(dto.getMealType());
 			meal.setMealDate(dto.getMealDate());
 			meal.setMealTime(dto.getMealTime());
 			meal.setNotes(dto.getNotes());
 
-			meal.setTotalCalories(changes.sumCalories());
+			meal.setTotalCalories(sumCalories(changes.written()));
 			// Changes the row of the meal itself, so that its version is raised also when only items changed.
 			meal.setUpdated(Timestamp.from(Instant.now()));
 			// The meal goes first: a conflict must be found by its version, not by a constraint of the items.
@@ -249,9 +261,9 @@ public class MealServiceImpl implements MealService {
 			return changed.isEmpty() && added.isEmpty();
 		}
 
-		BigDecimal sumCalories() {
-			return Stream.concat(changed.values().stream(), added.stream()).map(MealItemDTO::getCalories)
-					.reduce(BigDecimal.ZERO, BigDecimal::add);
+		/** The items of the DTO that are written, without the ignored ones. */
+		List<MealItemDTO> written() {
+			return Stream.concat(changed.values().stream(), added.stream()).toList();
 		}
 	}
 
@@ -274,7 +286,37 @@ public class MealServiceImpl implements MealService {
 		item.setVersion(null);
 	}
 
-	private static BigDecimal sumCalories(Meal meal) {
-		return meal.getMealItems().stream().map(MealItem::getCalories).reduce(BigDecimal.ZERO, BigDecimal::add);
+	private static BigDecimal sumCalories(List<MealItemDTO> items) {
+		return items.stream().map(MealItemDTO::getCalories).reduce(BigDecimal.ZERO, BigDecimal::add);
+	}
+
+	private static void requireItems(List<MealItemDTO> items) {
+		for (int i = 0; i < items.size(); i++) {
+			if (items.get(i) == null) {
+				throw new InvalidValueException("mealItems[" + i + "]",
+						"the item is missing, every entry of the list must be an item");
+			}
+		}
+	}
+
+	/** Only the i18n key rule; whether the unit exists is checked with #43. */
+	private static void requireUnitKey(String field, String unit) {
+		if (unit == null || unit.length() > UNIT_MAX_LENGTH || !unit.matches(MealType.I18N_KEY_PATTERN)) {
+			throw new InvalidValueException(field, "it must be a unit key in UPPER_SNAKE_CASE with 1 to " + UNIT_MAX_LENGTH
+					+ " characters, e.g. GRAM");
+		}
+	}
+
+	/** Checks the written items and their total. An error names the position of the item in the list of the DTO. */
+	private static void requireValues(List<MealItemDTO> items, List<MealItemDTO> written) {
+		for (int i = 0; i < items.size(); i++) {
+			MealItemDTO item = items.get(i);
+			if (written.stream().anyMatch(other -> other == item)) {
+				requireUnitKey("mealItems[" + i + "].unit", item.getUnit());
+				AMOUNT.require("mealItems[" + i + "].amount", item.getAmount());
+				CALORIES.require("mealItems[" + i + "].calories", item.getCalories());
+			}
+		}
+		CALORIES.require("totalCalories", sumCalories(written));
 	}
 }

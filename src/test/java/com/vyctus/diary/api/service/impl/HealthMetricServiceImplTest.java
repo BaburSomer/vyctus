@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -34,6 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.api.exception.InvalidValueException;
 import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.diary.api.exception.UnknownUserException;
 import com.vyctus.diary.api.model.HealthMetricDTO;
@@ -220,4 +222,53 @@ class HealthMetricServiceImplTest {
 		verify(repo, never()).deleteById(any());
 	}
 
+	@ParameterizedTest
+	@CsvSource({ ", missing", "0.00, too small", "-70.00, too small", "0.004, too small", "1000.01, too large" })
+	void shouldRejectInsertWithInvalidWeight(BigDecimal weight, String problem) {
+		HealthMetricDTO input = HealthMetricDTO.builder().userOid(userOid).measurementTime(TIME_1).weight(weight).build();
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(InvalidValueException.class)
+				.hasMessage("Invalid weight: the value is " + problem + ", it must be between 0.01 and 1000 kg");
+
+		verify(repo, never()).save(any());
+	}
+
+	@ParameterizedTest
+	@CsvSource({ ", missing", "0, too small", "1.68, too small", "300.01, too large" })
+	void shouldRejectInsertWhenHeightOfUserIsUnusable(BigDecimal height, String problem) {
+		user.setHeight(height);
+		HealthMetricDTO input = HealthMetricDTO.builder().userOid(userOid).measurementTime(TIME_1)
+				.weight(new BigDecimal("72.50")).build();
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(InvalidValueException.class)
+				.hasMessage("Invalid height of the user: the value is " + problem + ", it must be between 50 and 300 cm");
+
+		verify(repo, never()).save(any());
+	}
+
+	@ParameterizedTest
+	@CsvSource({ ", 169.3", "-70.00, 169.3", "70.00, 0" })
+	void shouldRejectUpdateWithInvalidWeightOrHeightAndKeepMetric(BigDecimal weight, BigDecimal height) {
+		user.setHeight(height);
+		HealthMetricDTO input = HealthMetricDTO.builder().measurementTime(TIME_2).weight(weight).version(3).build();
+		when(repo.findById(metric.getOid())).thenReturn(Optional.of(metric));
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+
+		assertThatThrownBy(() -> service.update(metric.getOid(), input)).isInstanceOf(InvalidValueException.class);
+
+		assertThat(metric.getMeasurementTime()).isEqualTo(TIME_1);
+		assertThat(metric.getWeight()).isEqualByComparingTo("72.50");
+		verify(repo, never()).save(any());
+	}
+
+	@Test
+	void shouldThrowUnknownUserExceptionWhenInsertingHealthMetricWithoutUser() {
+		HealthMetricDTO input = HealthMetricDTO.builder().measurementTime(TIME_1).weight(new BigDecimal("72.50")).build();
+
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(UnknownUserException.class);
+
+		verifyNoInteractions(userService, repo);
+	}
 }

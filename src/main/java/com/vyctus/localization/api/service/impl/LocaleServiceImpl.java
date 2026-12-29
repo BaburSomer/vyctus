@@ -47,6 +47,6 @@ public class LocaleServiceImpl implements LocaleService {
 
 	@Override
 	public boolean isValidLocale(String localeId) {
-		return repo.findById(localeId).map(locale -> locale.isActive()).orElse(false);
+		return localeId != null && repo.findById(localeId).map(locale -> locale.isActive()).orElse(false);
 	}
 }

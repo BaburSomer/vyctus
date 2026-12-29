@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -11,6 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.common.validation.ValueRange;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
 import com.vyctus.nutrition.api.exception.MissingNutritionProfileException;
 import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
@@ -30,6 +32,8 @@ public class NutritionCalculationServiceImpl implements NutritionCalculationServ
 
 	private static final MathContext PRECISION = MathContext.DECIMAL64;
 
+	private static final ValueRange AMOUNT = ValueRange.atLeast("0");
+
 	/** Base unit of each unit type whose units carry a to_base_factor. */
 	private static final Map<String, String> BASE_UNITS = Map.of("MASS", "GRAM", "VOLUME", "MILLILITER");
 
@@ -46,11 +50,12 @@ public class NutritionCalculationServiceImpl implements NutritionCalculationServ
 
 	@Override
 	public BigDecimal convert(UUID foodOid, String preparationState, BigDecimal amount, String fromUnit, String toUnit) {
+		Unit from = unit(fromUnit);
+		Unit to   = unit(toUnit);
+		AMOUNT.require("amount", amount);
 		if (fromUnit.equals(toUnit)) {
 			return amount;
 		}
-		Unit from = unit(fromUnit);
-		Unit to   = unit(toUnit);
 		if (from.getUnitType().equals(to.getUnitType()) && from.getToBaseFactor() != null
 				&& to.getToBaseFactor() != null) {
 			return amount.multiply(from.getToBaseFactor()).divide(to.getToBaseFactor(), PRECISION);
@@ -95,7 +100,7 @@ public class NutritionCalculationServiceImpl implements NutritionCalculationServ
 	}
 
 	private Unit unit(String name) {
-		return unitRepo.findById(name).orElseThrow(() -> new InvalidUnitException(name));
+		return Optional.ofNullable(name).flatMap(unitRepo::findById).orElseThrow(() -> new InvalidUnitException(name));
 	}
 
 	/** A food-specific row wins; otherwise the generic factor of a MASS or VOLUME unit; otherwise null. */

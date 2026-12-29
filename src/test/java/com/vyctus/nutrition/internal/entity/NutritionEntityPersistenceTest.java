@@ -291,6 +291,22 @@ class NutritionEntityPersistenceTest {
 		assertThatThrownBy(() -> em.persistAndFlush(state)).isInstanceOf(ConstraintViolationException.class);
 	}
 
+	@Test
+	void shouldRejectReferenceAmountThatWouldBeRoundedToZero() {
+		Food food = newFood("Rice");
+		food.addNutritionProfile(newProfile("RAW", "0.004", "360.00"));
+
+		assertThatThrownBy(() -> em.persistAndFlush(food)).isInstanceOf(ConstraintViolationException.class);
+	}
+
+	@Test
+	void shouldRejectConversionAmountThatWouldBeRoundedToZero() {
+		UUID foodOid = insertFoodWithRawProfile();
+		FoodUnitConversion conversion = newConversion(new FoodUnitConversionId(foodOid, "RAW", "PIECE"), "0.0004");
+
+		assertThatThrownBy(() -> em.persistAndFlush(conversion)).isInstanceOf(ConstraintViolationException.class);
+	}
+
 	private Food newFood(String name) {
 		return Food.builder().name(name).foodCategory("GRAINS_CEREALS").description("Test food").build();
 	}

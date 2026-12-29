@@ -7,6 +7,7 @@
 package com.vyctus.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -14,7 +15,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
@@ -225,5 +228,24 @@ class LocalizationMigrationTest {
 				  AND tc.table_schema = ?
 				  AND tc.table_name = ?
 				""", String.class, schema, table);
+	}
+
+	@Test
+	void shouldLimitTranslationKeyTo50Characters() {
+		Integer length = jdbcTemplate.queryForObject("""
+				SELECT character_maximum_length
+				FROM information_schema.columns
+				WHERE table_schema = 'localization' AND table_name = 'translations' AND column_name = 'key'
+				""", Integer.class);
+
+		assertThat(length).isEqualTo(50);
+	}
+
+	@Test
+	@Transactional
+	void shouldRejectTranslationKeyNotInUpperSnakeCase() {
+		assertThatThrownBy(() -> jdbcTemplate.update(
+				"INSERT INTO localization.translations(key, locale_id, translation) VALUES ('second breakfast', 'en', 'Second')"))
+				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 }

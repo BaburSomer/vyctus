@@ -195,6 +195,19 @@ final class ArchitectureRules {
 				}
 			});
 
+	// R9 DTO equality ---------------------------------------------------------------------------------------------
+
+	/** Lombok's @Data leaves no trace in the bytecode, but its equals does. */
+	static final ArchRule DTOS_COMPARE_BY_VALUE = classes().that().haveSimpleNameEndingWith("DTO")
+			.should(new ArchCondition<JavaClass>("declare equals (Lombok @Data)") {
+				@Override
+				public void check(JavaClass dto, ConditionEvents events) {
+					if (dto.tryGetMethod("equals", Object.class).isEmpty()) {
+						events.add(SimpleConditionEvent.violated(dto, dto.getName() + " does not declare equals"));
+					}
+				}
+			});
+
 	// -------------------------------------------------------------------------------------------------------------
 
 	private static boolean checksVersion(JavaMethod method) {

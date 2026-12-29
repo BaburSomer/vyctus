@@ -49,7 +49,7 @@ class FoodMapperTest {
 		assertThat(dto.getName()).isEqualTo("Rice");
 		assertThat(dto.getAlternateName()).isEqualTo("Pirinç");
 		assertThat(dto.getDescription()).isEqualTo("White rice");
-		assertThat(dto.isEnabled()).isTrue();
+		assertThat(dto.getEnabled()).isTrue();
 		assertThat(dto.getVersion()).isEqualTo(4);
 		assertThat(dto.getNutritionProfiles()).extracting(FoodNutritionProfileDTO::getPrepState).containsExactly("RAW");
 		assertThat(dto.getNutritionProfiles()).extracting(FoodNutritionProfileDTO::getFoodOid).containsExactly(oid);
@@ -81,6 +81,12 @@ class FoodMapperTest {
 
 		assertThat(mapper.toEntity(dto).getNutritionProfiles()).isEmpty();
 		assertThat(dto.getNutritionProfiles()).isEmpty();
+	}
+
+	@Test
+	void shouldMapEnabledStateOfDtoAndEnableFoodWithoutOne() {
+		assertThat(mapper.toEntity(FoodDTO.builder().name("Apple").build()).isEnabled()).isTrue();
+		assertThat(mapper.toEntity(FoodDTO.builder().name("Apple").enabled(false).build()).isEnabled()).isFalse();
 	}
 
 	@Test

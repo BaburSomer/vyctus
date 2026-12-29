@@ -3,16 +3,23 @@ package com.vyctus.nutrition.api.service.impl;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.common.api.exception.InvalidValueException;
+import com.vyctus.common.validation.ValueRange;
 import com.vyctus.common.version.VersionCheck;
+import com.vyctus.nutrition.api.exception.DuplicateNutritionProfileException;
+import com.vyctus.nutrition.api.exception.DuplicateUnitConversionException;
 import com.vyctus.nutrition.api.exception.InvalidFoodCategoryException;
 import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
@@ -35,6 +42,13 @@ import com.vyctus.nutrition.internal.repository.FoodUnitConversionRepository;
 @Service
 @Transactional(readOnly = true)
 public class FoodServiceImpl implements FoodService {
+
+	private static final ValueRange REFERENCE_AMOUNT  = ValueRange.between("0.01", "9999.99");
+	private static final ValueRange NUTRIENT          = ValueRange.between("0", "9999.99");
+	private static final ValueRange CONVERSION_AMOUNT = ValueRange.between("0.001", "9999999.999");
+
+	/** A list, because contains of an immutable set does not accept null. */
+	private static final List<String> CONVERSION_BASE_UNITS = Arrays.asList("GRAM", "MILLILITER");
 
 	private final FoodRepository               repo;
 	private final FoodUnitConversionRepository conversionRepo;
@@ -101,7 +115,9 @@ public class FoodServiceImpl implements FoodService {
 		food.setName(dto.getName());
 		food.setAlternateName(dto.getAlternateName());
 		food.setDescription(dto.getDescription());
-		food.setEnabled(dto.isEnabled());
+		if (dto.getEnabled() != null) {
+			food.setEnabled(dto.getEnabled());
+		}
 		// Changes the row of the food itself, so that its version is raised also when only profiles or conversions changed.
 		food.setUpdated(Timestamp.from(Instant.now()));
 		// The food goes first: a conflict must be found by its version, not by a constraint of the profiles.
@@ -139,6 +155,9 @@ public class FoodServiceImpl implements FoodService {
 		if (dto.getDescription() != null) {
 			food.setDescription(dto.getDescription());
 		}
+		if (dto.getEnabled() != null) {
+			food.setEnabled(dto.getEnabled());
+		}
 		return Optional.of(toDto(repo.saveAndFlush(food)));
 	}
 
@@ -155,12 +174,61 @@ public class FoodServiceImpl implements FoodService {
 
 	private void validate(FoodDTO dto) {
 		validateFoodCategory(dto.getFoodCategory());
-		for (FoodNutritionProfileDTO profile : dto.getNutritionProfiles()) {
-			if (!preparationStateService.isValidPreparationState(profile.getPrepState())) {
-				throw new InvalidPreparationStateException(profile.getPrepState());
+		requireEntries("nutritionProfiles", dto.getNutritionProfiles(), "nutrition profile");
+		Set<String> prepStates = new HashSet<>();
+		for (int i = 0; i < dto.getNutritionProfiles().size(); i++) {
+			FoodNutritionProfileDTO profile = dto.getNutritionProfiles().get(i);
+			validateProfile("nutritionProfiles[" + i + "]", profile);
+			if (!prepStates.add(profile.getPrepState())) {
+				throw new DuplicateNutritionProfileException(profile.getPrepState());
 			}
-			validateUnit(profile.getRefUnit());
-			profile.getUnitConversions().forEach(conversion -> validateUnit(conversion.getUnit()));
+		}
+	}
+
+	private void validateProfile(String field, FoodNutritionProfileDTO profile) {
+		if (!preparationStateService.isValidPreparationState(profile.getPrepState())) {
+			throw new InvalidPreparationStateException(profile.getPrepState());
+		}
+		validateUnit(profile.getRefUnit());
+		REFERENCE_AMOUNT.require(field + ".refAmount", profile.getRefAmount());
+		NUTRIENT.require(field + ".calories", profile.getCalories());
+		NUTRIENT.requireIfPresent(field + ".proteins", profile.getProteins());
+		NUTRIENT.requireIfPresent(field + ".carbs", profile.getCarbs());
+		NUTRIENT.requireIfPresent(field + ".fat", profile.getFat());
+		NUTRIENT.requireIfPresent(field + ".fiber", profile.getFiber());
+
+		requireEntries(field + ".unitConversions", profile.getUnitConversions(), "unit conversion");
+		Set<String> units = new HashSet<>();
+		for (int i = 0; i < profile.getUnitConversions().size(); i++) {
+			FoodUnitConversionDTO conversion = profile.getUnitConversions().get(i);
+			validateConversion(field + ".unitConversions[" + i + "]", conversion);
+			if (!units.add(conversion.getUnit())) {
+				throw new DuplicateUnitConversionException(profile.getPrepState(), conversion.getUnit());
+			}
+		}
+	}
+
+	private void validateConversion(String field, FoodUnitConversionDTO conversion) {
+		validateUnit(conversion.getUnit());
+		if (!CONVERSION_BASE_UNITS.contains(conversion.getBaseUnit())) {
+			throw new InvalidUnitException(conversion.getBaseUnit(), field + ".baseUnit must be GRAM or MILLILITER");
+		}
+		if (conversion.getUnit().equals(conversion.getBaseUnit())) {
+			throw new InvalidUnitException(conversion.getUnit(),
+					field + ".baseUnit must differ from the unit of the conversion");
+		}
+		CONVERSION_AMOUNT.require(field + ".amount", conversion.getAmount());
+	}
+
+	private static void requireEntries(String field, List<?> list, String entry) {
+		if (list == null) {
+			throw new InvalidValueException(field, "the list is missing, use an empty list for none");
+		}
+		for (int i = 0; i < list.size(); i++) {
+			if (list.get(i) == null) {
+				throw new InvalidValueException(field + "[" + i + "]",
+						"the entry is missing, every entry of the list must be a " + entry);
+			}
 		}
 	}
 
