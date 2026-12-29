@@ -6,6 +6,7 @@
  */
 package com.vyctus.auth.api.service.impl;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -206,32 +207,32 @@ public class UserServiceImpl implements UserService {
 		}).orElse(false);
 	}
 
-	/** The trimmed e-mail; it must not belong to a user other than the given one (null for a new user). */
+	/** The normalized e-mail; it must not belong to a user other than the given one (null for a new user). */
 	private String checkEmail(String email, UUID userOid) {
 		if (isBlank(email)) {
 			throw new MissingEmailException();
 		}
-		String trimmed = email.strip();
-		if (belongsToOther(repo.findOidByEmail(trimmed), userOid)) {
+		String normalized = normalize(email);
+		if (belongsToOther(repo.findOidByEmail(normalized), userOid)) {
 			throw new EmailAlreadyUsedException();
 		}
-		return trimmed;
+		return normalized;
 	}
 
 	/** The given user name, else the stored one, else a free one generated from first and last name. */
 	private String chooseUsername(String given, String stored, String firstName, String lastName, UUID userOid) {
 		if (!isBlank(given)) {
-			String trimmed = given.strip();
-			if (belongsToOther(repo.findOidByUsername(trimmed), userOid)) {
-				throw new UsernameAlreadyUsedException(trimmed);
+			String normalized = normalize(given);
+			if (belongsToOther(repo.findOidByUsername(normalized), userOid)) {
+				throw new UsernameAlreadyUsedException(normalized);
 			}
-			return trimmed;
+			return normalized;
 		}
 		if (stored != null) {
 			return stored;
 		}
 
-		String base = toPascalCase(firstName) + toPascalCase(lastName);
+		String base = normalize(toPascalCase(firstName) + toPascalCase(lastName));
 		if (base.isEmpty()) {
 			base = FALLBACK_USERNAME;
 		}
@@ -255,6 +256,11 @@ public class UserServiceImpl implements UserService {
 				.map(word -> Character.toString(Character.toTitleCase(word.codePointAt(0)))
 						+ word.substring(word.offsetByCodePoints(0, 1)))
 				.collect(Collectors.joining());
+	}
+
+	/** Trimmed and in composed form (NFC), so that two texts that look the same are the same. */
+	private static String normalize(String text) {
+		return Normalizer.normalize(text.strip(), Normalizer.Form.NFC);
 	}
 
 	private static boolean isBlank(String text) {
