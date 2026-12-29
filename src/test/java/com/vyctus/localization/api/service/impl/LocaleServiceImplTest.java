@@ -160,4 +160,11 @@ class LocaleServiceImplTest {
 
 		verify(repo).findById("xx");
 	}
+
+	@Test
+	void shouldReturnFalseWhenLocaleIdIsNullWithoutRepositoryCall() {
+		assertThat(service.isValidLocale(null)).isFalse();
+
+		verifyNoInteractions(repo);
+	}
 }
