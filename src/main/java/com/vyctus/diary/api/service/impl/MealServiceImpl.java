@@ -40,6 +40,7 @@ import com.vyctus.diary.api.service.MealService;
 import com.vyctus.diary.api.service.MealTypeService;
 import com.vyctus.diary.internal.entity.Meal;
 import com.vyctus.diary.internal.entity.MealItem;
+import com.vyctus.diary.internal.entity.MealType;
 import com.vyctus.diary.internal.mapper.MealItemMapper;
 import com.vyctus.diary.internal.mapper.MealMapper;
 import com.vyctus.diary.internal.repository.MealRepository;
@@ -53,6 +54,8 @@ public class MealServiceImpl implements MealService {
 
 	private static final ValueRange AMOUNT   = ValueRange.between("0.01", "9999.99");
 	private static final ValueRange CALORIES = ValueRange.between("0", "9999.99");
+
+	private static final int UNIT_MAX_LENGTH = 50;
 
 	private final MealRepository  repo;
 	private final MealMapper      mapper;
@@ -296,11 +299,20 @@ public class MealServiceImpl implements MealService {
 		}
 	}
 
+	/** Only the i18n key rule; whether the unit exists is checked with #43. */
+	private static void requireUnitKey(String field, String unit) {
+		if (unit == null || unit.length() > UNIT_MAX_LENGTH || !unit.matches(MealType.I18N_KEY_PATTERN)) {
+			throw new InvalidValueException(field, "it must be a unit key in UPPER_SNAKE_CASE with 1 to " + UNIT_MAX_LENGTH
+					+ " characters, e.g. GRAM");
+		}
+	}
+
 	/** Checks the written items and their total. An error names the position of the item in the list of the DTO. */
 	private static void requireValues(List<MealItemDTO> items, List<MealItemDTO> written) {
 		for (int i = 0; i < items.size(); i++) {
 			MealItemDTO item = items.get(i);
 			if (written.stream().anyMatch(other -> other == item)) {
+				requireUnitKey("mealItems[" + i + "].unit", item.getUnit());
 				AMOUNT.require("mealItems[" + i + "].amount", item.getAmount());
 				CALORIES.require("mealItems[" + i + "].calories", item.getCalories());
 			}
