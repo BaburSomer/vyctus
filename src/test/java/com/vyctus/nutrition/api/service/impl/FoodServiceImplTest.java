@@ -21,11 +21,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
@@ -34,7 +39,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.vyctus.common.api.exception.InvalidValueException;
 import com.vyctus.common.api.exception.StaleVersionException;
+import com.vyctus.nutrition.api.exception.DuplicateNutritionProfileException;
+import com.vyctus.nutrition.api.exception.DuplicateUnitConversionException;
 import com.vyctus.nutrition.api.exception.InvalidFoodCategoryException;
 import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
@@ -344,6 +352,145 @@ class FoodServiceImplTest {
 		assertThat(stored.getName()).isEqualTo("Rice");
 		verify(repo, never()).saveAndFlush(any());
 		verifyNoInteractions(conversionRepo, foodCategoryService);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ ", missing", "0.004, too small", "-1, too small", "10000, too large" })
+	void shouldRejectInsertAndUpdateWithInvalidReferenceAmount(BigDecimal amount, String problem) {
+		FoodDTO dto = riceDto("RAW", "BOILED");
+		dto.getNutritionProfiles().get(1).setRefAmount(amount);
+
+		assertInsertAndUpdateAreRejected(dto, InvalidValueException.class, "Invalid nutritionProfiles[1].refAmount: the value is "
+				+ problem + ", it must be between 0.01 and 9999.99");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithoutCalories() {
+		FoodDTO dto = riceDto("RAW");
+		dto.getNutritionProfiles().get(0).setCalories(null);
+
+		assertInsertAndUpdateAreRejected(dto, InvalidValueException.class,
+				"Invalid nutritionProfiles[0].calories: the value is missing, it must be between 0 and 9999.99");
+	}
+
+	static Stream<Arguments> nutrients() {
+		return Stream.of(
+				nutrient("calories", FoodNutritionProfileDTO::setCalories),
+				nutrient("proteins", FoodNutritionProfileDTO::setProteins),
+				nutrient("carbs", FoodNutritionProfileDTO::setCarbs),
+				nutrient("fat", FoodNutritionProfileDTO::setFat),
+				nutrient("fiber", FoodNutritionProfileDTO::setFiber));
+	}
+
+	private static Arguments nutrient(String field, BiConsumer<FoodNutritionProfileDTO, BigDecimal> setter) {
+		return Arguments.of(field, setter);
+	}
+
+	@ParameterizedTest
+	@MethodSource("nutrients")
+	void shouldRejectInsertAndUpdateWithNegativeNutrient(String field,
+			BiConsumer<FoodNutritionProfileDTO, BigDecimal> setter) {
+		FoodDTO dto = riceDto("RAW");
+		setter.accept(dto.getNutritionProfiles().get(0), new BigDecimal("-0.01"));
+
+		assertInsertAndUpdateAreRejected(dto, InvalidValueException.class, "Invalid nutritionProfiles[0]." + field
+				+ ": the value is too small, it must be between 0 and 9999.99");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ ", missing", "0.0004, too small", "10000000, too large" })
+	void shouldRejectInsertAndUpdateWithInvalidConversionAmount(BigDecimal amount, String problem) {
+		FoodDTO dto = riceDto("RAW");
+		dto.getNutritionProfiles().get(0).getUnitConversions().get(0).setAmount(amount);
+
+		assertInsertAndUpdateAreRejected(dto, InvalidValueException.class,
+				"Invalid nutritionProfiles[0].unitConversions[0].amount: the value is " + problem
+						+ ", it must be between 0.001 and 9999999.999");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = { "KILOGRAM", "gram" })
+	void shouldRejectInsertAndUpdateWithInvalidBaseUnit(String baseUnit) {
+		FoodDTO dto = riceDto("RAW");
+		dto.getNutritionProfiles().get(0).getUnitConversions().get(0).setBaseUnit(baseUnit);
+
+		assertInsertAndUpdateAreRejected(dto, InvalidUnitException.class,
+				"Invalid unit: " + baseUnit + ", the base unit of a conversion must be GRAM or MILLILITER");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithConversionIntoSameUnit() {
+		FoodDTO dto = riceDto("RAW");
+		dto.getNutritionProfiles().get(0).getUnitConversions().get(0).setUnit("GRAM");
+
+		assertInsertAndUpdateAreRejected(dto, InvalidUnitException.class,
+				"Invalid unit: GRAM, a conversion needs a base unit other than its own unit");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithRepeatedPreparationState() {
+		assertInsertAndUpdateAreRejected(riceDto("RAW", "BOILED", "RAW"), DuplicateNutritionProfileException.class,
+				"Duplicate nutrition profile: the preparation state RAW is used more than once, "
+						+ "a food has at most one profile per preparation state");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithRepeatedConversionUnit() {
+		FoodDTO dto = riceDto("RAW");
+		List<FoodUnitConversionDTO> conversions = dto.getNutritionProfiles().get(0).getUnitConversions();
+		conversions.add(FoodUnitConversionDTO.builder().unit("WATER_GLASS").amount(new BigDecimal("190.000"))
+				.baseUnit("GRAM").build());
+
+		assertInsertAndUpdateAreRejected(dto, DuplicateUnitConversionException.class,
+				"Duplicate unit conversion: the unit WATER_GLASS is used more than once in the profile RAW, "
+						+ "a profile has at most one conversion per unit");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithoutProfileList() {
+		FoodDTO dto = riceDto("RAW");
+		dto.setNutritionProfiles(null);
+
+		assertInsertAndUpdateAreRejected(dto, InvalidValueException.class,
+				"Invalid nutritionProfiles: the list is missing, use an empty list for none");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithoutConversionList() {
+		FoodDTO dto = riceDto("RAW");
+		dto.getNutritionProfiles().get(0).setUnitConversions(null);
+
+		assertInsertAndUpdateAreRejected(dto, InvalidValueException.class,
+				"Invalid nutritionProfiles[0].unitConversions: the list is missing, use an empty list for none");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithMissingListEntry() {
+		FoodDTO withoutProfile = riceDto("RAW");
+		withoutProfile.getNutritionProfiles().add(null);
+		FoodDTO withoutConversion = riceDto("RAW");
+		withoutConversion.getNutritionProfiles().get(0).getUnitConversions().add(null);
+
+		assertInsertAndUpdateAreRejected(withoutProfile, InvalidValueException.class,
+				"Invalid nutritionProfiles[1]: the entry is missing");
+		assertInsertAndUpdateAreRejected(withoutConversion, InvalidValueException.class,
+				"Invalid nutritionProfiles[0].unitConversions[1]: the entry is missing");
+	}
+
+	private void assertInsertAndUpdateAreRejected(FoodDTO dto, Class<? extends Exception> type, String message) {
+		givenValidReferenceData();
+		Food stored = storedRice();
+		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(stored));
+		dto.setName("White rice");
+
+		assertThatThrownBy(() -> service.insert(dto)).isInstanceOf(type).hasMessage(message);
+		assertThatThrownBy(() -> service.update(FOOD_OID, dto)).isInstanceOf(type).hasMessage(message);
+
+		assertThat(stored.getName()).isEqualTo("Rice");
+		verify(repo, never()).saveAndFlush(any());
+		verify(repo, never()).flush();
+		verifyNoInteractions(conversionRepo);
 	}
 
 	private void givenValidReferenceData() {
