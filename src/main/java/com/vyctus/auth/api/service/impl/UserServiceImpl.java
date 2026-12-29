@@ -38,6 +38,9 @@ import com.vyctus.auth.internal.repository.UserRepository;
 import com.vyctus.auth.internal.repository.UserRoleRepository;
 import com.vyctus.common.version.VersionCheck;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 @Transactional
 public class UserServiceImpl implements UserService {
@@ -101,7 +104,9 @@ public class UserServiceImpl implements UserService {
 		user.setEmail(checkEmail(dto.getEmail(), null));
 		user.setUsername(chooseUsername(dto.getUsername(), null, dto.getFirstName(), dto.getLastName(), null));
 
-		return this.mapper.toDto(this.repo.save(user));
+		User saved = this.repo.save(user);
+		log.info("User {} inserted", user.getOid());
+		return this.mapper.toDto(saved);
 	}
 
 	@Override
@@ -122,6 +127,7 @@ public class UserServiceImpl implements UserService {
 
 			User updated = repo.save(user);
 			repo.flush(); // raises the version before it is mapped
+			log.info("User {} updated", oid);
 
 			return mapper.toDto(updated);
 		});
@@ -139,6 +145,7 @@ public class UserServiceImpl implements UserService {
 		userPreferenceRepo.deleteByUserOid(oid);
 		this.repo.deleteById(oid);
 		eventPublisher.publishEvent(new UserDeletedEvent(oid));
+		log.info("User {} deleted", oid);
 		return true;
 	}
 
@@ -169,6 +176,7 @@ public class UserServiceImpl implements UserService {
 
 			User updated = repo.save(user);
 			repo.flush(); // raises the version before it is mapped
+			log.info("User {} patched", oid);
 
 			return mapper.toDto(updated);
 		});
@@ -191,6 +199,7 @@ public class UserServiceImpl implements UserService {
 		if (Hibernate.isInitialized(role.getUserRoles())) {
 			role.getUserRoles().add(userRole);
 		}
+		log.info("Role {} assigned to user {}", roleOid, userOid);
 		return true;
 	}
 
@@ -203,6 +212,7 @@ public class UserServiceImpl implements UserService {
 			user.getUserRoles().remove(userRole);
 			removeFromLoadedRole(role, userRole);
 			userRoleRepo.delete(userRole);
+			log.info("Role {} removed from user {}", roleOid, userOid);
 			return true;
 		}).orElse(false);
 	}
