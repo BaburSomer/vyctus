@@ -37,9 +37,9 @@ Run on 2026-12-29 with a throwaway test (not committed): real services, PostgreS
   name of the field and the violated rule. The message does not contain the value: weight and height are personal data.
   Unknown references keep their own exceptions (`UnknownUserException`, `InvalidLocaleException`, `InvalidUnitException`).
   New: `nutrition.api.exception.DuplicateNutritionProfileException` and `DuplicateUnitConversionException`.
-- **`com.vyctus.common.validation.ValueCheck.requireBetween(field, value, min, max)`**: static helper; null, too small
-  and too large throw `InvalidValueException`. The minimum of a positive value is the smallest one its column can store
-  (0.01, for conversions 0.001), so that nothing is rounded to 0.
+- **`com.vyctus.common.validation.ValueRange`**: the allowed range of a value with an optional unit;
+  `require(field, value)` rejects null, too small and too large, `requireIfPresent` accepts null. The minimum of a
+  positive value is the smallest one its column can store (0.01, for conversions 0.001), so that nothing is rounded to 0.
 - **Diary**: null user oid -> `UnknownUserException`; weight, height, item amount, item calories and the meal total are
   checked (D2) before anything is changed or saved. In `MealService.update` only the items that are written are checked,
   after the rules of #69 (repeated, unknown, no item left), which stay as they are.
@@ -48,7 +48,7 @@ Run on 2026-12-29 with a throwaway test (not committed): real services, PostgreS
   amount. Disabled units can still be converted, because stored foods may use them.
 - **Localization**: `isValidLocale(null)` returns false, so auth throws its `InvalidLocaleException`.
 - **Migrations**, one per schema: V34 `translations.key` varchar(50) with the key rule (D5); V35 CHECKs for `meal_items`
-  (amount > 0, calories >= 0, unit key rule), `meals.total_calories >= 0` and `health_metrics` (weight > 0, bmi > 0);
+  (amount > 0, calories >= 0, unit key rule), `meals.total_calories >= 0` and `health_metrics` (weight > 0, bmi >= 0, because the BMI of a very small weight is rounded to 0.00);
   V36 `food_nutrition_profiles.reference_amount > 0`. They change no data: an existing row that breaks a rule stops the
   migration, as in V31. The seed data has no such row.
 - **Entities**: matching `@DecimalMin`, `@Size` and `@Pattern`.
@@ -63,9 +63,11 @@ Not in this issue:
   breaks the key rule is stopped by bean validation.
 - the height in `UserService`: the seeded administrator has height 0 and must stay editable.
 
-## Decisions (open)
+## Decisions (accepted 2026-12-29, all as recommended)
 - **D1** Exception for a value out of range or missing:
-  a) one shared `InvalidValueException` in `common` with the field name (recommended);
+  a) one shared `InvalidValueException` in `common` with the field name (recommended).
+  Owner's addition: the message must contain the full explanation: the field, what is wrong and what is allowed, e.g.
+  `Invalid weight: the value is too small, it must be between 0.01 and 1000 kg`;
   b) an own exception per case (`InvalidWeightException`, `InvalidAmountException`, ...), about seven classes.
 - **D2** Limits:
   a) weight 0.01-1000 kg, height for the BMI 50-300 cm, item amount 0.01-9999.99, calories 0-9999.99 per item and per
@@ -93,7 +95,7 @@ Not in this issue:
   b) Keep them; then findings 26, 27 and 33 stay open.
 
 ## Test classes
-- `common/validation/ValueCheckTest`: null, below, at and above both limits; message without the value
+- `common/validation/ValueRangeTest`: null, below, at and above both limits; full message without the value
 - `HealthMetricServiceImplTest`: invalid weight and invalid height on insert and update (parameterized), null user oid;
   nothing saved
 - `MealServiceImplTest`: invalid amount and calories, null item, total too large on insert and update; null user oid; an
@@ -108,7 +110,7 @@ Not in this issue:
 - `DiaryServiceRoundTripTest`, `NutritionServiceRoundTripTest`: smallest accepted values survive a round trip
 
 ## Steps (each RED and GREEN a separate commit)
-1. `RED/GREEN test condition for COMMON value check - #73`
+1. `RED/GREEN test condition for COMMON value range - #73`
 2. `RED/GREEN test condition for LOCALIZATION null locale id - #73` (21)
 3. `RED/GREEN test condition for LOCALIZATION translation key rule - #73` (34): V34, entity
 4. `RED/GREEN test condition for DIARY constraints of amounts and units - #73` (15, 33): V35, entities
