@@ -6,8 +6,10 @@
  */
 package com.vyctus.diary.internal.listener;
 
+import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.util.UUID;
 
@@ -40,12 +42,25 @@ class UserDeletedListenerTest {
 	@ExtendWith(OutputCaptureExtension.class)
 	void shouldDeleteAndLogDiaryDataOfDeletedUser(CapturedOutput output) {
 		UUID userOid = UUID.randomUUID();
+		when(mealRepo.deleteByUserOid(userOid)).thenReturn(3);
+		when(healthMetricRepo.deleteByUserOid(userOid)).thenReturn(0);
 
 		listener.onUserDeleted(new UserDeletedEvent(userOid));
 
-		verify(mealRepo).deleteByUserOid(userOid);
-		verify(healthMetricRepo).deleteByUserOid(userOid);
 		assertOnlyLogged(output, UserDeletedListener.class, LogLevel.INFO,
-				"Meals and health metrics of user " + userOid + " deleted");
+				"3 meals and 0 health metrics of user " + userOid + " deleted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogWhenDeletedUserHasNoDiaryData(CapturedOutput output) {
+		UUID userOid = UUID.randomUUID();
+		when(mealRepo.deleteByUserOid(userOid)).thenReturn(0);
+		when(healthMetricRepo.deleteByUserOid(userOid)).thenReturn(0);
+
+		listener.onUserDeleted(new UserDeletedEvent(userOid));
+
+		verify(healthMetricRepo).deleteByUserOid(userOid);
+		assertNothingLogged(output, UserDeletedListener.class);
 	}
 }

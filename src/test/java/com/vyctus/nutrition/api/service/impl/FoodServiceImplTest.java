@@ -6,6 +6,7 @@
  */
 package com.vyctus.nutrition.api.service.impl;
 
+import static org.mockito.Mockito.doThrow;
 import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
 import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,6 +43,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.vyctus.common.api.exception.InvalidValueException;
@@ -628,6 +630,31 @@ class FoodServiceImplTest {
 		service.patchByOid(FOOD_OID, riceDto("RAW"));
 		service.disableByOid(FOOD_OID);
 		assertThatThrownBy(() -> service.insert(riceDto("RAW"))).isInstanceOf(InvalidFoodCategoryException.class);
+
+		assertNothingLogged(output, FoodServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNeitherSaveNorLogWhenFoodIsAlreadyDisabled(CapturedOutput output) {
+		Food stored = storedRice();
+		stored.setEnabled(false);
+		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(stored));
+
+		assertThat(service.disableByOid(FOOD_OID)).isTrue();
+		verify(repo, never()).saveAndFlush(any());
+
+		assertNothingLogged(output, FoodServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogInsertedFoodWhenFlushOfConversionsFails(CapturedOutput output) {
+		givenValidReferenceData();
+		when(repo.saveAndFlush(any(Food.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		doThrow(new DataIntegrityViolationException("Test")).when(conversionRepo).flush();
+
+		assertThatThrownBy(() -> service.insert(riceDto("RAW"))).isInstanceOf(DataIntegrityViolationException.class);
 
 		assertNothingLogged(output, FoodServiceImpl.class);
 	}
