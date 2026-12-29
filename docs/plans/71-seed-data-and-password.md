@@ -24,7 +24,9 @@ What the trial showed:
 - The tests need no password property; Testcontainers supplies its own.
 
 ## Proposed design
-- **Date style** (D1): `spring.flyway.init-sqls=SET datestyle TO DMY`. Only the migrations contain date literals; the
+- **Date style** (D1): the Flyway callback `db/migration/beforeEachMigrate.sql` with `SET LOCAL datestyle TO DMY`, valid
+  only inside the transaction of a migration. Step 1 used `spring.flyway.init-sqls`; the automated review found that
+  Flyway borrows its connections from the pool and the setting stayed on them (step 6). Only the migrations contain date literals; the
   application binds dates as parameters. The test container keeps the PostgreSQL default, so that every test run proves
   the start on a normal database; `init-test-db.sql` goes.
 - **V30__fix_seed_user_heights.sql**: heights above 0 and below 3 are metres: multiply by 100.
@@ -77,8 +79,10 @@ What the trial showed:
 4. `RED/GREEN test condition for LOCALIZATION seed typos - #71` (finding 36)
 5. `RED/GREEN test condition for CONFIG database password - #71` (finding 19, D4). The last GREEN commit carries
    `- closes #71` and the README section.
+6. `RED/GREEN test condition for CONFIG date style after migrations - #71` (automated review, run 1):
+   `MigrationDateStyleTest` migrates an empty database over one connection, which must keep its own date style.
 
-Manual check after step 5: start the application on an empty PostgreSQL with default settings, with and without the
+Manual check at the end: start the application on an empty PostgreSQL with default settings, with and without the
 environment variable.
 
 Replacing the seed users is issue #78; new tests here do not depend on their names.
