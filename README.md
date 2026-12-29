@@ -87,6 +87,12 @@ The password is not in the repository. Set it in the environment variable `SPRIN
 Without the variable the start fails with "no password was provided". The tests do not need it: Testcontainers starts
 its own database.
 
+### Log Output
+
+By default the application logs executed changes, warnings and errors. The Spring profile `dev` adds the details for
+development: entering and exiting of service, controller and listener methods, the SQL statements and Flyway.
+Set the environment variable `SPRING_PROFILES_ACTIVE=dev` in the same place as the password.
+
 ## Test Coverage
 
 Coverage is measured with JaCoCo on every test run.
