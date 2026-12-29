@@ -124,6 +124,17 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   constraint in the migration, because reference data is loaded by Flyway and
   does not pass through the services.
 
+## Input validation
+- A service checks its input before it changes or saves anything and throws an api exception (GitHub issue #73).
+  Numbers: `ValueRange` (com.vyctus.common.validation); missing or out of range -> `InvalidValueException`
+  (common.api.exception). An unknown reference, null included, keeps its own exception (UnknownUserException,
+  InvalidUnitException, ...).
+- The message explains everything: the field, what is wrong and what is allowed, e.g. "Invalid weight: the value is too
+  small, it must be between 0.01 and 1000 kg". It never contains personal values such as weight or height.
+- The smallest accepted positive value is the smallest one the column can store, so that nothing is rounded to 0.
+  The entity (@DecimalMin) and a CHECK in the migration enforce the lower limit again.
+- A null list in an `update` is never treated as "delete all".
+
 ## Audit fields
 - Entities with created_by / updated_by implement com.vyctus.common.audit.Auditable and
   carry @EntityListeners(AuditFieldsListener.class) (GitHub issue #54).
@@ -162,7 +173,7 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   (other modules only through their api packages), common depends on no module, no cycles between modules,
   api services expose no internal type, placement of entities/repositories/mappers/DTOs/exceptions/events,
   @Service + @Transactional on service impls, @Mapper(componentModel = "spring"), @Query on
-  list/find/retrieve repository methods, VersionCheck in update/patchByOid of service impls,
+  list/find/retrieve repository methods, equals in every DTO (@Data), VersionCheck in update/patchByOid of service impls,
   @EventListener only in internal.listener and in the transaction of the publisher.
 - ArchitectureTest applies them to the production classes; ArchitectureRulesTest proves each rule against
   fixture classes in src/test/java/archfixture (outside com.vyctus, so no Spring or JPA scan sees them).

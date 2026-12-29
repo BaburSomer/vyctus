@@ -43,7 +43,10 @@ public interface MealService {
 	 */
 	Optional<MealDTO> update(UUID oid, MealDTO dto);
 
-	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
+	/**
+	 * Changes only the non-null fields of the meal itself; mealItems, totalCalories and userOid of the DTO are ignored.
+	 * Items change through update. The DTO must carry the current version, otherwise a StaleVersionException is thrown.
+	 */
 	Optional<MealDTO> patchByOid(UUID oid, MealDTO dto);
 
 	Boolean deleteByOid(UUID oid);
