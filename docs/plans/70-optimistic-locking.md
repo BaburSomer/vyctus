@@ -70,15 +70,16 @@ Not in this issue: `deleteByOid(oid)` and `disableByOid(oid)` carry no version a
 Unit
 - `common/version/VersionCheckTest`: shouldAcceptCurrentVersion, shouldThrowStaleVersionExceptionWhenVersionIsOutdated,
   shouldThrowStaleVersionExceptionWhenVersionIsMissing (message and getters)
-- the six `*ServiceImplTest` classes: shouldRejectUpdate/PatchWithOutdatedVersion, shouldRejectUpdate/PatchWithoutVersion
-  (nothing is changed or saved); existing inputs get a version (D4)
+- the six `*ServiceImplTest` classes: shouldRejectUpdate/PatchWhenVersionIsMissingOrNotCurrent
+  (parameterized: no version, a lower one, a higher one; nothing is changed or saved); existing inputs get a version (D4)
 - `UserMapperTest`: shouldMapVersionOfRoleNotOfUserRole; the comment that excluded the version goes
 
 Integration (`AuthServiceRoundTripTest`, `DiaryServiceRoundTripTest`, `NutritionServiceRoundTripTest`)
 - per service: shouldReturnStoredVersionAfterUpdate / ...AfterPatch; the returned DTO can be updated again at once
 - per service: shouldRejectUpdateFromOutdatedCopy; the newer values are kept
-- meal: shouldKeepItemAddedByOtherClientWhenUpdateIsOutdated, shouldRaiseMealVersionWhenOnlyItemChanges
-- food: shouldRaiseFoodVersionWhenOnlyConversionChanges, shouldRaiseFoodVersionWhenOnlyProfileChanges
+- meal: shouldKeepItemAddedByOtherClientWhenUpdateIsOutdated, shouldRaiseMealVersionOnceWhenOnlyItemChanges
+- food: shouldRaiseFoodVersionOnceWhenOnlyConversionChanges,
+  shouldRaiseFoodVersionOnceWhenOnlyProfileChanges
 
 `auth/api/service/ConcurrentUpdateTest` (not transactional, two real transactions, removes its own data)
 - shouldRejectSecondOfTwoSimultaneousUpdates: an `OptimisticLockingFailureException`, the first change is kept

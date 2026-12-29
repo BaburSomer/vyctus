@@ -1,5 +1,7 @@
 package com.vyctus.nutrition.api.service.impl;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.common.version.VersionCheck;
 import com.vyctus.nutrition.api.exception.InvalidFoodCategoryException;
 import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
@@ -90,8 +93,9 @@ public class FoodServiceImpl implements FoodService {
 		if (found.isEmpty()) {
 			return Optional.empty();
 		}
-		validate(dto);
 		Food food = found.get();
+		VersionCheck.requireCurrent(oid, dto.getVersion(), food.getVersion());
+		validate(dto);
 
 		// Conversions reference the profiles: remove them first, so that dropped profiles can be deleted.
 		conversionRepo.deleteAll(conversionRepo.retrieveConversionsForFood(oid));
@@ -103,6 +107,8 @@ public class FoodServiceImpl implements FoodService {
 		food.setDescription(dto.getDescription());
 		food.setEnabled(dto.isEnabled());
 		mergeProfiles(food, dto.getNutritionProfiles());
+		// Changes the row of the food itself, so that its version is raised also when only profiles or conversions changed.
+		food.setUpdated(Timestamp.from(Instant.now()));
 
 		Food saved = repo.saveAndFlush(food);
 		saveConversions(oid, dto);
@@ -117,6 +123,7 @@ public class FoodServiceImpl implements FoodService {
 			return Optional.empty();
 		}
 		Food food = found.get();
+		VersionCheck.requireCurrent(oid, dto.getVersion(), food.getVersion());
 		if (dto.getFoodCategory() != null) {
 			validateFoodCategory(dto.getFoodCategory());
 			food.setFoodCategory(dto.getFoodCategory());
