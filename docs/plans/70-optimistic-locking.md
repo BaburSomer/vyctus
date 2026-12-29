@@ -47,7 +47,7 @@ exception. CLAUDE.md gets a short section "Optimistic locking" for later service
 Not in this issue: `deleteByOid(oid)` and `disableByOid(oid)` carry no version and stay unchecked; `updated_by`
 (finding 20).
 
-## Decisions (open)
+## Decisions (accepted 2026-12-29, all as recommended)
 - **D1** The DTO of an `update` or `patchByOid` has no version:
   a) reject it like an outdated one (recommended); otherwise a client that forgets the version silently overwrites
   changes again;
