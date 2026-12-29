@@ -153,17 +153,23 @@ final class ArchitectureRules {
 
 	// R7 optimistic locking ---------------------------------------------------------------------------------------
 
+	/**
+	 * javac names a lambda after its method (lambda$update$0), so ArchUnit counts its calls for that method. The Eclipse
+	 * compiler names it lambda$0: there the rule counts the lambdas of the class that check the version. Maven and CI use
+	 * javac.
+	 */
+	private static final String ECLIPSE_LAMBDA = "lambda\\$\\d+";
+
+	private static final String SERVICE_CHANGES = "update|patchByOid";
+
 	/** Every update and patchByOid of a service implementation checks the version of the DTO. */
 	static final ArchRule SERVICE_CHANGES_CHECK_VERSION = methods().that().arePublic()
 			.and().areDeclaredInClassesThat().resideInAPackage("..api.service.impl..")
-			.and().haveNameMatching("update|patchByOid")
+			.and().haveNameMatching(SERVICE_CHANGES)
 			.should(new ArchCondition<JavaMethod>("call VersionCheck.requireCurrent") {
 				@Override
 				public void check(JavaMethod method, ConditionEvents events) {
-					boolean checked = method.getMethodCallsFromSelf().stream()
-							.anyMatch(call -> call.getTargetOwner().isEquivalentTo(VersionCheck.class)
-									&& call.getName().equals("requireCurrent"));
-					if (!checked) {
+					if (!checksVersion(method) && !eclipseLambdasCheckVersion(method.getOwner())) {
 						events.add(SimpleConditionEvent.violated(method,
 								method.getFullName() + " does not call VersionCheck.requireCurrent"));
 					}
@@ -171,6 +177,24 @@ final class ArchitectureRules {
 			});
 
 	// -------------------------------------------------------------------------------------------------------------
+
+	private static boolean checksVersion(JavaMethod method) {
+		return method.getMethodCallsFromSelf().stream()
+				.anyMatch(call -> call.getTargetOwner().isEquivalentTo(VersionCheck.class)
+						&& call.getName().equals("requireCurrent"));
+	}
+
+	/** As many Eclipse lambdas check the version as there are public update and patchByOid methods without a direct call. */
+	private static boolean eclipseLambdasCheckVersion(JavaClass service) {
+		long unchecked = service.getMethods().stream()
+				.filter(method -> method.getModifiers().contains(JavaModifier.PUBLIC))
+				.filter(method -> method.getName().matches(SERVICE_CHANGES))
+				.filter(method -> !checksVersion(method)).count();
+		long checkingLambdas = service.getMethods().stream()
+				.filter(method -> method.getName().matches(ECLIPSE_LAMBDA))
+				.filter(ArchitectureRules::checksVersion).count();
+		return checkingLambdas >= unchecked;
+	}
 
 	/** The module of a class below the root package, or null for a class outside the modules. */
 	private static String module(String root, JavaClass javaClass) {
