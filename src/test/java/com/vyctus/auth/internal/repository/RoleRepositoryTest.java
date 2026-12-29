@@ -53,9 +53,9 @@ class RoleRepositoryTest {
 				.build();
 		
 		this.user = User.builder()
-				.firstName("Bab")
-				.lastName("Som")
-				.birthDate(Date.valueOf(LocalDate.of(1964, 12, 19)))
+				.firstName("Max")
+				.lastName("Sample")
+				.birthDate(Date.valueOf(LocalDate.of(1980, 1, 15)))
 				.height(new BigDecimal("169.3"))
 				.createdBy("The Tester")
 				.build();

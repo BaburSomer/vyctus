@@ -48,6 +48,9 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 
 ## Database and Flyway rules
 - Never edit an existing V*__*.sql file. Every schema change is a new migration.
+  Single exception: V15 was changed once to replace its seed users with fictional ones (GitHub issue #78).
+- Seed data, tests, documents and issues use fictional people (e.g. Ada Example) or historical ones (Ada Lovelace),
+  never the names, birth dates or other data of private persons. The author name in file headers and commits stays.
 - Next version = highest existing version + 1.
   File name: V<n>__<snake_case_description>.sql
 - New migrations must work with the seed data already inserted by earlier

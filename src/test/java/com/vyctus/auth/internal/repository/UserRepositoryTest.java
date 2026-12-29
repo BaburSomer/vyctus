@@ -48,11 +48,11 @@ class UserRepositoryTest {
 	@BeforeEach
 	void setUp() throws Exception {
 		this.user = User.builder()
-				.firstName("Bab")
-				.lastName("Som")
-				.birthDate(Date.valueOf(LocalDate.of(1964, 12, 19)))
+				.firstName("Max")
+				.lastName("Sample")
+				.birthDate(Date.valueOf(LocalDate.of(1980, 1, 15)))
 				.height(new BigDecimal("170.3"))
-				.createdBy("Babre Somre")
+				.createdBy("The Tester")
 				.build();
 		
 		this.role = Role.builder()
@@ -74,11 +74,11 @@ class UserRepositoryTest {
 
 		User found = read.orElseThrow();
 
-		assertThat(found.getFirstName()).isEqualTo("Bab");
-		assertThat(found.getLastName()).isEqualTo("Som");
-		assertThat(found.getBirthDate()).isEqualTo(Date.valueOf(LocalDate.of(1964, 12, 19)));
+		assertThat(found.getFirstName()).isEqualTo("Max");
+		assertThat(found.getLastName()).isEqualTo("Sample");
+		assertThat(found.getBirthDate()).isEqualTo(Date.valueOf(LocalDate.of(1980, 1, 15)));
 		assertThat(found.getHeight()).isEqualByComparingTo("170.3");
-		assertThat(found.getCreatedBy()).isEqualTo("Babre Somre");
+		assertThat(found.getCreatedBy()).isEqualTo("The Tester");
 
 		assertThat(found.getVersion()).isNotNull();
 		assertThat(found.getCreated()).isNotNull();
@@ -97,9 +97,9 @@ class UserRepositoryTest {
 		User saved = repo.saveAndFlush(this.user.clone());
 		Integer originalVersion = saved.getVersion();
 		
-		saved.setFirstName("Elf");
+		saved.setFirstName("Mia");
 		saved.setLastName("Şen");
-		saved.setBirthDate(Date.valueOf(LocalDate.of(1967, 3, 5)));
+		saved.setBirthDate(Date.valueOf(LocalDate.of(1985, 3, 2)));
 		saved.setHeight(new BigDecimal("165.6"));
 		saved.setUpdatedBy("Another Tester");
 		
@@ -126,14 +126,14 @@ class UserRepositoryTest {
 	void shouldSaveMiddleNameUsernameAndEmail() {
 		User input = this.user.clone();
 		input.setMiddleName("Augusta");
-		input.setUsername("BabSom");
-		input.setEmail("bab@example.com");
+		input.setUsername("MaxSample");
+		input.setEmail("max@example.com");
 
 		User found = repo.findById(repo.saveAndFlush(input.clone()).getOid()).orElseThrow();
 
 		assertThat(found.getMiddleName()).isEqualTo("Augusta");
-		assertThat(found.getUsername()).isEqualTo("BabSom");
-		assertThat(found.getEmail()).isEqualTo("bab@example.com");
+		assertThat(found.getUsername()).isEqualTo("MaxSample");
+		assertThat(found.getEmail()).isEqualTo("max@example.com");
 	}
 
 	@Test

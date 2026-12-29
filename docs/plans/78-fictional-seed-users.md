@@ -1,0 +1,59 @@
+# #78 Replace the seed users with fictional sample data
+
+Issue: https://github.com/BaburSomer/vyctus/issues/78
+
+The old values are not repeated in this plan, in commit messages, in the pull request or in comments.
+
+## Findings (master 7d121fd)
+Tried on 2026-12-29 with throwaway copies (not committed, not pushed) on PostgreSQL 15.5.
+
+| Place | Today |
+|---|---|
+| `V15__insert_initial_auth_data.sql` | two seed users that are not fictional; roles and preferences look them up by first name |
+| Tests of the auth module | similar test users |
+| `AuditFieldsServiceIntegrationTest` | looks up a seed user by first name |
+| Review report of #63 | quotes two date literals |
+
+- A new migration alone does not reach the goal, because V15 itself holds the seed users.
+- With a changed V15 a new database migrates completely (35 migrations). A database already in use stops at the start
+  with "Migration checksum mismatch for migration version 15". After one UPDATE of the checksum in
+  `flyway_schema_history` it starts normally, and its users are unchanged.
+- V15 must keep one birth date with a day above 12: under PostgreSQL's default MDY such a date is rejected, and this
+  is what proves the date style of #71 on every test run.
+- The heights stay as they are, because V30 and `AuthMigrationTest` refer to them.
+- The author name in the file headers and in the commits is authorship, not seed data, and stays.
+
+## Proposed design
+- V15 inserts `Ada Example` (15.01.1980) and `Grace Example` (02.03.1985); the administrator stays as it is.
+- Test users get other fictional dates; `AuditFieldsServiceIntegrationTest` finds the seed user by `created_by`.
+- The review report describes the literals instead of quoting them.
+- `CLAUDE.md`: seed data, tests and documents use fictional or historical people only; the change of V15 is noted as the single
+  exception to "never edit an existing migration".
+
+## Decisions (accepted 2026-12-29: D1 a, D2 a, D3 separate issue)
+- **D1** How the current version is cleaned:
+  a) change V15 itself, a single exception to the migration rule (recommended);
+  b) only a new migration that renames the users; V15 stays as it is.
+- **D2** A database already in use:
+  a) keeps its users; the owner runs one UPDATE of the checksum, see below (recommended);
+  b) is dropped and created again by the migrations; all data in it is lost.
+- **D3** Everything outside the current version of the files is not part of this issue (#88, low priority).
+
+## Database already in use
+Run once, before the first start with the changed V15 (tried: one row, the application migrates and validates, the users
+are unchanged). A new database does not need it.
+
+```sql
+UPDATE public.flyway_schema_history SET checksum = 423926853 WHERE version = '15';
+```
+
+## Test classes
+- `config/AuthMigrationTest`: shouldSeedFictionalUsers (names and birth dates of the seed users)
+
+## Steps (each RED and GREEN a separate commit)
+1. `RED test condition for AUTH fictional seed users - #78`: the new test; the existing tests get the fictional dates and
+   the lookup by `created_by`, which work before and after the change.
+2. `GREEN test condition for AUTH fictional seed users - closes #78`: V15, review report, `CLAUDE.md`.
+
+Then the full suite, the start against a database migrated with the old V15, the automated review and the pull request.
+Review fixes: neutral names and dates in all auth tests, the UPDATE statement in this plan, wording of the rule.

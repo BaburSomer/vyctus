@@ -79,9 +79,9 @@ class UserPreferenceServiceImplTest {
 	@BeforeEach
 	void setUp() throws Exception {
 
-		this.user1 = User.builder().firstName("Bab").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1963, 11, 18))).height(new BigDecimal("169.3"))
+		this.user1 = User.builder().firstName("Max").lastName("Sample").birthDate(Date.valueOf(LocalDate.of(1980, 1, 15))).height(new BigDecimal("169.3"))
 				.createdBy("The Tester").oid(UUID.randomUUID()).build();
-		this.user2 = User.builder().firstName("Elf").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1966, 4, 6))).height(new BigDecimal("163.3"))
+		this.user2 = User.builder().firstName("Mia").lastName("Sample").birthDate(Date.valueOf(LocalDate.of(1985, 3, 2))).height(new BigDecimal("163.3"))
 				.createdBy("The Tester").oid(UUID.randomUUID()).build();
 
 		this.entity1 = UserPreference.builder().energyUnit(EnergyUnit.KCAL).localeId("tr").measurementSystem(MeasurementSystem.METRIC).timezone("GMT+3").user(user1)
