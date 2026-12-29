@@ -20,7 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Seed data and constraints of the auth schema (GitHub issue #71). */
+/** Seed data and constraints of the auth schema (GitHub issues #71 and #72). */
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
 @Transactional
@@ -56,6 +56,46 @@ class AuthMigrationTest {
 		assertThatThrownBy(() -> jdbcTemplate.update("UPDATE auth.user_preferences SET energy_unit = 'JOULE'"))
 				.isInstanceOf(DataIntegrityViolationException.class)
 				.hasMessageContaining("chk_user_preferences_energy_unit");
+	}
+
+	@Test
+	void shouldAllowUsersWithSameName() {
+		insertUser("Ada", null, null);
+		insertUser("Ada", null, null);
+
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM auth.users WHERE last_name = 'Migration'",
+				Integer.class)).isEqualTo(2);
+	}
+
+	@Test
+	void shouldLeaveUsernameAndEmailOfSeededUsersEmpty() {
+		assertThat(jdbcTemplate.queryForObject("""
+				SELECT count(*) FROM auth.users
+				WHERE created_by = 'ADMIN' AND (email IS NOT NULL OR username IS NOT NULL OR middle_name IS NOT NULL)
+				""", Integer.class)).isZero();
+	}
+
+	@Test
+	void shouldRejectUsernameThatDiffersOnlyInCase() {
+		insertUser("Ada", "ÇiğdemA", null);
+
+		assertThatThrownBy(() -> insertUser("Grace", "çiğdema", null))
+				.isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("idx_users_username");
+	}
+
+	@Test
+	void shouldRejectEmailThatDiffersOnlyInCase() {
+		insertUser("Ada", null, "Info@example.com");
+
+		assertThatThrownBy(() -> insertUser("Grace", null, "info@EXAMPLE.com"))
+				.isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("idx_users_email");
+	}
+
+	private void insertUser(String firstName, String username, String email) {
+		jdbcTemplate.update("""
+				INSERT INTO auth.users (first_name, last_name, birthdate, height, created_by, version, username, email)
+				VALUES (?, 'Migration', DATE '1990-01-01', 170, 'The Tester', 0, ?, ?)
+				""", firstName, username, email);
 	}
 
 	private List<String> seededPreferenceValues(String column) {

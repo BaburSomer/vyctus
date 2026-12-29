@@ -7,6 +7,7 @@
 package com.vyctus.auth.internal.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -24,6 +25,8 @@ import com.vyctus.auth.internal.entity.Role;
 import com.vyctus.auth.internal.entity.User;
 import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.config.PostgresTestConfiguration;
+
+import jakarta.validation.ConstraintViolationException;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -119,6 +122,28 @@ class UserRepositoryTest {
 
 	}
 	
+	@Test
+	void shouldSaveMiddleNameUsernameAndEmail() {
+		User input = this.user.clone();
+		input.setMiddleName("Augusta");
+		input.setUsername("BabSom");
+		input.setEmail("bab@example.com");
+
+		User found = repo.findById(repo.saveAndFlush(input.clone()).getOid()).orElseThrow();
+
+		assertThat(found.getMiddleName()).isEqualTo("Augusta");
+		assertThat(found.getUsername()).isEqualTo("BabSom");
+		assertThat(found.getEmail()).isEqualTo("bab@example.com");
+	}
+
+	@Test
+	void shouldRejectInvalidEmail() {
+		this.user.setEmail("no-address");
+
+		assertThatThrownBy(() -> repo.saveAndFlush(this.user)).isInstanceOf(ConstraintViolationException.class)
+				.hasMessageContaining("email");
+	}
+
 	@Test
 	void shouldNotFindDeletedRecord() {
 		User saved = repo.saveAndFlush(this.user);
