@@ -21,10 +21,13 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.vyctus.common.api.exception.InvalidValueException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
 import com.vyctus.nutrition.api.exception.MissingNutritionProfileException;
 import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
@@ -72,8 +75,36 @@ class NutritionCalculationServiceImplTest {
 
 	@Test
 	void shouldReturnSameAmountForSameUnit() {
+		givenUnits();
+
 		assertThat(service.convert(FOOD_OID, "RAW", new BigDecimal("2.5"), "CUP", "CUP")).isEqualByComparingTo("2.5");
-		verifyNoInteractions(unitRepo, conversionRepo);
+		verifyNoInteractions(conversionRepo);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "HANDFUL, HANDFUL, HANDFUL", ", GRAM, null", "GRAM, , null", ", , null" })
+	void shouldThrowInvalidUnitForUnknownEqualUnitsAndMissingUnits(String from, String to, String invalid) {
+		givenUnits();
+
+		assertThatThrownBy(() -> service.convert(FOOD_OID, "RAW", BigDecimal.ONE, from, to))
+				.isInstanceOf(InvalidUnitException.class).hasMessage("Invalid unit: " + invalid);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ ", GRAM, missing", ", KILOGRAM, missing", "-1, GRAM, too small", "-1, KILOGRAM, too small" })
+	void shouldRejectMissingAndNegativeAmount(BigDecimal amount, String toUnit, String problem) {
+		givenUnits();
+
+		assertThatThrownBy(() -> service.convert(FOOD_OID, "RAW", amount, "GRAM", toUnit))
+				.isInstanceOf(InvalidValueException.class)
+				.hasMessage("Invalid amount: the value is " + problem + ", it must be at least 0");
+	}
+
+	@Test
+	void shouldConvertAmountZero() {
+		givenUnits();
+
+		assertThat(service.convert(FOOD_OID, "RAW", BigDecimal.ZERO, "KILOGRAM", "GRAM")).isEqualByComparingTo("0");
 	}
 
 	@Test
