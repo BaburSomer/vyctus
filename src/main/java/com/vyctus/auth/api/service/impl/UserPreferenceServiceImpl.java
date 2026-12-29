@@ -25,6 +25,9 @@ import com.vyctus.auth.internal.repository.UserRepository;
 import com.vyctus.common.version.VersionCheck;
 import com.vyctus.localization.api.service.LocaleService;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 @Transactional
 public class UserPreferenceServiceImpl implements UserPreferenceService {
@@ -73,6 +76,8 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	    entity.setVersion(null);
 
 	    UserPreference saved = repo.save(entity);
+	    repo.flush(); // a constraint error must come before the log line
+	    log.info("User preference {} inserted", saved.getOid());
 	    return mapper.toDto(saved);
 	}
 
@@ -87,6 +92,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 
 	                UserPreference updated = repo.save(preference);
 	                repo.flush(); // raises the version before it is mapped
+	                log.info("User preference {} updated", oid);
 
 	                return mapper.toDto(updated);
 	            });
@@ -99,6 +105,8 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 	    }
 
 	    repo.deleteById(oid);
+	    repo.flush(); // a constraint error must come before the log line
+	    log.info("User preference {} deleted", oid);
 	    return true;
 	}
 
@@ -122,6 +130,7 @@ public class UserPreferenceServiceImpl implements UserPreferenceService {
 
 	                UserPreference updated = repo.save(preference);
 	                repo.flush(); // raises the version before it is mapped
+	                log.info("User preference {} patched", oid);
 
 	                return mapper.toDto(updated);
 	            });	}

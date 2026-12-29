@@ -25,6 +25,9 @@ import com.vyctus.auth.internal.repository.RoleRepository;
 import com.vyctus.auth.internal.repository.UserRoleRepository;
 import com.vyctus.common.version.VersionCheck;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 @Transactional
 public class RoleServiceImpl implements RoleService {
@@ -60,7 +63,10 @@ public class RoleServiceImpl implements RoleService {
 		role.setOid(null);
 		role.setVersion(null);
 
-		return this.mapper.toDto(this.repo.save(role));
+		Role saved = this.repo.save(role);
+		repo.flush(); // a constraint error must come before the log line
+		log.info("Role {} inserted", saved.getOid());
+		return this.mapper.toDto(saved);
 	}
 
 	@Override
@@ -72,6 +78,7 @@ public class RoleServiceImpl implements RoleService {
 
 			Role updated = repo.save(role);
 			repo.flush(); // raises the version before it is mapped
+			log.info("Role {} updated", oid);
 
 			return mapper.toDto(updated);
 		});
@@ -87,6 +94,8 @@ public class RoleServiceImpl implements RoleService {
 		}
 
 		repo.deleteById(oid);
+		repo.flush(); // a constraint error must come before the log line
+		log.info("Role {} deleted", oid);
 		return true;
 	}
 
@@ -105,6 +114,7 @@ public class RoleServiceImpl implements RoleService {
 
 			Role updated = repo.save(role);
 			repo.flush(); // raises the version before it is mapped
+			log.info("Role {} patched", oid);
 
 			return mapper.toDto(updated);
 		});

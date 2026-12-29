@@ -6,6 +6,8 @@
  */
 package com.vyctus.auth.api.service.impl;
 
+import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
+import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,6 +33,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import com.vyctus.common.api.exception.StaleVersionException;
@@ -450,5 +455,85 @@ class RoleServiceImplTest {
 				.hasMessageContaining(uuid.toString());
 
 		verify(repo, never()).deleteById(any());
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogInsertedRole(CapturedOutput output) {
+		UUID oid = role1.getOid();
+		when(mapper.toEntity(dto1)).thenReturn(Role.builder().build());
+		when(repo.save(any())).thenReturn(role1);
+
+		service.insert(dto1);
+
+		assertOnlyLogged(output, RoleServiceImpl.class, LogLevel.INFO, "Role " + oid + " inserted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogUpdatedRole(CapturedOutput output) {
+		dto1.setVersion(role1.getVersion());
+		when(repo.findById(role1.getOid())).thenReturn(Optional.of(role1));
+		when(repo.save(role1)).thenReturn(role1);
+		when(mapper.toDto(role1)).thenReturn(dto1);
+
+		service.update(role1.getOid(), dto1);
+
+		assertOnlyLogged(output, RoleServiceImpl.class, LogLevel.INFO, "Role " + role1.getOid() + " updated");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogPatchedRole(CapturedOutput output) {
+		dto1.setVersion(role1.getVersion());
+		when(repo.findById(role1.getOid())).thenReturn(Optional.of(role1));
+		when(repo.save(role1)).thenReturn(role1);
+		when(mapper.toDto(role1)).thenReturn(dto1);
+
+		service.patchByOid(role1.getOid(), dto1);
+
+		assertOnlyLogged(output, RoleServiceImpl.class, LogLevel.INFO, "Role " + role1.getOid() + " patched");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogDeletedRole(CapturedOutput output) {
+		when(repo.existsById(role1.getOid())).thenReturn(true);
+
+		service.deleteByOid(role1.getOid());
+
+		assertOnlyLogged(output, RoleServiceImpl.class, LogLevel.INFO, "Role " + role1.getOid() + " deleted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogWhenNoRoleIsChanged(CapturedOutput output) {
+		UUID unknown = UUID.randomUUID();
+		when(repo.findById(unknown)).thenReturn(Optional.empty());
+		when(repo.existsById(unknown)).thenReturn(false);
+		when(repo.existsById(role1.getOid())).thenReturn(true);
+		when(userRoleRepo.existsByRoleOid(role1.getOid())).thenReturn(true);
+
+		service.update(unknown, dto1);
+		service.patchByOid(unknown, dto1);
+		service.deleteByOid(unknown);
+		assertThatThrownBy(() -> service.deleteByOid(role1.getOid())).isInstanceOf(RoleInUseException.class);
+
+		assertNothingLogged(output, RoleServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogInsertAndDeleteOfRoleWhenFlushFails(CapturedOutput output) {
+		UUID oid = role1.getOid();
+		when(mapper.toEntity(dto1)).thenReturn(role1);
+		when(repo.save(role1)).thenReturn(role1);
+		when(repo.existsById(oid)).thenReturn(true);
+		doThrow(new DataIntegrityViolationException("Test")).when(repo).flush();
+
+		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> service.deleteByOid(oid)).isInstanceOf(DataIntegrityViolationException.class);
+
+		assertNothingLogged(output, RoleServiceImpl.class);
 	}
 }

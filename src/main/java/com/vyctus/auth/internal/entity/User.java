@@ -57,34 +57,41 @@ public class User implements Auditable {
 	@NotBlank
 	@Size(max = 50)
 	@Column(length = 50)
+	@ToString.Exclude
 	private String firstName;
 
 	@Size(max = 50)
 	@Column(length = 50)
+	@ToString.Exclude
 	private String middleName;
 
 	@NotNull
 	@NotBlank
 	@Size(max = 50)
 	@Column(length = 50)
+	@ToString.Exclude
 	private String lastName;
 
 	/** Unique without regard to case; the service generates it when it is missing. */
 	@Size(max = USERNAME_MAX_LENGTH)
 	@Column(length = USERNAME_MAX_LENGTH)
+	@ToString.Exclude
 	private String username;
 
 	/** Unique without regard to case. Required by the service only: users from before #72 have none. */
 	@Email
 	@Size(max = 254)
 	@Column(length = 254)
+	@ToString.Exclude
 	private String email;
 
 	@NotNull
 	@Column(name = "birthdate")
+	@ToString.Exclude
 	private Date birthDate;
 
 	@NotNull
+	@ToString.Exclude
 	private BigDecimal height;
 
 	@ToString.Exclude
@@ -147,5 +154,14 @@ public class User implements Auditable {
 		cloned.setUpdatedBy(this.getUpdatedBy());
 				
 		return cloned;
+	}
+
+	/** Lombok adds the rest; its own toString would print the personal data (#75). */
+	public static class UserBuilder {
+
+		@Override
+		public String toString() {
+			return "User.UserBuilder";
+		}
 	}
 }

@@ -6,6 +6,10 @@
  */
 package com.vyctus.diary.api.service.impl;
 
+import static com.vyctus.common.logging.LogAssertions.assertLogged;
+import static org.mockito.Mockito.doThrow;
+import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
+import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,6 +40,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
@@ -555,5 +563,154 @@ class MealServiceImplTest {
 		assertThat(meal.getMealItems()).hasSize(1);
 		verify(repo, never()).save(any());
 		verify(repo, never()).flush();
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogInsertedMeal(CapturedOutput output) {
+		UUID oid = UUID.randomUUID();
+		MealDTO input = MealDTO.builder().userOid(userOid).mealType("LUNCH").mealItems(List.of(itemDto("80.00"))).build();
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(mapper.toEntity(input)).thenReturn(meal);
+		// Like JPA: a new entity gets its oid when it is saved.
+		when(repo.save(meal)).thenAnswer(invocation -> {
+			meal.setOid(oid);
+			return meal;
+		});
+
+		service.insert(input);
+
+		assertOnlyLogged(output, MealServiceImpl.class, LogLevel.INFO, "Meal " + oid + " inserted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogUpdatedMeal(CapturedOutput output) {
+		MealDTO input = MealDTO.builder().mealType("LUNCH").mealItems(List.of(itemDto("80.00"))).version(VERSION).build();
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(itemMapper.toEntity(any())).thenReturn(item("80.00"));
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		service.update(meal.getOid(), input);
+
+		assertOnlyLogged(output, MealServiceImpl.class, LogLevel.INFO, "Meal " + meal.getOid() + " updated");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogPatchedMeal(CapturedOutput output) {
+		mealDto.setVersion(VERSION);
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		service.patchByOid(meal.getOid(), mealDto);
+
+		assertOnlyLogged(output, MealServiceImpl.class, LogLevel.INFO, "Meal " + meal.getOid() + " patched");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogDeletedMeal(CapturedOutput output) {
+		when(repo.existsById(meal.getOid())).thenReturn(true);
+
+		service.deleteByOid(meal.getOid());
+
+		assertOnlyLogged(output, MealServiceImpl.class, LogLevel.INFO, "Meal " + meal.getOid() + " deleted");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogOnlyWarningWhenUpdateHasNoItems(CapturedOutput output) {
+		mealDto.setVersion(VERSION);
+		mealDto.setMealItems(List.of());
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		service.update(meal.getOid(), mealDto);
+
+		assertOnlyLogged(output, MealServiceImpl.class, LogLevel.WARN,
+				"Meal " + meal.getOid() + " is not updated: a meal must have at least one item");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogWhenNoMealIsChanged(CapturedOutput output) {
+		UUID unknown = UUID.randomUUID();
+		when(repo.findById(unknown)).thenReturn(Optional.empty());
+		when(repo.existsById(unknown)).thenReturn(false);
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.empty());
+
+		service.update(unknown, mealDto);
+		service.patchByOid(unknown, mealDto);
+		service.deleteByOid(unknown);
+		assertThatThrownBy(() -> service.insert(mealDto)).isInstanceOf(UnknownUserException.class);
+
+		assertNothingLogged(output, MealServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogInsertAndDeleteOfMealWhenFlushFails(CapturedOutput output) {
+		UUID oid = meal.getOid();
+		mealDto.setMealItems(List.of(itemDto("80.00")));
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(mapper.toEntity(mealDto)).thenReturn(meal);
+		when(repo.save(meal)).thenReturn(meal);
+		when(repo.existsById(oid)).thenReturn(true);
+		doThrow(new DataIntegrityViolationException("Test")).when(repo).flush();
+
+		assertThatThrownBy(() -> service.insert(mealDto)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> service.deleteByOid(oid)).isInstanceOf(DataIntegrityViolationException.class);
+
+		assertNothingLogged(output, MealServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogIgnoredUnknownItemAsWarning(CapturedOutput output) {
+		UUID ownOid = meal.getMealItems().iterator().next().getOid();
+		MealItemDTO own = itemDto("80.00");
+		own.setOid(ownOid);
+		MealItemDTO ignored = itemDto("150.00");
+		ignored.setOid(UUID.randomUUID());
+		mealDto.setVersion(VERSION);
+		mealDto.setMealItems(List.of(own, ignored));
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		service.update(meal.getOid(), mealDto);
+
+		assertLogged(output, MealServiceImpl.class, LogLevel.WARN,
+				"Ignored unknown items in the update of meal " + meal.getOid() + ": [" + ignored.getOid() + "]");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogIgnoredRepeatedItemAsInfo(CapturedOutput output) {
+		UUID ownOid = meal.getMealItems().iterator().next().getOid();
+		MealItemDTO own = itemDto("80.00");
+		own.setOid(ownOid);
+		MealItemDTO ignored = itemDto("150.00");
+		ignored.setOid(ownOid);
+		mealDto.setVersion(VERSION);
+		mealDto.setMealItems(List.of(own, ignored));
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		service.update(meal.getOid(), mealDto);
+
+		assertLogged(output, MealServiceImpl.class, LogLevel.INFO,
+				"Ignored repeated items in the update of meal " + meal.getOid() + ": [" + ignored.getOid() + "]");
 	}
 }

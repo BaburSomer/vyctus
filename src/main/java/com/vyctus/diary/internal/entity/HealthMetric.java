@@ -58,11 +58,13 @@ public class HealthMetric implements Auditable {
 	@NotNull
 	@DecimalMin("0.01")
 	@Column(name = "weight", precision = 6, scale = 2, nullable = false)
+	@ToString.Exclude
 	private BigDecimal weight;
 
 	@NotNull
 	@DecimalMin("0")
 	@Column(name = "bmi", precision = 6, scale = 2, nullable = false)
+	@ToString.Exclude
 	private BigDecimal bmi;
 
 	/* Audit fields */
@@ -84,4 +86,13 @@ public class HealthMetric implements Auditable {
 	@Size(max = 50)
 	@Column(length = 50)
 	private String updatedBy;
+
+	/** Lombok adds the rest; its own toString would print the personal data (#75). */
+	public static class HealthMetricBuilder {
+
+		@Override
+		public String toString() {
+			return "HealthMetric.HealthMetricBuilder";
+		}
+	}
 }

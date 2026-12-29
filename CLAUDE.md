@@ -168,6 +168,26 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   because Spring Data cannot derive a query from them. Inherited JpaRepository
   methods (findById, findAll, save, ...) keep their names.
 
+## Logging
+- Logger: Lombok `@Slf4j`, placeholders instead of string concatenation, messages in English (GitHub issue #75).
+- ERROR: a technical failure that somebody must look at, always with the exception. WARN: input that is ignored or not
+  applied although the call succeeds. INFO: an executed change, one line with the oid (`Meal {} updated`), and harmless
+  ignored input. DEBUG: details for development.
+- Log or throw, never both: a service that rejects input only throws; the place that catches the exception logs it once.
+  Reading methods and calls that find nothing to change (unknown oid, role already assigned, food already disabled) log
+  nothing above DEBUG. An accepted `update` or `patchByOid` is logged even when the values are the same.
+- Flush before the INFO line, so that a constraint error never follows a line that reports success.
+- Entering and exiting of every public service, controller and listener method is logged at DEBUG by
+  `MethodLoggingAspect` (com.vyctus.common.logging). Never write these lines by hand.
+- A message contains oids, keys, field names and counts only. Never personal data (names, username, e-mail, birth date,
+  height, weight, BMI, notes) and never a whole DTO or entity. The same holds for exception messages.
+  A new field with personal data gets `@ToString.Exclude` in the entity and the DTO; a class with `@Builder` also
+  declares its builder with a `toString` without values (PersonalDataToStringTest).
+- Never switch on `logServerErrorDetail` of the PostgreSQL driver or the log category `org.hibernate.orm.jdbc.bind`:
+  both write row values into the log.
+- Levels: `application.properties` is quiet (com.vyctus INFO); the profile `dev` adds DEBUG, SQL and Flyway details.
+- Every WARN and INFO line has a test with `OutputCaptureExtension` and `LogAssertions`.
+
 ## Architecture tests
 - The architecture rules of this file are ArchUnit rules in
   src/test/java/com/vyctus/architecture/ArchitectureRules (GitHub issue #47): module boundaries
@@ -175,7 +195,8 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   api services expose no internal type, placement of entities/repositories/mappers/DTOs/exceptions/events,
   @Service + @Transactional on service impls, @Mapper(componentModel = "spring"), @Query on
   list/find/retrieve repository methods, equals in every DTO (@Data), VersionCheck in update/patchByOid of service impls,
-  @EventListener only in internal.listener and in the transaction of the publisher.
+  @EventListener only in internal.listener and in the transaction of the publisher, uniform SLF4J logger field
+  (`private static final ... log`), no System.out, System.err, printStackTrace or java.util.logging.
 - ArchitectureTest applies them to the production classes; ArchitectureRulesTest proves each rule against
   fixture classes in src/test/java/archfixture (outside com.vyctus, so no Spring or JPA scan sees them).
 - A new rule in this file gets an ArchUnit rule (with a fixture test) where it can be expressed as one.

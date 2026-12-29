@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Data
 @Builder
@@ -24,10 +25,20 @@ public class MealDTO {
 	private Date                mealDate;
 	private Time                mealTime;
 	private BigDecimal          totalCalories;
+	@ToString.Exclude
 	private String              notes;
 	@Builder.Default
 	private List<MealItemDTO>   mealItems = new ArrayList<>();
 
 	/* Audit fields */
 	private Integer version;
+
+	/** Lombok adds the rest; its own toString would print the personal data (#75). */
+	public static class MealDTOBuilder {
+
+		@Override
+		public String toString() {
+			return "MealDTO.MealDTOBuilder";
+		}
+	}
 }

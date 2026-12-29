@@ -107,7 +107,10 @@ public class MealServiceImpl implements MealService {
 		meal.getMealItems().forEach(MealServiceImpl::resetIdentity);
 		meal.setTotalCalories(sumCalories(dto.getMealItems()));
 
-		return mapper.toDto(repo.save(meal));
+		Meal saved = repo.save(meal);
+		repo.flush(); // a constraint error must come before the log line
+		log.info("Meal {} inserted", saved.getOid());
+		return mapper.toDto(saved);
 	}
 
 	@Override
@@ -135,7 +138,9 @@ public class MealServiceImpl implements MealService {
 			repo.flush();
 
 			applyItemChanges(meal, changes);
-			return saveAndMap(meal);
+			MealDTO saved = saveAndMap(meal);
+			log.info("Meal {} updated", oid);
+			return saved;
 		});
 	}
 
@@ -160,7 +165,9 @@ public class MealServiceImpl implements MealService {
 				meal.setNotes(dto.getNotes());
 			}
 
-			return saveAndMap(meal);
+			MealDTO saved = saveAndMap(meal);
+			log.info("Meal {} patched", oid);
+			return saved;
 		});
 	}
 
@@ -171,6 +178,8 @@ public class MealServiceImpl implements MealService {
 		}
 
 		repo.deleteById(oid);
+		repo.flush(); // a constraint error must come before the log line
+		log.info("Meal {} deleted", oid);
 		return true;
 	}
 

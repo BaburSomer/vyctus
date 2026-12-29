@@ -27,6 +27,9 @@ import com.vyctus.diary.internal.entity.HealthMetric;
 import com.vyctus.diary.internal.mapper.HealthMetricMapper;
 import com.vyctus.diary.internal.repository.HealthMetricRepository;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 @Transactional
 public class HealthMetricServiceImpl implements HealthMetricService {
@@ -73,7 +76,10 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 		entity.setVersion(null);
 		entity.setBmi(bmi);
 
-		return mapper.toDto(repo.save(entity));
+		HealthMetric saved = repo.save(entity);
+		repo.flush(); // a constraint error must come before the log line
+		log.info("Health metric {} inserted", saved.getOid());
+		return mapper.toDto(saved);
 	}
 
 	@Override
@@ -89,6 +95,7 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 
 			HealthMetric updated = repo.save(metric);
 			repo.flush(); // raises the version before it is mapped
+			log.info("Health metric {} updated", oid);
 
 			return mapper.toDto(updated);
 		});
@@ -101,6 +108,8 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 		}
 
 		repo.deleteById(oid);
+		repo.flush(); // a constraint error must come before the log line
+		log.info("Health metric {} deleted", oid);
 		return true;
 	}
 
