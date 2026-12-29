@@ -654,6 +654,39 @@ class UserServiceImplTest {
 	}
 
 	@Test
+	void shouldStoreUsernameAndEmailInComposedForm() {
+		dto1.setUsername("Ays\u0327e");
+		dto1.setEmail("ays\u0327e@example.com");
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+
+		service.insert(dto1);
+
+		assertThat(entity1.getUsername()).isEqualTo("Ay\u015Fe");
+		assertThat(entity1.getEmail()).isEqualTo("ay\u015Fe@example.com");
+	}
+
+	@Test
+	void shouldGenerateUsernameInComposedForm() {
+		dto1.setFirstName("Ays\u0327e");
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+
+		service.insert(dto1);
+
+		assertThat(entity1.getUsername()).isEqualTo("Ay\u015FeSom");
+	}
+
+	@Test
+	void shouldRejectBlankEmailInPatch() {
+		UserDTO input = new UserDTO();
+		input.setVersion(entity1.getVersion());
+		input.setEmail(" ");
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+
+		assertThatThrownBy(() -> service.patchByOid(entity1.getOid(), input)).isInstanceOf(MissingEmailException.class);
+		verify(repo, never()).save(any());
+	}
+
+	@Test
 	void shouldKeepStoredUsernameWhenUpdateHasNone() {
 		entity1.setUsername("Stored");
 		entity1.setMiddleName("Old");
