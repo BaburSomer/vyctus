@@ -25,8 +25,7 @@ public class PostgresTestConfiguration {
 				.withDatabaseName("vyctus_test")
 				.withUsername("vyctus_admin")
 				.withPassword("test")
-				.withCommand("postgres", "-c", "fsync=off", "-c", "datestyle=ISO, DMY")
-				.withInitScript("init-test-db.sql");
+				.withCommand("postgres", "-c", "fsync=off", "-c", "datestyle=ISO, MDY");
 	}
 
 }

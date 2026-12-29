@@ -40,7 +40,7 @@ What the trial showed:
 - The history is not rewritten: copies of a public repository cannot be called back. Changing the password in the
   database is what helps. The owner does this (`ALTER ROLE vyctus_admin PASSWORD '...'`).
 
-## Decisions (open)
+## Decisions (accepted 2026-12-29, all as recommended)
 - **D1** Where the date style is set:
   a) for Flyway only, tests on the PostgreSQL default (recommended); `PostgresConnectionTest` then expects MDY instead
   of DMY;
@@ -60,9 +60,9 @@ What the trial showed:
   password stays in a file in the project folder.
 
 ## Test classes
-- `config/PostgresConnectionTest`: database without DMY (D1); the RED is the failing start of the Spring tests
-- `config/AuthMigrationTest` (new, `@SpringBootTest` + `JdbcTemplate`): shouldSeedBirthDatesInDayMonthOrder,
-  shouldSeedUserHeightsInCentimetres, shouldStorePreferenceValuesInUpperCase,
+- `config/PostgresConnectionTest`: database without DMY (D1); the RED is the failing start of the Spring tests.
+  With MDY the first birth date of V15 is rejected, so a successful start also proves the right order of day and month.
+- `config/AuthMigrationTest` (new, `@SpringBootTest` + `JdbcTemplate`): shouldSeedUserHeightsInCentimetres, shouldStorePreferenceValuesInUpperCase,
   shouldRejectUnknownMeasurementSystem, shouldRejectUnknownEnergyUnit
 - `diary/api/service/DiaryServiceRoundTripTest`: shouldInsertHealthMetricForSeededUser (BMI of 1.68 m)
 - `auth/internal/repository/UserPreferenceRepositoryTest`: shouldReadSeededUserPreferences
@@ -79,5 +79,7 @@ What the trial showed:
 
 Manual check after step 5: start the application on an empty PostgreSQL with default settings, with and without the
 environment variable.
+
+Replacing the seed users is issue #78; new tests here do not depend on their names.
 
 Then the full suite, the automated review and the pull request.
