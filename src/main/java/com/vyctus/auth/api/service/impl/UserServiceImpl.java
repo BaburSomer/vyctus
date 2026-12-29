@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.hibernate.Hibernate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -131,6 +132,8 @@ public class UserServiceImpl implements UserService {
 			return false;
 		}
 
+		repo.findById(oid).ifPresent(user -> user.getUserRoles()
+				.forEach(userRole -> removeFromLoadedRole(userRole.getRole(), userRole)));
 		userRoleRepo.deleteByUserOid(oid);
 		userPreferenceRepo.deleteByUserOid(oid);
 		this.repo.deleteById(oid);
@@ -184,16 +187,20 @@ public class UserServiceImpl implements UserService {
 		userRole.setRole(role);
 		userRoleRepo.save(userRole);
 		user.getUserRoles().add(userRole);
+		if (Hibernate.isInitialized(role.getUserRoles())) {
+			role.getUserRoles().add(userRole);
+		}
 		return true;
 	}
 
 	@Override
 	public boolean removeRole(UUID userOid, UUID roleOid) {
 		User user = requireUser(userOid);
-		requireRole(roleOid);
+		Role role = requireRole(roleOid);
 
 		return userRoleRepo.findUserRole(userOid, roleOid).map(userRole -> {
 			user.getUserRoles().remove(userRole);
+			removeFromLoadedRole(role, userRole);
 			userRoleRepo.delete(userRole);
 			return true;
 		}).orElse(false);
@@ -252,6 +259,13 @@ public class UserServiceImpl implements UserService {
 
 	private static boolean isBlank(String text) {
 		return text == null || text.isBlank();
+	}
+
+	/** Keeps the users of a role that is already loaded correct, without loading all users of any other role. */
+	private static void removeFromLoadedRole(Role role, UserRole userRole) {
+		if (Hibernate.isInitialized(role.getUserRoles())) {
+			role.getUserRoles().remove(userRole);
+		}
 	}
 
 	private User requireUser(UUID oid) {
