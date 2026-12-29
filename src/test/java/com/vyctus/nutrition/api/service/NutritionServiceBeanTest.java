@@ -98,6 +98,7 @@ class NutritionServiceBeanTest {
 		FoodDTO changed = rice(profile("RAW", "365.00", conversion("CUP", "190.000")),
 				profile("FRIED", "250.00", conversion("TABLESPOON", "12.000")));
 		changed.setAlternateName("Pirinç");
+		changed.setVersion(inserted.getVersion());
 		FoodDTO updated = foodService.update(inserted.getOid(), changed).orElseThrow();
 
 		assertThat(updated.getAlternateName()).isEqualTo("Pirinç");

@@ -7,6 +7,7 @@
 package com.vyctus.nutrition.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.config.PostgresTestConfiguration;
 import com.vyctus.nutrition.api.model.FoodDTO;
 import com.vyctus.nutrition.api.model.FoodNutritionProfileDTO;
@@ -27,7 +29,7 @@ import com.vyctus.nutrition.api.model.FoodUnitConversionDTO;
 import jakarta.persistence.EntityManager;
 
 /**
- * Inserts and read-change-write round trips through the real services and PostgreSQL (GitHub issue #69).
+ * Inserts and read-change-write round trips through the real services and PostgreSQL (GitHub issues #69 and #70).
  */
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
@@ -106,6 +108,61 @@ class NutritionServiceRoundTripTest {
 			assertThat(profile.getUnitConversions()).singleElement()
 					.satisfies(conversion -> assertThat(conversion.getFoodOid()).isEqualTo(inserted.getOid()));
 		});
+	}
+
+	@Test
+	void shouldRejectFoodUpdateFromOutdatedCopy() {
+		FoodDTO mine = insertRiceAndReadBack();
+		FoodDTO theirs = foodService.findFoodByOid(mine.getOid()).orElseThrow();
+		flushAndClear();
+		theirs.getNutritionProfiles().get(0).getUnitConversions().get(0).setAmount(new BigDecimal("190.000"));
+		foodService.update(theirs.getOid(), theirs);
+		flushAndClear();
+		mine.setDescription("White rice");
+
+		assertThatThrownBy(() -> foodService.update(mine.getOid(), mine)).isInstanceOf(StaleVersionException.class);
+		flushAndClear();
+
+		FoodDTO found = foodService.findFoodByOid(mine.getOid()).orElseThrow();
+		assertThat(found.getDescription()).isEqualTo("Rice");
+		assertThat(found.getNutritionProfiles().get(0).getUnitConversions().get(0).getAmount())
+				.isEqualByComparingTo("190");
+	}
+
+	@Test
+	void shouldRaiseFoodVersionOnceWhenOnlyConversionChanges() {
+		FoodDTO food = insertRiceAndReadBack();
+		food.getNutritionProfiles().get(0).getUnitConversions().get(0).setAmount(new BigDecimal("190.000"));
+
+		assertVersionIsRaisedOnce(food);
+	}
+
+	@Test
+	void shouldRaiseFoodVersionOnceWhenOnlyProfileChanges() {
+		FoodDTO food = insertRiceAndReadBack();
+		food.getNutritionProfiles().get(0).setCalories(new BigDecimal("365.00"));
+
+		assertVersionIsRaisedOnce(food);
+	}
+
+	@Test
+	void shouldReturnStoredVersionAfterFoodPatch() {
+		FoodDTO food = insertRiceAndReadBack();
+		food.setDescription("White rice");
+
+		FoodDTO patched = foodService.patchByOid(food.getOid(), food).orElseThrow();
+		flushAndClear();
+
+		assertThat(patched.getVersion()).isEqualTo(food.getVersion() + 1)
+				.isEqualTo(foodService.findFoodByOid(food.getOid()).orElseThrow().getVersion());
+	}
+
+	private void assertVersionIsRaisedOnce(FoodDTO food) {
+		FoodDTO updated = foodService.update(food.getOid(), food).orElseThrow();
+		flushAndClear();
+
+		assertThat(updated.getVersion()).isEqualTo(food.getVersion() + 1)
+				.isEqualTo(foodService.findFoodByOid(food.getOid()).orElseThrow().getVersion());
 	}
 
 	private FoodDTO insertRiceAndReadBack() {
