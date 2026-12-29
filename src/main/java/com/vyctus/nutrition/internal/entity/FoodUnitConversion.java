@@ -45,7 +45,7 @@ public class FoodUnitConversion implements Auditable {
 	private FoodUnitConversionId id;
 
 	@NotNull
-	@DecimalMin(value = "0", inclusive = false)
+	@DecimalMin("0.001")
 	@Column(name = "amount", nullable = false, precision = 10, scale = 3)
 	private BigDecimal amount;
 

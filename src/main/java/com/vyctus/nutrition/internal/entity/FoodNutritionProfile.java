@@ -52,7 +52,7 @@ public class FoodNutritionProfile implements Auditable {
 	private FoodNutritionProfileId id;
 
 	@NotNull
-	@DecimalMin(value = "0", inclusive = false)
+	@DecimalMin("0.01")
 	@Column(name = "reference_amount", nullable = false, precision = 6, scale = 2)
 	private BigDecimal refAmount;
 
