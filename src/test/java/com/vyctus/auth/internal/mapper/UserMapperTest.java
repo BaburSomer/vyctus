@@ -47,8 +47,6 @@ class UserMapperTest {
 		assertThat(dto.getRoles()).isEmpty();
 	}
 
-	// The version of a mapped role is not asserted: it is the version of the user_roles row
-	// (finding 14 in docs/reviews/2026-12-25-codebase-review.md).
 	@Test
 	void shouldMapUserToDtoWithRoles() {
 		Role admin = Role.builder().oid(UUID.randomUUID()).name("ADMIN").description("Administrator").build();
@@ -62,6 +60,16 @@ class UserMapperTest {
 				.containsExactlyInAnyOrder(
 						tuple(admin.getOid(), "ADMIN", "Administrator"),
 						tuple(member.getOid(), "USER", "Standard user"));
+	}
+
+	@Test
+	void shouldMapVersionOfRoleNotOfUserRole() {
+		user.addRole(Role.builder().oid(UUID.randomUUID()).name("ADMIN").version(5).build());
+		user.getUserRoles().iterator().next().setVersion(1);
+
+		UserDTO dto = mapper.toDto(user);
+
+		assertThat(dto.getRoles()).singleElement().satisfies(role -> assertThat(role.getVersion()).isEqualTo(5));
 	}
 
 	@Test

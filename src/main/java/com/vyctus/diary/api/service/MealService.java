@@ -33,9 +33,12 @@ public interface MealService {
 	 * of the meal that is missing in the DTO is removed. A repeated item oid is logged and ignored. Unknown item oids are
 	 * logged and ignored when every item of the meal is present, otherwise the update is rejected with an
 	 * UnknownMealItemException. When no item would be left, a warning is logged and the unchanged meal is returned.
+	 * The DTO must carry the current version of the meal, otherwise a StaleVersionException is thrown. The versions of the
+	 * items are not checked: every accepted update raises the version of the meal.
 	 */
 	Optional<MealDTO> update(UUID oid, MealDTO dto);
 
+	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<MealDTO> patchByOid(UUID oid, MealDTO dto);
 
 	Boolean deleteByOid(UUID oid);

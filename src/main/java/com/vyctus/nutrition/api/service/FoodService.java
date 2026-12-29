@@ -22,10 +22,17 @@ public interface FoodService {
 
 	FoodDTO insert(FoodDTO food);
 
-	/** Replaces the food, its nutrition profiles and their unit conversions. */
+	/**
+	 * Replaces the food, its nutrition profiles and their unit conversions. The DTO must carry the current version of the
+	 * food, otherwise a StaleVersionException is thrown. The versions of the profiles and conversions are not checked:
+	 * every accepted update raises the version of the food.
+	 */
 	Optional<FoodDTO> update(UUID oid, FoodDTO food);
 
-	/** Changes only the non-null fields of the food itself; profiles and conversions change through update. */
+	/**
+	 * Changes only the non-null fields of the food itself; profiles and conversions change through update. The DTO must
+	 * carry the current version, otherwise a StaleVersionException is thrown.
+	 */
 	Optional<FoodDTO> patchByOid(UUID oid, FoodDTO food);
 
 	/** Foods are never deleted (decision D6 of #34); returns false when the food does not exist. */

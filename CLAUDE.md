@@ -118,6 +118,17 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - Shared code that belongs to no module lives in com.vyctus.common (no schema).
 - AuditedEntitiesTest fails when a new audited entity misses the interface or the listener.
 
+## Optimistic locking
+- `update` and `patchByOid` of a versioned entity accept only a DTO with the current version (GitHub issue #70).
+  Directly after loading the row call VersionCheck.requireCurrent(oid, dto.getVersion(), entity.getVersion())
+  (com.vyctus.common.version); a missing or outdated version throws StaleVersionException.
+- Two transactions at the same moment pass this check; the @Version column stops the second one at the flush.
+  Callers catch Spring's OptimisticLockingFailureException, the supertype of both exceptions.
+- Flush before mapping the result, so that the returned DTO carries the raised version.
+- The version of an aggregate root (Meal, Food) protects its children, whose own versions are not checked. An accepted
+  `update` of an aggregate sets `updated` on the root, so that its version is raised also when only children changed,
+  and flushes the root before it writes the children, so that a conflict is found by the version.
+
 ## Service method naming
 - list...      : returns a list without parameters (e.g. listLocales()).
 - find...      : returns a single item for a given oid or primary key
@@ -136,7 +147,7 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   (other modules only through their api packages), common depends on no module, no cycles between modules,
   api services expose no internal type, placement of entities/repositories/mappers/DTOs/exceptions,
   @Service + @Transactional on service impls, @Mapper(componentModel = "spring"), @Query on
-  list/find/retrieve repository methods.
+  list/find/retrieve repository methods, VersionCheck in update/patchByOid of service impls.
 - ArchitectureTest applies them to the production classes; ArchitectureRulesTest proves each rule against
   fixture classes in src/test/java/archfixture (outside com.vyctus, so no Spring or JPA scan sees them).
 - A new rule in this file gets an ArchUnit rule (with a fixture test) where it can be expressed as one.

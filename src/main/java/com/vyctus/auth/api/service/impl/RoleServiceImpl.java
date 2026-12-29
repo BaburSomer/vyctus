@@ -21,6 +21,7 @@ import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.mapper.UserMapper;
 import com.vyctus.auth.internal.repository.RoleRepository;
+import com.vyctus.common.version.VersionCheck;
 
 @Service
 @Transactional
@@ -60,10 +61,12 @@ public class RoleServiceImpl implements RoleService {
 	@Override
 	public Optional<RoleDTO> update(UUID oid, RoleDTO dto) {
 		return repo.findById(oid).map(role -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), role.getVersion());
 			role.setName(dto.getName());
 			role.setDescription(dto.getDescription());
 
 			Role updated = repo.save(role);
+			repo.flush(); // raises the version before it is mapped
 
 			return mapper.toDto(updated);
 		});
@@ -82,6 +85,7 @@ public class RoleServiceImpl implements RoleService {
 	@Override
 	public Optional<RoleDTO> patchByOid(UUID oid, RoleDTO dto) {
 		return repo.findById(oid).map(role -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), role.getVersion());
 
 			if (dto.getName() != null) {
 				role.setName(dto.getName());
@@ -92,6 +96,7 @@ public class RoleServiceImpl implements RoleService {
 			}
 
 			Role updated = repo.save(role);
+			repo.flush(); // raises the version before it is mapped
 
 			return mapper.toDto(updated);
 		});

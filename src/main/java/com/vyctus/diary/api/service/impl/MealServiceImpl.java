@@ -8,6 +8,8 @@ package com.vyctus.diary.api.service.impl;
 
 import java.math.BigDecimal;
 import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -18,11 +20,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.version.VersionCheck;
 import com.vyctus.diary.api.exception.EmptyMealException;
 import com.vyctus.diary.api.exception.InvalidMealTypeException;
 import com.vyctus.diary.api.exception.UnknownMealItemException;
@@ -98,8 +103,10 @@ public class MealServiceImpl implements MealService {
 	@Override
 	public Optional<MealDTO> update(UUID oid, MealDTO dto) {
 		return repo.findById(oid).map(meal -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), meal.getVersion());
 			validateMealType(dto.getMealType());
-			if (!mergeItems(meal, itemsOf(dto))) {
+			ItemChanges changes = matchItems(meal, itemsOf(dto));
+			if (changes.leaveNoItem()) {
 				log.warn("Meal {} is not updated: a meal must have at least one item", meal.getOid());
 				return mapper.toDto(meal);
 			}
@@ -109,15 +116,21 @@ public class MealServiceImpl implements MealService {
 			meal.setMealTime(dto.getMealTime());
 			meal.setNotes(dto.getNotes());
 
-			meal.setTotalCalories(sumCalories(meal));
+			meal.setTotalCalories(changes.sumCalories());
+			// Changes the row of the meal itself, so that its version is raised also when only items changed.
+			meal.setUpdated(Timestamp.from(Instant.now()));
+			// The meal goes first: a conflict must be found by its version, not by a constraint of the items.
+			repo.flush();
 
-			return mapper.toDto(repo.save(meal));
+			applyItemChanges(meal, changes);
+			return saveAndMap(meal);
 		});
 	}
 
 	@Override
 	public Optional<MealDTO> patchByOid(UUID oid, MealDTO dto) {
 		return repo.findById(oid).map(meal -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), meal.getVersion());
 			if (dto.getMealType() != null) {
 				validateMealType(dto.getMealType());
 				meal.setMealType(dto.getMealType());
@@ -135,7 +148,7 @@ public class MealServiceImpl implements MealService {
 				meal.setNotes(dto.getNotes());
 			}
 
-			return mapper.toDto(repo.save(meal));
+			return saveAndMap(meal);
 		});
 	}
 
@@ -149,6 +162,13 @@ public class MealServiceImpl implements MealService {
 		return true;
 	}
 
+	/** Flushes before mapping, so that the DTO carries the raised version. */
+	private MealDTO saveAndMap(Meal meal) {
+		Meal saved = repo.save(meal);
+		repo.flush();
+		return mapper.toDto(saved);
+	}
+
 	private void validateMealType(String mealType) {
 		if (!mealTypeService.isValidMealType(mealType)) {
 			throw new InvalidMealTypeException(mealType);
@@ -160,11 +180,16 @@ public class MealServiceImpl implements MealService {
 	 * an item missing in the DTO is removed. Repeated oids are logged and ignored. Unknown oids are logged and ignored
 	 * when no item of the meal is missing, otherwise the update is rejected (decisions D3, D6 and D7 of #69).
 	 *
-	 * @return false when the meal would have no item left; then nothing is changed
+	 * Changes nothing; see {@link #applyItemChanges}.
 	 */
-	private boolean mergeItems(Meal meal, List<MealItemDTO> itemDtos) {
+	private ItemChanges matchItems(Meal meal, List<MealItemDTO> itemDtos) {
 		Map<UUID, MealItem> missing = meal.getMealItems().stream()
 				.collect(Collectors.toMap(MealItem::getOid, Function.identity()));
+		// The items were loaded after the meal: do not judge the DTO by items of a newer version.
+		if (repo.isOutdated(meal.getOid(), meal.getVersion())) {
+			throw new ObjectOptimisticLockingFailureException(Meal.class, meal.getOid());
+		}
+
 		Set<UUID> matchedOids = new HashSet<>();
 		Map<MealItem, MealItemDTO> changed = new LinkedHashMap<>();
 		List<MealItemDTO> added = new ArrayList<>();
@@ -195,17 +220,39 @@ public class MealServiceImpl implements MealService {
 		if (!repeatedOids.isEmpty()) {
 			log.info("Ignored repeated items in the update of meal {}: {}", meal.getOid(), repeatedOids);
 		}
-		if (changed.isEmpty() && added.isEmpty()) {
-			return false;
-		}
+		return new ItemChanges(changed, added, List.copyOf(missing.values()));
+	}
 
-		changed.forEach(MealServiceImpl::copyValues);
-		missing.values().forEach(meal::removeMealItem);
-		added.stream().map(itemMapper::toEntity).forEach(item -> {
+	private void applyItemChanges(Meal meal, ItemChanges changes) {
+		changes.changed.forEach(MealServiceImpl::copyValues);
+		changes.removed.forEach(meal::removeMealItem);
+		changes.added.stream().map(itemMapper::toEntity).forEach(item -> {
 			resetIdentity(item);
 			meal.addMealItem(item);
 		});
-		return true;
+	}
+
+	/** What an update does with the items of a meal. No record: its public accessors would expose the entity. */
+	private static final class ItemChanges {
+
+		private final Map<MealItem, MealItemDTO> changed;
+		private final List<MealItemDTO>          added;
+		private final List<MealItem>             removed;
+
+		private ItemChanges(Map<MealItem, MealItemDTO> changed, List<MealItemDTO> added, List<MealItem> removed) {
+			this.changed = changed;
+			this.added   = added;
+			this.removed = removed;
+		}
+
+		boolean leaveNoItem() {
+			return changed.isEmpty() && added.isEmpty();
+		}
+
+		BigDecimal sumCalories() {
+			return Stream.concat(changed.values().stream(), added.stream()).map(MealItemDTO::getCalories)
+					.reduce(BigDecimal.ZERO, BigDecimal::add);
+		}
 	}
 
 	private static List<MealItemDTO> itemsOf(MealDTO dto) {

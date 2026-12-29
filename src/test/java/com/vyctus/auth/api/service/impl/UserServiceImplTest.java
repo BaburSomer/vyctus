@@ -7,6 +7,7 @@
 package com.vyctus.auth.api.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,10 +24,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.internal.entity.Role;
@@ -60,7 +65,7 @@ class UserServiceImplTest {
 	@BeforeEach
 	void setUp() throws Exception {
 		this.entity1 = User.builder().firstName("Bab").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1963, 11, 18)))
-				.height(new BigDecimal("169.3")).createdBy("The Tester").oid(UUID.randomUUID()).build();
+				.height(new BigDecimal("169.3")).createdBy("The Tester").oid(UUID.randomUUID()).version(3).build();
 		this.entity2 = User.builder().firstName("Elf").lastName("Som").birthDate(Date.valueOf(LocalDate.of(1966, 4, 6))).height(new BigDecimal("163.3"))
 				.createdBy("The Tester").oid(UUID.randomUUID()).build();
 
@@ -147,6 +152,7 @@ class UserServiceImplTest {
 		UUID uuid = entity1.getOid();
 
 		UserDTO input = new UserDTO();
+		input.setVersion(entity1.getVersion());
 		input.setFirstName("Tester");
 		input.setLastName("The Tester");
 
@@ -198,6 +204,7 @@ class UserServiceImplTest {
 		entity1.setLastName("The Tester");
 
 		UserDTO input = new UserDTO();
+		input.setVersion(entity1.getVersion());
 		input.setFirstName("Another Tester");
 		// LastName intentionally omitted.
 
@@ -342,6 +349,7 @@ class UserServiceImplTest {
 	void shouldPatchAllGivenFieldsOfUser() {
 		UUID uuid = entity1.getOid();
 		UserDTO input = new UserDTO();
+		input.setVersion(entity1.getVersion());
 		input.setFirstName("Ada");
 		input.setLastName("Lovelace");
 		input.setBirthDate(java.sql.Date.valueOf("1815-12-10"));
@@ -361,6 +369,8 @@ class UserServiceImplTest {
 	@Test
 	void shouldKeepAllFieldsWhenPatchingUserWithEmptyInput() {
 		UUID uuid = entity1.getOid();
+		UserDTO input = new UserDTO();
+		input.setVersion(entity1.getVersion());
 		entity1.setFirstName("Tester");
 		entity1.setLastName("The Tester");
 		entity1.setBirthDate(java.sql.Date.valueOf("1990-01-01"));
@@ -369,12 +379,46 @@ class UserServiceImplTest {
 		when(repo.save(entity1)).thenReturn(entity1);
 		when(mapper.toDto(entity1)).thenReturn(new UserDTO());
 
-		assertThat(service.patchByOid(uuid, new UserDTO())).isPresent();
+		assertThat(service.patchByOid(uuid, input)).isPresent();
 
 		assertThat(entity1.getFirstName()).isEqualTo("Tester");
 		assertThat(entity1.getLastName()).isEqualTo("The Tester");
 		assertThat(entity1.getBirthDate()).isEqualTo(java.sql.Date.valueOf("1990-01-01"));
 		assertThat(entity1.getHeight()).isEqualByComparingTo("180.0");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectUpdateWhenVersionIsMissingOrNotCurrent(Integer version) {
+		UUID uuid = entity1.getOid();
+		String before = entity1.getFirstName();
+		UserDTO input = new UserDTO();
+		input.setFirstName("Outdated");
+		input.setVersion(version);
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+
+		assertThatThrownBy(() -> service.update(uuid, input)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(entity1.getFirstName()).isEqualTo(before);
+		verify(repo, never()).save(any());
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectPatchWhenVersionIsMissingOrNotCurrent(Integer version) {
+		UUID uuid = entity1.getOid();
+		String before = entity1.getFirstName();
+		UserDTO input = new UserDTO();
+		input.setFirstName("Outdated");
+		input.setVersion(version);
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+
+		assertThatThrownBy(() -> service.patchByOid(uuid, input)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(entity1.getFirstName()).isEqualTo(before);
+		verify(repo, never()).save(any());
 	}
 
 }

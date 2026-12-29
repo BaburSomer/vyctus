@@ -25,12 +25,16 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.nutrition.api.exception.InvalidFoodCategoryException;
 import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
@@ -57,6 +61,7 @@ import com.vyctus.nutrition.internal.repository.FoodUnitConversionRepository;
 @ExtendWith(MockitoExtension.class)
 class FoodServiceImplTest {
 
+	private static final Integer VERSION = 3;
 	private static final UUID FOOD_OID = UUID.randomUUID();
 
 	@Mock
@@ -268,7 +273,7 @@ class FoodServiceImplTest {
 		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(stored));
 		when(repo.saveAndFlush(stored)).thenReturn(stored);
 		when(conversionRepo.retrieveConversionsForFood(FOOD_OID)).thenReturn(List.of());
-		FoodDTO patch = FoodDTO.builder().alternateName("Pirinç").nutritionProfiles(null).build();
+		FoodDTO patch = FoodDTO.builder().alternateName("Pirinç").nutritionProfiles(null).version(VERSION).build();
 
 		FoodDTO patched = service.patchByOid(FOOD_OID, patch).orElseThrow();
 
@@ -283,7 +288,7 @@ class FoodServiceImplTest {
 	void shouldRejectPatchWithInvalidFoodCategory() {
 		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(storedRice()));
 		when(foodCategoryService.isValidFoodCategory("SWEETS")).thenReturn(false);
-		FoodDTO patch = FoodDTO.builder().foodCategory("SWEETS").build();
+		FoodDTO patch = FoodDTO.builder().foodCategory("SWEETS").version(VERSION).build();
 
 		assertThatThrownBy(() -> service.patchByOid(FOOD_OID, patch)).isInstanceOf(InvalidFoodCategoryException.class);
 		verify(repo, never()).saveAndFlush(any());
@@ -307,6 +312,40 @@ class FoodServiceImplTest {
 		verify(repo, never()).saveAndFlush(any());
 	}
 
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectUpdateWhenVersionIsMissingOrNotCurrent(Integer version) {
+		Food stored = storedRice();
+		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(stored));
+		FoodDTO dto = riceDto("RAW");
+		dto.setName("White rice");
+		dto.setVersion(version);
+
+		assertThatThrownBy(() -> service.update(FOOD_OID, dto)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(stored.getName()).isEqualTo("Rice");
+		verify(repo, never()).saveAndFlush(any());
+		verifyNoInteractions(conversionRepo, foodCategoryService);
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectPatchWhenVersionIsMissingOrNotCurrent(Integer version) {
+		Food stored = storedRice();
+		when(repo.findById(FOOD_OID)).thenReturn(Optional.of(stored));
+		FoodDTO dto = riceDto("RAW");
+		dto.setName("White rice");
+		dto.setVersion(version);
+
+		assertThatThrownBy(() -> service.patchByOid(FOOD_OID, dto)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(stored.getName()).isEqualTo("Rice");
+		verify(repo, never()).saveAndFlush(any());
+		verifyNoInteractions(conversionRepo, foodCategoryService);
+	}
+
 	private void givenValidReferenceData() {
 		lenient().when(foodCategoryService.isValidFoodCategory(anyString())).thenReturn(true);
 		lenient().when(preparationStateService.isValidPreparationState(anyString())).thenReturn(true);
@@ -315,7 +354,7 @@ class FoodServiceImplTest {
 
 	private Food storedRice() {
 		Food rice = Food.builder().oid(FOOD_OID).foodCategory("GRAINS_CEREALS").name("Rice").description("Rice")
-				.enabled(true).version(0).build();
+				.enabled(true).version(VERSION).build();
 		rice.addNutritionProfile(storedProfile("RAW", "360.00"));
 		rice.addNutritionProfile(storedProfile("BOILED", "130.00"));
 		return rice;
@@ -343,7 +382,7 @@ class FoodServiceImplTest {
 					.refUnit("GRAM").calories(new BigDecimal("360.00")).unitConversions(conversions).build());
 		}
 		return FoodDTO.builder().foodCategory("GRAINS_CEREALS").name("Rice").enabled(true)
-				.nutritionProfiles(profiles).build();
+				.nutritionProfiles(profiles).version(VERSION).build();
 	}
 
 	private FoodNutritionProfileDTO profile(FoodDTO food, String prepState) {

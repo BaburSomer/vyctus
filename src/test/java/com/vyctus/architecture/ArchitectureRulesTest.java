@@ -145,6 +145,18 @@ class ArchitectureRulesTest {
 				"retrieveThingsForOwner");
 	}
 
+	@Test
+	void shouldAllowServiceChangesWithVersionCheck() {
+		assertNoViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.good");
+	}
+
+	@Test
+	void shouldRejectServiceChangesWithoutVersionCheck() {
+		assertViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.bad", "UncheckedServiceImpl.update(");
+		assertViolation(ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION, "archfixture.r7.bad",
+				"UncheckedServiceImpl.patchByOid(");
+	}
+
 	private static EvaluationResult evaluate(ArchRule rule, String fixturePackage) {
 		JavaClasses classes = new ClassFileImporter().importPackages(fixturePackage);
 		return rule.evaluate(classes);

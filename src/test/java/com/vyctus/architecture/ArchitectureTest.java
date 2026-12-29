@@ -55,4 +55,7 @@ class ArchitectureTest {
 	@ArchTest
 	static final ArchRule namedRepositoryMethodsHaveQuery = ArchitectureRules.NAMED_REPOSITORY_METHODS_HAVE_QUERY;
 
+	@ArchTest
+	static final ArchRule serviceChangesCheckVersion = ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION;
+
 }

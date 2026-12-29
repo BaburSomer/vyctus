@@ -18,12 +18,16 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.vyctus.auth.api.exception.InvalidLocaleException;
 import com.vyctus.auth.api.exception.UnknownUserException;
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.auth.api.model.UserPreferenceDTO;
 import com.vyctus.auth.internal.entity.User;
 import com.vyctus.auth.internal.entity.UserPreference;
@@ -72,7 +76,7 @@ class UserPreferenceServiceImplTest {
 				.createdBy("The Tester").oid(UUID.randomUUID()).build();
 
 		this.entity1 = UserPreference.builder().energyUnit("kcal").localeId("tr").measurementSystem("metric").timezone("GMT+3").user(user1)
-				.oid(UUID.randomUUID()).createdBy("The Tester").build();
+				.oid(UUID.randomUUID()).createdBy("The Tester").version(3).build();
 		this.entity2 = UserPreference.builder().energyUnit("joule").localeId("en").measurementSystem("english").timezone("GMT+0").user(user2)
 				.oid(UUID.randomUUID()).createdBy("The Tester").build();
 
@@ -198,6 +202,7 @@ class UserPreferenceServiceImplTest {
 		UUID uuid = entity1.getOid();
 
 		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setVersion(entity1.getVersion());
 		input.setUserOid(dto1.getUserOid());
 		input.setLocaleId(dto1.getLocaleId());
 
@@ -279,6 +284,7 @@ class UserPreferenceServiceImplTest {
 		entity1.setTimezone("GMT-TEST");
 
 		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setVersion(entity1.getVersion());
 		input.setMeasurementSystem("Another TEST");
 		// Timezone intentionally omitted.
 
@@ -398,6 +404,7 @@ class UserPreferenceServiceImplTest {
 	void shouldPatchAllGivenFieldsOfUserPreference() {
 		UUID uuid = entity1.getOid();
 		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setVersion(entity1.getVersion());
 		input.setTimezone("Europe/Berlin");
 		input.setMeasurementSystem("IMPERIAL");
 		input.setEnergyUnit("KJ");
@@ -415,6 +422,8 @@ class UserPreferenceServiceImplTest {
 	@Test
 	void shouldKeepAllFieldsWhenPatchingUserPreferenceWithEmptyInput() {
 		UUID uuid = entity1.getOid();
+		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setVersion(entity1.getVersion());
 		entity1.setTimezone("Europe/Istanbul");
 		entity1.setMeasurementSystem("METRIC");
 		entity1.setEnergyUnit("KCAL");
@@ -422,11 +431,45 @@ class UserPreferenceServiceImplTest {
 		when(repo.save(entity1)).thenReturn(entity1);
 		when(mapper.toDto(entity1)).thenReturn(new UserPreferenceDTO());
 
-		assertThat(service.patchByOid(uuid, new UserPreferenceDTO())).isPresent();
+		assertThat(service.patchByOid(uuid, input)).isPresent();
 
 		assertThat(entity1.getTimezone()).isEqualTo("Europe/Istanbul");
 		assertThat(entity1.getMeasurementSystem()).isEqualTo("METRIC");
 		assertThat(entity1.getEnergyUnit()).isEqualTo("KCAL");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectUpdateWhenVersionIsMissingOrNotCurrent(Integer version) {
+		UUID uuid = entity1.getOid();
+		String before = entity1.getTimezone();
+		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setTimezone("Outdated");
+		input.setVersion(version);
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+
+		assertThatThrownBy(() -> service.update(uuid, input)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(entity1.getTimezone()).isEqualTo(before);
+		verify(repo, never()).save(any());
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectPatchWhenVersionIsMissingOrNotCurrent(Integer version) {
+		UUID uuid = entity1.getOid();
+		String before = entity1.getTimezone();
+		UserPreferenceDTO input = new UserPreferenceDTO();
+		input.setTimezone("Outdated");
+		input.setVersion(version);
+		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
+
+		assertThatThrownBy(() -> service.patchByOid(uuid, input)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(entity1.getTimezone()).isEqualTo(before);
+		verify(repo, never()).save(any());
 	}
 
 }

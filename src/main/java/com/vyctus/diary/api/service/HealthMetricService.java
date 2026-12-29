@@ -23,6 +23,7 @@ public interface HealthMetricService {
 
 	HealthMetricDTO insert(HealthMetricDTO dto);
 
+	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<HealthMetricDTO> update(UUID oid, HealthMetricDTO dto);
 
 	Boolean deleteByOid(UUID oid);
