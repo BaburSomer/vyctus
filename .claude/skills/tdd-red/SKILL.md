@@ -9,7 +9,8 @@ The rules are in CLAUDE.md ("TDD rules", "Testing conventions", "Service method 
 
 1. Read the plan `docs/plans/<issue>-<topic>.md` and take the next step: one layer only
    (migration, entity, mapper, repository, service, ...).
-2. Make sure the environment works: `bash scripts/ensure-docker.sh` (cloud sessions; JDK 25 is JAVA_HOME).
+2. Nothing to prepare: in cloud sessions `./mvnw` selects JDK 25 and starts Docker itself
+   (CLAUDE.md "Commands").
 3. Write the tests of that step, following the templates named in CLAUDE.md
    (repository: @DataJpaTest + Replace.NONE + PostgresTestConfiguration; service: Mockito, no Spring context;
    migration: @SpringBootTest + information_schema). Test names `shouldXxx` / `shouldXxxWhenYyy`, AssertJ.

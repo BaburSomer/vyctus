@@ -17,7 +17,7 @@ The rules are in CLAUDE.md ("TDD rules", "Database and Flyway rules", "Module bo
    never a cross-schema foreign key; new NOT NULL columns need a default or a backfill.
 4. Run the RED test classes: `./mvnw -q test -Dtest='<Classes>'`.
 5. Run the full suite and count: `rm -rf target/surefire-reports; ./mvnw -q test; bash scripts/count-tests.sh`.
-   "Could not find a valid Docker environment" -> `bash scripts/ensure-docker.sh`, run again.
+   "Could not find a valid Docker environment" -> run again, `./mvnw` restarts Docker itself.
    Failing tests: re-run only those while fixing; the full suite again at the end.
 6. Commit the production change (plus the plan, when a decision changed):
    ```
