@@ -33,14 +33,23 @@ Limits for the design:
   user already has the role or does not have it. An unknown user gives `UnknownUserException`, an unknown role the new
   `UnknownRoleException`. The version of the user is not raised, because its row does not change. `UserDTO.roles` stays
   read-only, and the Javadoc of `UserService` says so.
-- **Names** (D5): `V33__allow_users_with_same_name.sql` drops `idx_users_2`. The oid identifies a user.
+- **What identifies a user** (D5): `idx_users_2` goes. `auth.users` gets
+  - `email`: mandatory and unique without regard to case (unique index on `lower(email)`), `@Email`, at most 254
+    characters;
+  - `username`: optional in the DTO. When it is null or blank, the service builds it from first and last name in
+    PascalCase (`Ada` + `Lovelace` = `AdaLovelace`), without the middle name;
+  - `middle_name`: optional, varchar(50) like the other names.
+
+  Open for this part: D6 and D7.
 - CLAUDE.md: module layout gets `api/event` and `internal/listener`; a rule that data of a deleted user is deleted
   through `UserDeletedEvent`. ArchUnit: classes ending in `Event` live in `..api.event..`, with a fixture test.
 
 Known limit: a meal inserted at the very moment its user is deleted can still be left over, because no foreign key
 connects the schemas. Not solved here.
 
-## Decisions (open)
+## Decisions (D1-D5 accepted 2026-12-29, D6 and D7 open)
+D1-D4 as recommended. D5: a unique e-mail (option b), plus an optional user name that is generated when it is missing,
+plus the missing middle name.
 - **D1** What happens when a user is deleted:
   a) the user is really deleted, with role assignments and preferences (recommended); health data can be erased on
   request, and no query has to filter;
@@ -62,6 +71,14 @@ connects the schemas. Not solved here.
   a) the oid only; the unique index goes (recommended). A unique e-mail or user name comes with authentication;
   b) a unique e-mail now: new mandatory column, the existing users need values;
   c) name plus birth date unique; rare, but two real people can still collide.
+- **D6** (open) Is the user name unique:
+  a) yes (recommended); a generated name that is taken gets a number (`AdaLovelace2`), a given name that is taken is
+  rejected with an api exception;
+  b) no, it is a display name only.
+- **D7** (open) E-mail of the existing users:
+  a) the migration writes a unique placeholder such as `<oid>@example.invalid` (recommended); no real address gets into
+  the public repository;
+  b) the column stays nullable for them, only the service requires an e-mail.
 
 ## Test classes
 - `auth/api/service/impl/UserServiceImplTest` (new mocks for the new constructor arguments; existing cases unchanged):
@@ -74,19 +91,21 @@ connects the schemas. Not solved here.
 - `auth/internal/repository`: cases for the new queries on `UserRoleRepository` and `UserPreferenceRepository`
 - `diary/api/service/UserDeletionTest` (new, PostgreSQL): shouldDeleteMealsAndHealthMetricsOfDeletedUser,
   shouldKeepDiaryDataOfOtherUsers, shouldKeepUserWhenDiaryDeletionFails
-- `config/AuthMigrationTest`: shouldAllowUsersWithSameName
+- `config/AuthMigrationTest`: shouldAllowUsersWithSameName; the cases for D5-D7 follow with step 7
 - `architecture/ArchitectureRulesTest`: event placement
 
 `UserRoleRepositoryTest.shouldNotDeleteUserWithExistingRoleAssignments` and the same case for roles stay valid: the
 foreign keys do not change, the service deletes the dependent rows first.
 
 ## Steps (each RED and GREEN a separate commit)
-1. `RED/GREEN test condition for AUTH users with same name - #72` (finding 13, D5)
+D1-D4 come first, because they do not depend on D6 and D7.
+1. `RED/GREEN test condition for AUTH queries for assignments and preferences of a user - #72`
 2. `RED/GREEN test condition for AUTH role assignment - #72` (finding 12, D4)
 3. `RED/GREEN test condition for AUTH delete assigned role - #72` (finding 7, D3)
-4. `RED/GREEN test condition for AUTH delete user with roles and preferences - #72` (finding 7, D1)
-5. `RED/GREEN test condition for ARCHITECTURE event placement - #72`
-6. `RED/GREEN test condition for DIARY data of deleted user - #72` (finding 11, D2); the GREEN commit updates CLAUDE.md
-   and carries `- closes #72`
+4. `RED/GREEN test condition for ARCHITECTURE event placement - #72`
+5. `RED/GREEN test condition for AUTH delete user with roles and preferences - #72` (finding 7, D1)
+6. `RED/GREEN test condition for DIARY data of deleted user - #72` (finding 11, D2), with the CLAUDE.md changes
+7. E-mail, user name and middle name (finding 13, D5-D7): migration, entity, mapper and service steps are written here
+   when D6 and D7 are answered. The last GREEN commit carries `- closes #72`.
 
 Then the full suite, the automated review and the pull request.
