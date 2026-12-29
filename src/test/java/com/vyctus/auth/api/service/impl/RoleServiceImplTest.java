@@ -521,4 +521,19 @@ class RoleServiceImplTest {
 
 		assertNothingLogged(output, RoleServiceImpl.class);
 	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogInsertAndDeleteOfRoleWhenFlushFails(CapturedOutput output) {
+		UUID oid = role1.getOid();
+		when(mapper.toEntity(dto1)).thenReturn(role1);
+		when(repo.save(role1)).thenReturn(role1);
+		when(repo.existsById(oid)).thenReturn(true);
+		doThrow(new DataIntegrityViolationException("Test")).when(repo).flush();
+
+		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> service.deleteByOid(oid)).isInstanceOf(DataIntegrityViolationException.class);
+
+		assertNothingLogged(output, RoleServiceImpl.class);
+	}
 }

@@ -6,6 +6,7 @@
  */
 package com.vyctus.diary.api.service.impl;
 
+import static org.mockito.Mockito.doThrow;
 import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
 import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,6 +38,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
@@ -330,6 +332,22 @@ class HealthMetricServiceImplTest {
 		service.update(unknown, metricDto);
 		service.deleteByOid(unknown);
 		assertThatThrownBy(() -> service.insert(metricDto)).isInstanceOf(InvalidValueException.class);
+
+		assertNothingLogged(output, HealthMetricServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogInsertAndDeleteOfHealthMetricWhenFlushFails(CapturedOutput output) {
+		UUID oid = metric.getOid();
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mapper.toEntity(metricDto)).thenReturn(metric);
+		when(repo.save(metric)).thenReturn(metric);
+		when(repo.existsById(oid)).thenReturn(true);
+		doThrow(new DataIntegrityViolationException("Test")).when(repo).flush();
+
+		assertThatThrownBy(() -> service.insert(metricDto)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> service.deleteByOid(oid)).isInstanceOf(DataIntegrityViolationException.class);
 
 		assertNothingLogged(output, HealthMetricServiceImpl.class);
 	}

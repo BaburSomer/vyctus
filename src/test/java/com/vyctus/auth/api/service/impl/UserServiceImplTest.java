@@ -6,6 +6,7 @@
  */
 package com.vyctus.auth.api.service.impl;
 
+import static org.mockito.Mockito.doThrow;
 import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
 import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,6 +40,7 @@ import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.auth.api.event.UserDeletedEvent;
@@ -841,6 +843,39 @@ class UserServiceImplTest {
 		service.assignRole(entity1.getOid(), role.getOid()); // already assigned
 		service.removeRole(entity1.getOid(), role.getOid()); // not assigned any more
 		assertThatThrownBy(() -> service.update(entity1.getOid(), dto1)).isInstanceOf(StaleVersionException.class);
+
+		assertNothingLogged(output, UserServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogInsertAndDeleteOfUserWhenFlushFails(CapturedOutput output) {
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(repo.existsById(any())).thenReturn(true);
+		doThrow(new DataIntegrityViolationException("Test")).when(repo).flush();
+		UUID oid = entity1.getOid();
+
+		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> service.deleteByOid(oid)).isInstanceOf(DataIntegrityViolationException.class);
+
+		assertNothingLogged(output, UserServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogRoleChangesWhenFlushFails(CapturedOutput output) {
+		Role role = Role.builder().oid(UUID.randomUUID()).build();
+		when(repo.findById(entity1.getOid())).thenReturn(Optional.of(entity1));
+		when(roleRepo.findById(role.getOid())).thenReturn(Optional.of(role));
+		when(userRoleRepo.findUserRole(entity1.getOid(), role.getOid())).thenReturn(Optional.empty(),
+				Optional.of(new UserRole()));
+		doThrow(new DataIntegrityViolationException("Test")).when(userRoleRepo).flush();
+
+		assertThatThrownBy(() -> service.assignRole(entity1.getOid(), role.getOid()))
+				.isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> service.removeRole(entity1.getOid(), role.getOid()))
+				.isInstanceOf(DataIntegrityViolationException.class);
 
 		assertNothingLogged(output, UserServiceImpl.class);
 	}

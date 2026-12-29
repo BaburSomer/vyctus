@@ -36,7 +36,7 @@ Issue: https://github.com/BaburSomer/vyctus/issues/75
 - **Log or throw, never both:** a service that rejects input throws and does not log. The place that catches the
   exception (later the web layer) logs it once. Reading methods and calls that change nothing (e.g. an unknown oid) do
   not log.
-- An INFO line is written after the repository call, inside the transaction. If the commit fails afterwards, the line
+- An INFO line is written after the flush, inside the transaction. If the commit fails afterwards, the line
   stays in the log although the change was rolled back; the error follows it.
 - **Personal data:** a message contains oids, keys, field names and counts only. Never names, user names, e-mail, birth
   date, height, weight, BMI or notes, and never a whole DTO or entity.
@@ -50,7 +50,8 @@ All as recommended; D2 was extended and D4 confirmed by the owner.
     method can be forgotten, new controllers are covered automatically, and "exiting" is also logged when the method throws
     (`exiting <method> with UnknownUserException`). Spring AOP is already on the classpath (data-jpa starter).
   - Parameters, results and exception messages are not part of the line (D3). The logger is the one of the
-    implementing class. The aspect runs outside the transaction: "exiting" means that the commit is over.
+    implementing class. The aspect runs outside the transaction: for the outermost
+    call "exiting" means that the commit is over; a call that joins a transaction exits before the commit.
   - Limit of the aspect: only public calls between beans are seen, not private methods or calls inside the same class.
 - **D3 Personal data:** the rule plus technical protection:
   1. `logServerErrorDetail=false` for the PostgreSQL driver: the `Detail:` line disappears, the constraint name stays.
@@ -86,3 +87,12 @@ localization and the read-only nutrition services change nothing at runtime, so 
 6. `RED/GREEN test condition for DIARY change logging - #75`
 7. `RED/GREEN test condition for NUTRITION change logging - #75`
 8. `Document logging rules in CLAUDE.md and README - closes #75` (new section "Logging"; README: `dev` profile)
+
+Added after the automated review (run 1):
+
+9. `RED/GREEN test condition for AUTH and DIARY changes logged after the flush - #75`: inserts, deletes and role changes
+   are flushed before the INFO line, so that a constraint error never follows a success line
+10. `RED/GREEN test condition for AUTH and DIARY personal data in builders - #75`: Lombok builders have a `toString` of their own
+11. `RED/GREEN test condition for DIARY and NUTRITION calls without a change - #75`: the listener logs the number of deleted
+    rows and nothing for 0; disabling a disabled food neither saves nor logs
+12. Tests for the two existing lines about ignored meal items; wording in CLAUDE.md, the Javadoc of the aspect and this plan

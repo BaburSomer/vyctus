@@ -25,6 +25,12 @@ public final class LogAssertions {
 				.asString().contains(level.name()).endsWith(message);
 	}
 
+	/** The class logged this line, perhaps among others. */
+	public static void assertLogged(CapturedOutput output, Class<?> logger, LogLevel level, String message) {
+		assertThat(output.getAll().lines()).anyMatch(line -> line.contains(logger.getSimpleName())
+				&& line.contains(level.name()) && line.endsWith(message));
+	}
+
 	public static void assertNothingLogged(CapturedOutput output, Class<?> logger) {
 		assertThat(output.getAll().lines()).noneMatch(line -> line.contains(logger.getSimpleName()));
 	}

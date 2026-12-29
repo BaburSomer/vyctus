@@ -6,6 +6,7 @@
  */
 package com.vyctus.diary.api.service.impl;
 
+import static org.mockito.Mockito.doThrow;
 import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
 import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,6 +42,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
@@ -647,6 +649,24 @@ class MealServiceImplTest {
 		service.patchByOid(unknown, mealDto);
 		service.deleteByOid(unknown);
 		assertThatThrownBy(() -> service.insert(mealDto)).isInstanceOf(UnknownUserException.class);
+
+		assertNothingLogged(output, MealServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogInsertAndDeleteOfMealWhenFlushFails(CapturedOutput output) {
+		UUID oid = meal.getOid();
+		mealDto.setMealItems(List.of(itemDto("80.00")));
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(mapper.toEntity(mealDto)).thenReturn(meal);
+		when(repo.save(meal)).thenReturn(meal);
+		when(repo.existsById(oid)).thenReturn(true);
+		doThrow(new DataIntegrityViolationException("Test")).when(repo).flush();
+
+		assertThatThrownBy(() -> service.insert(mealDto)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> service.deleteByOid(oid)).isInstanceOf(DataIntegrityViolationException.class);
 
 		assertNothingLogged(output, MealServiceImpl.class);
 	}

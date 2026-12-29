@@ -1,5 +1,6 @@
 package com.vyctus.auth.api.service.impl;
 
+import static org.mockito.Mockito.doThrow;
 import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
 import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.vyctus.auth.api.model.EnergyUnit;
 import com.vyctus.auth.api.model.MeasurementSystem;
@@ -541,6 +543,23 @@ class UserPreferenceServiceImplTest {
 		service.patchByOid(unknown, dto1);
 		service.deleteByOid(unknown);
 		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(InvalidLocaleException.class);
+
+		assertNothingLogged(output, UserPreferenceServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldNotLogInsertAndDeleteOfUserPreferenceWhenFlushFails(CapturedOutput output) {
+		UUID oid = entity1.getOid();
+		when(localeService.isValidLocale("tr")).thenReturn(true);
+		when(userRepo.findById(user1.getOid())).thenReturn(Optional.of(user1));
+		when(mapper.toEntity(dto1)).thenReturn(entity1);
+		when(repo.save(entity1)).thenReturn(entity1);
+		when(repo.existsById(oid)).thenReturn(true);
+		doThrow(new DataIntegrityViolationException("Test")).when(repo).flush();
+
+		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> service.deleteByOid(oid)).isInstanceOf(DataIntegrityViolationException.class);
 
 		assertNothingLogged(output, UserPreferenceServiceImpl.class);
 	}
