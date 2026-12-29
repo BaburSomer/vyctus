@@ -85,7 +85,8 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - A role that is assigned cannot be deleted (RoleInUseException). Roles are assigned only with
   `UserService.assignRole` and `removeRole`; `UserDTO.roles` is read-only.
 - First and last name do not identify a user. `username` and `email` are unique without regard to case; every query on
-  them uses the expression of the unique index in V33 (`lower(... COLLATE "und-x-icu")`).
+  them uses the expression of the unique index in V33 (`lower(... COLLATE "und-x-icu")`), as a native query, because
+  JPQL has no collations.
 - `email` is required by UserService only: the column is nullable, because users from before V33 have none.
 
 ## Naming: locale_id
@@ -161,7 +162,8 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   (other modules only through their api packages), common depends on no module, no cycles between modules,
   api services expose no internal type, placement of entities/repositories/mappers/DTOs/exceptions/events,
   @Service + @Transactional on service impls, @Mapper(componentModel = "spring"), @Query on
-  list/find/retrieve repository methods, VersionCheck in update/patchByOid of service impls.
+  list/find/retrieve repository methods, VersionCheck in update/patchByOid of service impls,
+  @EventListener only in internal.listener and in the transaction of the publisher.
 - ArchitectureTest applies them to the production classes; ArchitectureRulesTest proves each rule against
   fixture classes in src/test/java/archfixture (outside com.vyctus, so no Spring or JPA scan sees them).
 - A new rule in this file gets an ArchUnit rule (with a fixture test) where it can be expressed as one.

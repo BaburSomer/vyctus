@@ -63,6 +63,8 @@ class UserDeletionTest {
 	@MockitoSpyBean
 	private HealthMetricRepository healthMetricRepo;
 
+	private final List<UUID> insertedOids = new ArrayList<>();
+
 	private UUID userOid;
 	private UUID otherUserOid;
 
@@ -75,7 +77,7 @@ class UserDeletionTest {
 	@AfterEach
 	void tearDown() {
 		reset(healthMetricRepo); // deleteByOid must work again
-		for (UUID oid : List.of(userOid, otherUserOid)) {
+		for (UUID oid : insertedOids) {
 			mealRepo.deleteAll(mealRepo.retrieveMealsForUser(oid));
 			healthMetricRepo.deleteAll(healthMetricRepo.retrieveHealthMetricsForUser(oid));
 			userService.deleteByOid(oid);
@@ -119,6 +121,7 @@ class UserDeletionTest {
 		user.setBirthDate(Date.valueOf(LocalDate.of(1990, 1, 1)));
 		user.setHeight(new BigDecimal("170.0"));
 		UUID oid = userService.insert(user).getOid();
+		insertedOids.add(oid);
 
 		MealItemDTO item = MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
 				.calories(new BigDecimal("80.00")).build();

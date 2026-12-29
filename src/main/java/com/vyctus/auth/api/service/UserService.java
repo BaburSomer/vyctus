@@ -19,7 +19,11 @@ import com.vyctus.auth.api.model.UserDTO;
  * E-mail and user name are unique without regard to case. insert and update require an e-mail (MissingEmailException).
  * A user without a user name gets one from first and last name in PascalCase, with a number when it is taken
  * (AdaLovelace2). A given value of another user is rejected with an EmailAlreadyUsedException or a
- * UsernameAlreadyUsedException.
+ * UsernameAlreadyUsedException. patchByOid ignores a blank user name, but rejects a blank e-mail.
+ * <p>
+ * The database has the last word on simultaneous calls: when another transaction takes the same e-mail or user name (also
+ * a generated one), assigns the same role or deletes the role at the same moment, the second one fails with Spring's
+ * DataIntegrityViolationException and can be repeated.
  */
 public interface UserService {
 

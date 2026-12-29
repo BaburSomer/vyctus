@@ -21,13 +21,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 			SELECT oid FROM auth.users
 			WHERE lower(username COLLATE "und-x-icu") = lower(CAST(:username AS varchar) COLLATE "und-x-icu")
 			""")
-	Optional<UUID> findOidByUsername(String username);
+	Optional<UUID> retrieveOidForUsername(String username);
 
 	/** Without regard to case, with the expression of the unique index of V33. */
 	@Query(nativeQuery = true, value = """
 			SELECT oid FROM auth.users
 			WHERE lower(email COLLATE "und-x-icu") = lower(CAST(:email AS varchar) COLLATE "und-x-icu")
 			""")
-	Optional<UUID> findOidByEmail(String email);
+	Optional<UUID> retrieveOidForEmail(String email);
 
 }

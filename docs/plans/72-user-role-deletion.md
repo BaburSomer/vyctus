@@ -34,7 +34,8 @@ Limits for the design:
   `UnknownRoleException`. The version of the user is not raised, because its row does not change. `UserDTO.roles` stays
   read-only, and the Javadoc of `UserService` says so.
 - **What identifies a user** (D5): `V33__add_username_and_email_to_users.sql` drops `idx_users_2`. `auth.users` gets
-  - `email`: mandatory and unique without regard to case (unique index on `lower(email)`), `@Email`, at most 254
+  - `email`: mandatory and unique without regard to case (unique index on
+    `lower(email COLLATE "und-x-icu")`, because `lower('INFO')` is `ınfo` in a database with a Turkish locale), `@Email`, at most 254
     characters;
   - `username`: optional in the DTO. When it is null or blank, the service builds it from first and last name in
     PascalCase (`Ada` + `Lovelace` = `AdaLovelace`), without the middle name;
@@ -42,15 +43,17 @@ Limits for the design:
 
   - `email` is nullable in the database (D7). `UserService` requires it in insert and update, so an existing user gets one
     with the next update; patch leaves a missing e-mail alone.
-  - `username` is unique without regard to case (D6). A generated name that is taken gets the next free number
+  - `username` is unique without regard to case, with the same collation (D6). Both are stored trimmed and in composed
+    Unicode form (NFC). A generated name that is taken gets the next free number
     (`AdaLovelace2`), a given name that is taken is rejected. Update and patch keep the stored name when the DTO has
     none; a user without one gets it generated. Existing users have none until their next update or patch.
 - CLAUDE.md: module layout gets `api/event` and `internal/listener`; a rule that data of a deleted user is deleted
   through `UserDeletedEvent`. ArchUnit: classes ending in `Event` live in `..api.event..`, with a fixture test.
 
 Known limit: a meal inserted at the very moment its user is deleted can still be left over, because no foreign key
-connects the schemas. Two requests that take the same user name or e-mail, or assign the same role, at the same moment:
-the second one fails at the unique index with Spring's `DataIntegrityViolationException`. Not solved here.
+connects the schemas. Two requests that take the same user name or e-mail, or assign the same role, at the same moment,
+or that delete a role or user while it gets an assignment:
+the second one fails at the constraint with Spring's `DataIntegrityViolationException`. Not solved here.
 
 ## Decisions (accepted 2026-12-29)
 D1-D4 as recommended. D5: a unique e-mail (option b), plus an optional user name that is generated when it is missing,
@@ -95,7 +98,7 @@ plus the missing middle name. D6 as recommended. D7: option b, the column stays 
   shouldRejectDeletingAssignedRole, shouldDeleteRoleAfterRemovingAssignment, shouldAssignAndRemoveRole
 - `auth/internal/repository`: cases for the new queries on `UserRoleRepository` and `UserPreferenceRepository`
 - `diary/api/service/UserDeletionTest` (new, PostgreSQL): shouldDeleteMealsAndHealthMetricsOfDeletedUser,
-  shouldKeepDiaryDataOfOtherUsers, shouldKeepUserWhenDiaryDeletionFails
+  shouldKeepDiaryDataOfOtherUsers, shouldKeepUserAndMealsWhenDiaryDeletionFails
 - `UserServiceImplTest`, step 9: missing, taken and own e-mail and user name, generated name (PascalCase, next free
   number, fallback `User` for a name without letters), kept name in update and patch
 - `auth/api/service/AuthServiceRoundTripTest`: shouldInsertUsersWithSameNameUnderDifferentUsernames,
@@ -122,5 +125,8 @@ D1-D4 come first, because they were decided first.
 9. `RED/GREEN test condition for AUTH user name and e-mail rules - #72`: service. Existing tests that insert or update a
    user through the service get an e-mail in their input in the RED commit; their expected results stay. The GREEN
    commit carries `- closes #72`.
+10. From the automated review, run 1, a RED/GREEN pair each: `AUTH users of a role in the same transaction`,
+    `DIARY bulk deletion of the data of a user`, `ARCHITECTURE listeners`,
+    `AUTH composed form of user name and e-mail`; then one `Fix review finding` commit.
 
 Then the full suite, the automated review and the pull request.

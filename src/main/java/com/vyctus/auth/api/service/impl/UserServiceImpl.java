@@ -213,7 +213,7 @@ public class UserServiceImpl implements UserService {
 			throw new MissingEmailException();
 		}
 		String normalized = normalize(email);
-		if (belongsToOther(repo.findOidByEmail(normalized), userOid)) {
+		if (belongsToOther(repo.retrieveOidForEmail(normalized), userOid)) {
 			throw new EmailAlreadyUsedException();
 		}
 		return normalized;
@@ -223,7 +223,7 @@ public class UserServiceImpl implements UserService {
 	private String chooseUsername(String given, String stored, String firstName, String lastName, UUID userOid) {
 		if (!isBlank(given)) {
 			String normalized = normalize(given);
-			if (belongsToOther(repo.findOidByUsername(normalized), userOid)) {
+			if (belongsToOther(repo.retrieveOidForUsername(normalized), userOid)) {
 				throw new UsernameAlreadyUsedException(normalized);
 			}
 			return normalized;
@@ -237,7 +237,7 @@ public class UserServiceImpl implements UserService {
 			base = FALLBACK_USERNAME;
 		}
 		String candidate = base;
-		for (int number = 2; repo.findOidByUsername(candidate).isPresent(); number++) {
+		for (int number = 2; repo.retrieveOidForUsername(candidate).isPresent(); number++) {
 			candidate = base + number;
 		}
 		return candidate;

@@ -574,7 +574,7 @@ class UserServiceImplTest {
 		UUID uuid = entity1.getOid();
 		when(mapper.toEntity(dto1)).thenReturn(User.builder().build());
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
-		when(repo.findOidByEmail("bab@example.com")).thenReturn(Optional.of(entity2.getOid()));
+		when(repo.retrieveOidForEmail("bab@example.com")).thenReturn(Optional.of(entity2.getOid()));
 
 		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(EmailAlreadyUsedException.class);
 		assertThatThrownBy(() -> service.update(uuid, dto1)).isInstanceOf(EmailAlreadyUsedException.class);
@@ -589,7 +589,7 @@ class UserServiceImplTest {
 		UUID uuid = entity1.getOid();
 		when(mapper.toEntity(dto1)).thenReturn(User.builder().build());
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
-		when(repo.findOidByUsername("Taken")).thenReturn(Optional.of(entity2.getOid()));
+		when(repo.retrieveOidForUsername("Taken")).thenReturn(Optional.of(entity2.getOid()));
 
 		assertThatThrownBy(() -> service.insert(dto1)).isInstanceOf(UsernameAlreadyUsedException.class)
 				.hasMessageContaining("Taken");
@@ -604,8 +604,8 @@ class UserServiceImplTest {
 		dto1.setUsername("BabSom");
 		UUID uuid = entity1.getOid();
 		when(repo.findById(uuid)).thenReturn(Optional.of(entity1));
-		when(repo.findOidByEmail("bab@example.com")).thenReturn(Optional.of(uuid));
-		when(repo.findOidByUsername("BabSom")).thenReturn(Optional.of(uuid));
+		when(repo.retrieveOidForEmail("bab@example.com")).thenReturn(Optional.of(uuid));
+		when(repo.retrieveOidForUsername("BabSom")).thenReturn(Optional.of(uuid));
 		when(repo.save(entity1)).thenReturn(entity1);
 		when(mapper.toDto(entity1)).thenReturn(dto1);
 
@@ -632,9 +632,9 @@ class UserServiceImplTest {
 	@Test
 	void shouldAppendNextFreeNumberToGeneratedUsername() {
 		when(mapper.toEntity(dto1)).thenReturn(entity1);
-		when(repo.findOidByUsername("BabSom")).thenReturn(Optional.of(UUID.randomUUID()));
-		when(repo.findOidByUsername("BabSom2")).thenReturn(Optional.of(UUID.randomUUID()));
-		when(repo.findOidByUsername("BabSom3")).thenReturn(Optional.empty());
+		when(repo.retrieveOidForUsername("BabSom")).thenReturn(Optional.of(UUID.randomUUID()));
+		when(repo.retrieveOidForUsername("BabSom2")).thenReturn(Optional.of(UUID.randomUUID()));
+		when(repo.retrieveOidForUsername("BabSom3")).thenReturn(Optional.empty());
 
 		service.insert(dto1);
 

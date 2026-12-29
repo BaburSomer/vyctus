@@ -145,21 +145,21 @@ class UserRepositoryTest {
 	}
 
 	@Test
-	void shouldFindOidByUsernameWithoutRegardToCase() {
+	void shouldRetrieveOidForUsernameWithoutRegardToCase() {
 		this.user.setUsername("ÇiğdemI");
 		User saved = repo.saveAndFlush(this.user);
 
-		assertThat(repo.findOidByUsername("çiğdemi")).contains(saved.getOid());
-		assertThat(repo.findOidByUsername("Unknown")).isEmpty();
+		assertThat(repo.retrieveOidForUsername("çiğdemi")).contains(saved.getOid());
+		assertThat(repo.retrieveOidForUsername("Unknown")).isEmpty();
 	}
 
 	@Test
-	void shouldFindOidByEmailWithoutRegardToCase() {
+	void shouldRetrieveOidForEmailWithoutRegardToCase() {
 		this.user.setEmail("Info@example.com");
 		User saved = repo.saveAndFlush(this.user);
 
-		assertThat(repo.findOidByEmail("INFO@example.com")).contains(saved.getOid());
-		assertThat(repo.findOidByEmail("unknown@example.com")).isEmpty();
+		assertThat(repo.retrieveOidForEmail("INFO@example.com")).contains(saved.getOid());
+		assertThat(repo.retrieveOidForEmail("unknown@example.com")).isEmpty();
 	}
 
 	@Test
