@@ -61,4 +61,10 @@ class ArchitectureTest {
 	@ArchTest
 	static final ArchRule serviceChangesCheckVersion = ArchitectureRules.SERVICE_CHANGES_CHECK_VERSION;
 
+	@ArchTest
+	static final ArchRule listenersResideInListenerPackage = ArchitectureRules.LISTENERS_IN_LISTENER_PACKAGE;
+
+	@ArchTest
+	static final ArchRule listenersRunInSameTransaction = ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION;
+
 }

@@ -178,6 +178,24 @@ class ArchitectureRulesTest {
 				"UncheckedServiceImpl.patchByOid(");
 	}
 
+	@Test
+	void shouldAllowListenerInListenerPackageAndSameTransaction() {
+		assertNoViolation(ArchitectureRules.LISTENERS_IN_LISTENER_PACKAGE, "archfixture.r8.good");
+		assertNoViolation(ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION, "archfixture.r8.good");
+	}
+
+	@Test
+	void shouldRejectMisplacedListener() {
+		assertViolation(ArchitectureRules.LISTENERS_IN_LISTENER_PACKAGE, "archfixture.r8.bad", "MisplacedListener");
+	}
+
+	@Test
+	void shouldRejectListenerOutsideTheTransaction() {
+		assertViolation(ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION, "archfixture.r8.bad", "AfterCommitListener");
+		assertViolation(ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION, "archfixture.r8.bad", "AsyncListener");
+		assertViolation(ArchitectureRules.LISTENERS_RUN_IN_SAME_TRANSACTION, "archfixture.r8.bad", "AsyncClassListener");
+	}
+
 	private static EvaluationResult evaluate(ArchRule rule, String fixturePackage) {
 		JavaClasses classes = new ClassFileImporter().importPackages(fixturePackage);
 		return rule.evaluate(classes);
