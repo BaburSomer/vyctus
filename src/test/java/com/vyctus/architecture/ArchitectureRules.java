@@ -7,12 +7,14 @@
 package com.vyctus.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import java.util.stream.Stream;
 
 import org.mapstruct.Mapper;
+import org.slf4j.Logger;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.context.event.EventListener;
@@ -30,6 +32,7 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.GeneralCodingRules;
 import com.vyctus.common.version.VersionCheck;
 
 import jakarta.persistence.Embeddable;
@@ -207,6 +210,17 @@ final class ArchitectureRules {
 					}
 				}
 			});
+
+	// R10 logging -------------------------------------------------------------------------------------------------
+
+	/** What Lombok's @Slf4j generates; the annotation itself leaves no trace in the bytecode. */
+	static final ArchRule LOGGERS_ARE_UNIFORM = fields().that().haveRawType(Logger.class)
+			.should().bePrivate().andShould().beStatic().andShould().beFinal().andShould().haveName("log");
+
+	/** System.out, System.err and printStackTrace. */
+	static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
+
+	static final ArchRule NO_JAVA_UTIL_LOGGING = GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING;
 
 	// -------------------------------------------------------------------------------------------------------------
 
