@@ -31,8 +31,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.vyctus.common.api.exception.StaleVersionException;
+import com.vyctus.auth.api.event.UserDeletedEvent;
 import com.vyctus.auth.api.exception.UnknownRoleException;
 import com.vyctus.auth.api.exception.UnknownUserException;
 import com.vyctus.auth.api.model.RoleDTO;
@@ -43,6 +45,7 @@ import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.mapper.UserMapper;
 import com.vyctus.auth.internal.repository.RoleRepository;
+import com.vyctus.auth.internal.repository.UserPreferenceRepository;
 import com.vyctus.auth.internal.repository.UserRepository;
 import com.vyctus.auth.internal.repository.UserRoleRepository;
 
@@ -63,6 +66,12 @@ class UserServiceImplTest {
 
 	@Mock
 	private UserRoleRepository userRoleRepo;
+
+	@Mock
+	private UserPreferenceRepository userPreferenceRepo;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private UserServiceImpl service;
@@ -514,6 +523,28 @@ class UserServiceImplTest {
 
 		assertThatThrownBy(() -> service.assignRole(null, UUID.randomUUID())).isInstanceOf(UnknownUserException.class);
 		assertThatThrownBy(() -> service.assignRole(entity1.getOid(), null)).isInstanceOf(UnknownRoleException.class);
+	}
+
+	@Test
+	void shouldDeleteRolesAndPreferencesAndPublishEventWhenDeletingUser() {
+		UUID uuid = entity1.getOid();
+		when(repo.existsById(uuid)).thenReturn(true);
+
+		assertThat(service.deleteByOid(uuid)).isTrue();
+
+		verify(userRoleRepo).deleteByUserOid(uuid);
+		verify(userPreferenceRepo).deleteByUserOid(uuid);
+		verify(eventPublisher).publishEvent(new UserDeletedEvent(uuid));
+	}
+
+	@Test
+	void shouldNotPublishEventWhenDeletingUnknownUser() {
+		UUID unknown = UUID.randomUUID();
+		when(repo.existsById(unknown)).thenReturn(false);
+
+		assertThat(service.deleteByOid(unknown)).isFalse();
+
+		verifyNoInteractions(eventPublisher, userRoleRepo, userPreferenceRepo);
 	}
 
 	private static Role newRole() {

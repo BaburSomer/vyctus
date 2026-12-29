@@ -21,8 +21,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.exception.RoleInUseException;
+import com.vyctus.auth.api.model.EnergyUnit;
+import com.vyctus.auth.api.model.MeasurementSystem;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
+import com.vyctus.auth.api.model.UserPreferenceDTO;
 import com.vyctus.config.PostgresTestConfiguration;
 
 import jakarta.persistence.EntityManager;
@@ -40,6 +43,9 @@ class UserRoleLifecycleTest {
 
 	@Autowired
 	private RoleService roleService;
+
+	@Autowired
+	private UserPreferenceService userPreferenceService;
 
 	@Autowired
 	private EntityManager em;
@@ -117,6 +123,21 @@ class UserRoleLifecycleTest {
 		flushAndClear();
 
 		assertThat(roleService.findRoleByOid(role.getOid())).isEmpty();
+	}
+
+	@Test
+	void shouldDeleteUserWithRolesAndPreferences() {
+		userService.assignRole(user.getOid(), role.getOid());
+		userPreferenceService.insert(UserPreferenceDTO.builder().userOid(user.getOid()).localeId("tr")
+				.measurementSystem(MeasurementSystem.METRIC).energyUnit(EnergyUnit.KCAL).build());
+		flushAndClear();
+
+		assertThat(userService.deleteByOid(user.getOid())).isTrue();
+		flushAndClear();
+
+		assertThat(userService.findUserByOid(user.getOid())).isEmpty();
+		assertThat(userPreferenceService.retrieveUserPreferencesForUser(user.getOid())).isEmpty();
+		assertThat(roleService.retrieveUsersForRole(role.getOid())).isEmpty();
 	}
 
 	private void flushAndClear() {

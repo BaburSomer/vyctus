@@ -47,6 +47,9 @@ class ArchitectureTest {
 	static final ArchRule exceptionsResideInExceptionPackage = ArchitectureRules.EXCEPTIONS_IN_EXCEPTION_PACKAGE;
 
 	@ArchTest
+	static final ArchRule eventsResideInEventPackage = ArchitectureRules.EVENTS_IN_EVENT_PACKAGE;
+
+	@ArchTest
 	static final ArchRule serviceImplementationsAreTransactionalServices = ArchitectureRules.SERVICE_IMPLS_ARE_TRANSACTIONAL_SERVICES;
 
 	@ArchTest
