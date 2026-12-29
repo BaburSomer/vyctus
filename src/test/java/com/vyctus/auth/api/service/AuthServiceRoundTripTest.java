@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.exception.UnknownUserException;
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.model.UserPreferenceDTO;
@@ -29,7 +30,7 @@ import com.vyctus.config.PostgresTestConfiguration;
 import jakarta.persistence.EntityManager;
 
 /**
- * Inserts and read-change-write round trips through the real services and PostgreSQL (GitHub issue #69).
+ * Inserts and read-change-write round trips through the real services and PostgreSQL (GitHub issues #69 and #70).
  */
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
@@ -156,6 +157,120 @@ class AuthServiceRoundTripTest {
 	void shouldThrowUnknownUserExceptionWhenInsertingUserPreferenceWithoutUserOid() {
 		assertThatThrownBy(() -> userPreferenceService.insert(newPreference(new UserDTO())))
 				.isInstanceOf(UnknownUserException.class);
+	}
+
+	@Test
+	void shouldReturnStoredVersionAfterUserUpdateAndPatch() {
+		UserDTO dto = userService.insert(newUser("Ada"));
+		flushAndClear();
+
+		dto.setFirstName("Grace");
+		UserDTO updated = userService.update(dto.getOid(), dto).orElseThrow();
+		flushAndClear();
+		assertThat(updated.getVersion()).isEqualTo(userService.findUserByOid(dto.getOid()).orElseThrow().getVersion())
+				.isGreaterThan(dto.getVersion());
+		flushAndClear();
+
+		updated.setFirstName("Joan");
+		UserDTO patched = userService.patchByOid(dto.getOid(), updated).orElseThrow();
+		flushAndClear();
+		UserDTO found = userService.findUserByOid(dto.getOid()).orElseThrow();
+		assertThat(patched.getVersion()).isEqualTo(found.getVersion()).isGreaterThan(updated.getVersion());
+		assertThat(found.getFirstName()).isEqualTo("Joan");
+	}
+
+	@Test
+	void shouldRejectUserUpdateFromOutdatedCopy() {
+		UserDTO inserted = userService.insert(newUser("Ada"));
+		flushAndClear();
+		UserDTO mine = userService.findUserByOid(inserted.getOid()).orElseThrow();
+		UserDTO theirs = userService.findUserByOid(inserted.getOid()).orElseThrow();
+		flushAndClear();
+		theirs.setFirstName("Edith");
+		userService.update(theirs.getOid(), theirs);
+		flushAndClear();
+		mine.setFirstName("Grace");
+
+		assertThatThrownBy(() -> userService.update(mine.getOid(), mine)).isInstanceOf(StaleVersionException.class);
+		flushAndClear();
+
+		assertThat(userService.findUserByOid(mine.getOid()).orElseThrow().getFirstName()).isEqualTo("Edith");
+	}
+
+	@Test
+	void shouldReturnStoredVersionAfterRoleUpdateAndPatch() {
+		RoleDTO dto = roleService.insert(newRole("AUDITOR"));
+		flushAndClear();
+
+		dto.setName("AUDITOR_A");
+		RoleDTO updated = roleService.update(dto.getOid(), dto).orElseThrow();
+		flushAndClear();
+		assertThat(updated.getVersion()).isEqualTo(roleService.findRoleByOid(dto.getOid()).orElseThrow().getVersion())
+				.isGreaterThan(dto.getVersion());
+		flushAndClear();
+
+		updated.setName("AUDITOR_B");
+		RoleDTO patched = roleService.patchByOid(dto.getOid(), updated).orElseThrow();
+		flushAndClear();
+		RoleDTO found = roleService.findRoleByOid(dto.getOid()).orElseThrow();
+		assertThat(patched.getVersion()).isEqualTo(found.getVersion()).isGreaterThan(updated.getVersion());
+		assertThat(found.getName()).isEqualTo("AUDITOR_B");
+	}
+
+	@Test
+	void shouldRejectRoleUpdateFromOutdatedCopy() {
+		RoleDTO inserted = roleService.insert(newRole("AUDITOR"));
+		flushAndClear();
+		RoleDTO mine = roleService.findRoleByOid(inserted.getOid()).orElseThrow();
+		RoleDTO theirs = roleService.findRoleByOid(inserted.getOid()).orElseThrow();
+		flushAndClear();
+		theirs.setName("AUDITOR_C");
+		roleService.update(theirs.getOid(), theirs);
+		flushAndClear();
+		mine.setName("AUDITOR_A");
+
+		assertThatThrownBy(() -> roleService.update(mine.getOid(), mine)).isInstanceOf(StaleVersionException.class);
+		flushAndClear();
+
+		assertThat(roleService.findRoleByOid(mine.getOid()).orElseThrow().getName()).isEqualTo("AUDITOR_C");
+	}
+
+	@Test
+	void shouldReturnStoredVersionAfterUserPreferenceUpdateAndPatch() {
+		UserPreferenceDTO dto = userPreferenceService.insert(newPreference(userService.insert(newUser("Ada"))));
+		flushAndClear();
+
+		dto.setTimezone("Europe/Berlin");
+		UserPreferenceDTO updated = userPreferenceService.update(dto.getOid(), dto).orElseThrow();
+		flushAndClear();
+		assertThat(updated.getVersion()).isEqualTo(userPreferenceService.findUserPreferenceByOid(dto.getOid()).orElseThrow().getVersion())
+				.isGreaterThan(dto.getVersion());
+		flushAndClear();
+
+		updated.setTimezone("Europe/Paris");
+		UserPreferenceDTO patched = userPreferenceService.patchByOid(dto.getOid(), updated).orElseThrow();
+		flushAndClear();
+		UserPreferenceDTO found = userPreferenceService.findUserPreferenceByOid(dto.getOid()).orElseThrow();
+		assertThat(patched.getVersion()).isEqualTo(found.getVersion()).isGreaterThan(updated.getVersion());
+		assertThat(found.getTimezone()).isEqualTo("Europe/Paris");
+	}
+
+	@Test
+	void shouldRejectUserPreferenceUpdateFromOutdatedCopy() {
+		UserPreferenceDTO inserted = userPreferenceService.insert(newPreference(userService.insert(newUser("Ada"))));
+		flushAndClear();
+		UserPreferenceDTO mine = userPreferenceService.findUserPreferenceByOid(inserted.getOid()).orElseThrow();
+		UserPreferenceDTO theirs = userPreferenceService.findUserPreferenceByOid(inserted.getOid()).orElseThrow();
+		flushAndClear();
+		theirs.setTimezone("Europe/Rome");
+		userPreferenceService.update(theirs.getOid(), theirs);
+		flushAndClear();
+		mine.setTimezone("Europe/Berlin");
+
+		assertThatThrownBy(() -> userPreferenceService.update(mine.getOid(), mine)).isInstanceOf(StaleVersionException.class);
+		flushAndClear();
+
+		assertThat(userPreferenceService.findUserPreferenceByOid(mine.getOid()).orElseThrow().getTimezone()).isEqualTo("Europe/Rome");
 	}
 
 	private void flushAndClear() {

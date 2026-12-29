@@ -63,7 +63,9 @@ class AuditFieldsServiceIntegrationTest {
 		RoleDTO inserted = roleService.insert(newRole("AUDITOR"));
 		em.flush();
 
-		roleService.update(inserted.getOid(), newRole("CHIEF_AUDITOR"));
+		RoleDTO changed = newRole("CHIEF_AUDITOR");
+		changed.setVersion(inserted.getVersion());
+		roleService.update(inserted.getOid(), changed);
 		em.flush();
 
 		assertThat(column("auth.roles", "updated_by", inserted.getOid())).isEqualTo("system");

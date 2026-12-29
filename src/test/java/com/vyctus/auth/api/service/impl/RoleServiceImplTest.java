@@ -25,11 +25,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.internal.entity.Role;
@@ -62,7 +66,7 @@ class RoleServiceImplTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		this.role1 = Role.builder().name("ADMIN").description("Administrator").oid(UUID.randomUUID()).createdBy("The Tester").build();
+		this.role1 = Role.builder().name("ADMIN").description("Administrator").oid(UUID.randomUUID()).createdBy("The Tester").version(3).build();
 		this.role2 = Role.builder().name("USER").description("Standard user").oid(UUID.randomUUID()).createdBy("The Tester").build();
 
 		this.dto1 = new RoleDTO();
@@ -150,6 +154,7 @@ class RoleServiceImplTest {
 		UUID uuid = role1.getOid();
 
 		RoleDTO input = new RoleDTO();
+		input.setVersion(role1.getVersion());
 		input.setName("SUPER_ADMIN");
 		input.setDescription("Super Administrator");
 
@@ -201,6 +206,7 @@ class RoleServiceImplTest {
 		role1.setDescription("Administrator");
 
 		RoleDTO input = new RoleDTO();
+		input.setVersion(role1.getVersion());
 		input.setName("SUPER_ADMIN");
 		// Description intentionally omitted.
 
@@ -365,6 +371,7 @@ class RoleServiceImplTest {
 	void shouldPatchAllGivenFieldsOfRole() {
 		UUID uuid = role1.getOid();
 		RoleDTO input = new RoleDTO();
+		input.setVersion(role1.getVersion());
 		input.setName("AUDITOR");
 		input.setDescription("Reads everything");
 		when(repo.findById(uuid)).thenReturn(Optional.of(role1));
@@ -380,16 +387,52 @@ class RoleServiceImplTest {
 	@Test
 	void shouldKeepAllFieldsWhenPatchingRoleWithEmptyInput() {
 		UUID uuid = role1.getOid();
+		RoleDTO input = new RoleDTO();
+		input.setVersion(role1.getVersion());
 		role1.setName("ADMIN");
 		role1.setDescription("Administrator");
 		when(repo.findById(uuid)).thenReturn(Optional.of(role1));
 		when(repo.save(role1)).thenReturn(role1);
 		when(mapper.toDto(role1)).thenReturn(new RoleDTO());
 
-		assertThat(service.patchByOid(uuid, new RoleDTO())).isPresent();
+		assertThat(service.patchByOid(uuid, input)).isPresent();
 
 		assertThat(role1.getName()).isEqualTo("ADMIN");
 		assertThat(role1.getDescription()).isEqualTo("Administrator");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectUpdateWhenVersionIsMissingOrNotCurrent(Integer version) {
+		UUID uuid = role1.getOid();
+		String before = role1.getName();
+		RoleDTO input = new RoleDTO();
+		input.setName("Outdated");
+		input.setVersion(version);
+		when(repo.findById(uuid)).thenReturn(Optional.of(role1));
+
+		assertThatThrownBy(() -> service.update(uuid, input)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(role1.getName()).isEqualTo(before);
+		verify(repo, never()).save(any());
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldRejectPatchWhenVersionIsMissingOrNotCurrent(Integer version) {
+		UUID uuid = role1.getOid();
+		String before = role1.getName();
+		RoleDTO input = new RoleDTO();
+		input.setName("Outdated");
+		input.setVersion(version);
+		when(repo.findById(uuid)).thenReturn(Optional.of(role1));
+
+		assertThatThrownBy(() -> service.patchByOid(uuid, input)).isInstanceOf(StaleVersionException.class);
+
+		assertThat(role1.getName()).isEqualTo(before);
+		verify(repo, never()).save(any());
 	}
 
 }
