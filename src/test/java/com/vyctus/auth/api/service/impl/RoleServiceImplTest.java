@@ -34,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import com.vyctus.common.api.exception.StaleVersionException;
+import com.vyctus.auth.api.exception.RoleInUseException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.internal.entity.Role;
@@ -42,6 +43,7 @@ import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.mapper.UserMapper;
 import com.vyctus.auth.internal.repository.RoleRepository;
+import com.vyctus.auth.internal.repository.UserRoleRepository;
 
 @ExtendWith(MockitoExtension.class)
 class RoleServiceImplTest {
@@ -54,6 +56,9 @@ class RoleServiceImplTest {
 
 	@Mock
 	private UserMapper userMapper;
+
+	@Mock
+	private UserRoleRepository userRoleRepo;
 
 	@InjectMocks
 	private RoleServiceImpl service;
@@ -435,4 +440,15 @@ class RoleServiceImplTest {
 		verify(repo, never()).save(any());
 	}
 
+	@Test
+	void shouldThrowRoleInUseExceptionWhenDeletingAssignedRole() {
+		UUID uuid = role1.getOid();
+		when(repo.existsById(uuid)).thenReturn(true);
+		when(userRoleRepo.existsByRoleOid(uuid)).thenReturn(true);
+
+		assertThatThrownBy(() -> service.deleteByOid(uuid)).isInstanceOf(RoleInUseException.class)
+				.hasMessageContaining(uuid.toString());
+
+		verify(repo, never()).deleteById(any());
+	}
 }

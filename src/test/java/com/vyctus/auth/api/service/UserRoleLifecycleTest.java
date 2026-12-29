@@ -7,6 +7,7 @@
 package com.vyctus.auth.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -19,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.auth.api.exception.RoleInUseException;
 import com.vyctus.auth.api.model.RoleDTO;
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.config.PostgresTestConfiguration;
@@ -91,6 +93,30 @@ class UserRoleLifecycleTest {
 		flushAndClear();
 
 		assertThat(userService.findUserByOid(user.getOid()).orElseThrow().getVersion()).isEqualTo(user.getVersion());
+	}
+
+	@Test
+	void shouldRejectDeletingAssignedRole() {
+		userService.assignRole(user.getOid(), role.getOid());
+		flushAndClear();
+
+		assertThatThrownBy(() -> roleService.deleteByOid(role.getOid())).isInstanceOf(RoleInUseException.class);
+		flushAndClear();
+
+		assertThat(roleService.findRoleByOid(role.getOid())).isPresent();
+		assertThat(userService.retrieveRolesForUser(user.getOid())).hasSize(1);
+	}
+
+	@Test
+	void shouldDeleteRoleAfterRemovingAssignment() {
+		userService.assignRole(user.getOid(), role.getOid());
+		flushAndClear();
+		userService.removeRole(user.getOid(), role.getOid());
+
+		assertThat(roleService.deleteByOid(role.getOid())).isTrue();
+		flushAndClear();
+
+		assertThat(roleService.findRoleByOid(role.getOid())).isEmpty();
 	}
 
 	private void flushAndClear() {
