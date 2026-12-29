@@ -86,4 +86,17 @@ class PersonalDataToStringTest {
 
 		assertThat(dto.toString()).contains(OID.toString()).doesNotContain("dizzy");
 	}
+
+	@Test
+	void shouldNotPrintPersonalDataOfBuilders() {
+		assertThat(User.builder().firstName("Ada").middleName("King").lastName("Lovelace").username("Countess")
+				.email("ada@example.com").birthDate(BIRTH_DATE).height(HEIGHT).toString()).contains("UserBuilder")
+				.doesNotContain(USER_VALUES);
+		assertThat(HealthMetric.builder().weight(WEIGHT).bmi(BMI).toString()).contains("HealthMetricBuilder")
+				.doesNotContain(METRIC_VALUES);
+		assertThat(HealthMetricDTO.builder().weight(WEIGHT).bmi(BMI).toString()).contains("HealthMetricDTOBuilder")
+				.doesNotContain(METRIC_VALUES);
+		assertThat(Meal.builder().notes("felt dizzy").toString()).contains("MealBuilder").doesNotContain("dizzy");
+		assertThat(MealDTO.builder().notes("felt dizzy").toString()).contains("MealDTOBuilder").doesNotContain("dizzy");
+	}
 }
