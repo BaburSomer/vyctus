@@ -26,4 +26,7 @@ public interface MealRepository extends JpaRepository<Meal, UUID> {
 	/** true when the meal in the database has another version or no longer exists. */
 	@Query("SELECT COUNT(m) = 0 FROM Meal m WHERE m.oid = :oid AND m.version = :version")
 	boolean isOutdated(UUID oid, Integer version);
+
+	/** Deletes the meals with their items of the user. */
+	void deleteByUserOid(UUID userOid);
 }
