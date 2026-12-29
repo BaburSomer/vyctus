@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -329,6 +331,17 @@ class NutritionMigrationTest {
 		Boolean enabled = jdbcTemplate.queryForObject(
 				"SELECT enabled FROM nutrition.foods WHERE oid = ?", Boolean.class, foodOid);
 		assertThat(enabled).isTrue();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "0", "0.004", "-1" })
+	@Transactional
+	void shouldRejectNutritionProfileWithNonPositiveReferenceAmount(String referenceAmount) {
+		UUID foodOid = insertFoodWithRawProfile();
+
+		assertThatThrownBy(() -> jdbcTemplate.update(
+				"UPDATE nutrition.food_nutrition_profiles SET reference_amount = ?::numeric WHERE food_oid = ?",
+				referenceAmount, foodOid)).isInstanceOf(DataIntegrityViolationException.class);
 	}
 
 	private UUID insertFoodWithRawProfile() {

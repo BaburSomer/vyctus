@@ -116,7 +116,7 @@ Not in this issue:
 4. `RED/GREEN test condition for DIARY constraints of amounts and units - #73` (15, 33): V35, entities
 5. `RED/GREEN test condition for DIARY health metric input - #73` (8, 21)
 6. `RED/GREEN test condition for DIARY meal input - #73` (15, 21, 22)
-7. `RED/GREEN test condition for NUTRITION constraint of reference amount - #73` (16): V36, entity
+7. `RED/GREEN test condition for NUTRITION constraints of amounts - #73` (16): V36, entity
 8. `RED/GREEN test condition for NUTRITION food input - #73` (16, 24, 25)
 9. `RED/GREEN test condition for NUTRITION enabled state of a food - #73` (26)
 10. `RED/GREEN test condition for NUTRITION conversion input - #73` (27)
