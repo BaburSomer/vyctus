@@ -6,6 +6,7 @@
  */
 package com.vyctus.diary.api.service.impl;
 
+import static com.vyctus.common.logging.LogAssertions.assertLogged;
 import static org.mockito.Mockito.doThrow;
 import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
 import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
@@ -669,5 +670,47 @@ class MealServiceImplTest {
 		assertThatThrownBy(() -> service.deleteByOid(oid)).isInstanceOf(DataIntegrityViolationException.class);
 
 		assertNothingLogged(output, MealServiceImpl.class);
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogIgnoredUnknownItemAsWarning(CapturedOutput output) {
+		UUID ownOid = meal.getMealItems().iterator().next().getOid();
+		MealItemDTO own = itemDto("80.00");
+		own.setOid(ownOid);
+		MealItemDTO ignored = itemDto("150.00");
+		ignored.setOid(UUID.randomUUID());
+		mealDto.setVersion(VERSION);
+		mealDto.setMealItems(List.of(own, ignored));
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		service.update(meal.getOid(), mealDto);
+
+		assertLogged(output, MealServiceImpl.class, LogLevel.WARN,
+				"Ignored unknown items in the update of meal " + meal.getOid() + ": [" + ignored.getOid() + "]");
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void shouldLogIgnoredRepeatedItemAsInfo(CapturedOutput output) {
+		UUID ownOid = meal.getMealItems().iterator().next().getOid();
+		MealItemDTO own = itemDto("80.00");
+		own.setOid(ownOid);
+		MealItemDTO ignored = itemDto("150.00");
+		ignored.setOid(ownOid);
+		mealDto.setVersion(VERSION);
+		mealDto.setMealItems(List.of(own, ignored));
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(repo.save(meal)).thenReturn(meal);
+		when(mapper.toDto(meal)).thenReturn(mealDto);
+
+		service.update(meal.getOid(), mealDto);
+
+		assertLogged(output, MealServiceImpl.class, LogLevel.INFO,
+				"Ignored repeated items in the update of meal " + meal.getOid() + ": [" + ignored.getOid() + "]");
 	}
 }

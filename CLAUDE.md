@@ -174,12 +174,15 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   applied although the call succeeds. INFO: an executed change, one line with the oid (`Meal {} updated`), and harmless
   ignored input. DEBUG: details for development.
 - Log or throw, never both: a service that rejects input only throws; the place that catches the exception logs it once.
-  Reading methods and calls that change nothing log nothing above DEBUG.
+  Reading methods and calls that find nothing to change (unknown oid, role already assigned, food already disabled) log
+  nothing above DEBUG. An accepted `update` or `patchByOid` is logged even when the values are the same.
+- Flush before the INFO line, so that a constraint error never follows a line that reports success.
 - Entering and exiting of every public service, controller and listener method is logged at DEBUG by
   `MethodLoggingAspect` (com.vyctus.common.logging). Never write these lines by hand.
 - A message contains oids, keys, field names and counts only. Never personal data (names, username, e-mail, birth date,
   height, weight, BMI, notes) and never a whole DTO or entity. The same holds for exception messages.
-  A new field with personal data gets `@ToString.Exclude` in the entity and the DTO (PersonalDataToStringTest).
+  A new field with personal data gets `@ToString.Exclude` in the entity and the DTO; a class with `@Builder` also
+  declares its builder with a `toString` without values (PersonalDataToStringTest).
 - Never switch on `logServerErrorDetail` of the PostgreSQL driver or the log category `org.hibernate.orm.jdbc.bind`:
   both write row values into the log.
 - Levels: `application.properties` is quiet (com.vyctus INFO); the profile `dev` adds DEBUG, SQL and Flyway details.
