@@ -21,9 +21,17 @@ public interface HealthMetricService {
 
 	Optional<HealthMetricDTO> retrieveClosestHealthMetricForUser(UUID userOid, Timestamp time);
 
+	/**
+	 * Calculates the BMI from the weight and the height of the user. An unknown or missing user is rejected with an
+	 * UnknownUserException, a weight outside 0.01-1000 kg or a height of the user outside 50-300 cm with an
+	 * InvalidValueException.
+	 */
 	HealthMetricDTO insert(HealthMetricDTO dto);
 
-	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
+	/**
+	 * The DTO must carry the current version, otherwise a StaleVersionException is thrown. Weight and height are checked
+	 * like in insert.
+	 */
 	Optional<HealthMetricDTO> update(UUID oid, HealthMetricDTO dto);
 
 	Boolean deleteByOid(UUID oid);

@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.validation.ValueRange;
 import com.vyctus.common.version.VersionCheck;
 import com.vyctus.diary.api.exception.UnknownUserException;
 import com.vyctus.diary.api.model.HealthMetricDTO;
@@ -29,6 +30,11 @@ import com.vyctus.diary.internal.repository.HealthMetricRepository;
 @Service
 @Transactional
 public class HealthMetricServiceImpl implements HealthMetricService {
+
+	private static final ValueRange WEIGHT = ValueRange.between("0.01", "1000", "kg");
+
+	/** Also rejects a height that was entered in metres. */
+	private static final ValueRange HEIGHT = ValueRange.between("50", "300", "cm");
 
 	private final HealthMetricRepository repo;
 	private final HealthMetricMapper     mapper;
@@ -59,12 +65,13 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 	@Override
 	public HealthMetricDTO insert(HealthMetricDTO dto) {
 		UserDTO user = findUser(dto.getUserOid());
+		BigDecimal bmi = calculateBmi(dto.getWeight(), user.getHeight());
 
 		HealthMetric entity = mapper.toEntity(dto);
 		// An insert always creates a new row: the database identity of the DTO is ignored.
 		entity.setOid(null);
 		entity.setVersion(null);
-		entity.setBmi(calculateBmi(entity.getWeight(), user.getHeight()));
+		entity.setBmi(bmi);
 
 		return mapper.toDto(repo.save(entity));
 	}
@@ -74,10 +81,11 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 		return repo.findById(oid).map(metric -> {
 			VersionCheck.requireCurrent(oid, dto.getVersion(), metric.getVersion());
 			UserDTO user = findUser(metric.getUserOid());
+			BigDecimal bmi = calculateBmi(dto.getWeight(), user.getHeight());
 
 			metric.setMeasurementTime(dto.getMeasurementTime());
 			metric.setWeight(dto.getWeight());
-			metric.setBmi(calculateBmi(dto.getWeight(), user.getHeight()));
+			metric.setBmi(bmi);
 
 			HealthMetric updated = repo.save(metric);
 			repo.flush(); // raises the version before it is mapped
@@ -97,11 +105,17 @@ public class HealthMetricServiceImpl implements HealthMetricService {
 	}
 
 	private UserDTO findUser(UUID userOid) {
-		return userService.findUserByOid(userOid).orElseThrow(() -> new UnknownUserException(userOid));
+		return Optional.ofNullable(userOid).flatMap(userService::findUserByOid)
+				.orElseThrow(() -> new UnknownUserException(userOid));
 	}
 
-	/** BMI = weight (kg) / (height (m))^2, height is stored in cm. */
+	/**
+	 * BMI = weight (kg) / (height (m))^2, height is stored in cm. Throws an InvalidValueException when weight or height
+	 * is missing or out of range.
+	 */
 	private static BigDecimal calculateBmi(BigDecimal weight, BigDecimal heightInCm) {
+		WEIGHT.require("weight", weight);
+		HEIGHT.require("height of the user", heightInCm);
 		BigDecimal heightInM = heightInCm.movePointLeft(2);
 		return weight.divide(heightInM.multiply(heightInM), 2, RoundingMode.HALF_UP);
 	}
