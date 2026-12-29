@@ -10,9 +10,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.vyctus.auth.api.event.UserDeletedEvent;
 import com.vyctus.auth.api.exception.UnknownRoleException;
 import com.vyctus.auth.api.exception.UnknownUserException;
 import com.vyctus.auth.api.model.RoleDTO;
@@ -24,6 +26,7 @@ import com.vyctus.auth.internal.entity.UserRole;
 import com.vyctus.auth.internal.mapper.RoleMapper;
 import com.vyctus.auth.internal.mapper.UserMapper;
 import com.vyctus.auth.internal.repository.RoleRepository;
+import com.vyctus.auth.internal.repository.UserPreferenceRepository;
 import com.vyctus.auth.internal.repository.UserRepository;
 import com.vyctus.auth.internal.repository.UserRoleRepository;
 import com.vyctus.common.version.VersionCheck;
@@ -32,20 +35,25 @@ import com.vyctus.common.version.VersionCheck;
 @Transactional
 public class UserServiceImpl implements UserService {
 
-	private final UserRepository     repo;
-	private final UserMapper         mapper;
-	private final RoleMapper         roleMapper;
-	private final RoleRepository     roleRepo;
-	private final UserRoleRepository userRoleRepo;
+	private final UserRepository            repo;
+	private final UserMapper                mapper;
+	private final RoleMapper                roleMapper;
+	private final RoleRepository            roleRepo;
+	private final UserRoleRepository        userRoleRepo;
+	private final UserPreferenceRepository  userPreferenceRepo;
+	private final ApplicationEventPublisher eventPublisher;
 
 	public UserServiceImpl(UserRepository repo, UserMapper mapper, RoleMapper roleMapper, RoleRepository roleRepo,
-			UserRoleRepository userRoleRepo) {
+			UserRoleRepository userRoleRepo, UserPreferenceRepository userPreferenceRepo,
+			ApplicationEventPublisher eventPublisher) {
 		super();
-		this.repo         = repo;
-		this.mapper       = mapper;
-		this.roleMapper   = roleMapper;
-		this.roleRepo     = roleRepo;
-		this.userRoleRepo = userRoleRepo;
+		this.repo               = repo;
+		this.mapper             = mapper;
+		this.roleMapper         = roleMapper;
+		this.roleRepo           = roleRepo;
+		this.userRoleRepo       = userRoleRepo;
+		this.userPreferenceRepo = userPreferenceRepo;
+		this.eventPublisher     = eventPublisher;
 	}
 
 	@Override
@@ -104,7 +112,10 @@ public class UserServiceImpl implements UserService {
 			return false;
 		}
 
+		userRoleRepo.deleteByUserOid(oid);
+		userPreferenceRepo.deleteByUserOid(oid);
 		this.repo.deleteById(oid);
+		eventPublisher.publishEvent(new UserDeletedEvent(oid));
 		return true;
 	}
 

@@ -29,6 +29,10 @@ public interface UserService {
 	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
 	Optional<UserDTO> update(UUID oid, UserDTO dto);
 
+	/**
+	 * Deletes the user with role assignments and preferences and publishes a UserDeletedEvent, so that the other modules
+	 * delete their data of the user in the same transaction. Returns false for an unknown oid.
+	 */
 	Boolean deleteByOid(UUID oid);
 
 	/** The DTO must carry the current version, otherwise a StaleVersionException is thrown. */
