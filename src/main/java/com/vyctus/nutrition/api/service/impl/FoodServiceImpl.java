@@ -174,7 +174,7 @@ public class FoodServiceImpl implements FoodService {
 
 	private void validate(FoodDTO dto) {
 		validateFoodCategory(dto.getFoodCategory());
-		requireEntries("nutritionProfiles", dto.getNutritionProfiles());
+		requireEntries("nutritionProfiles", dto.getNutritionProfiles(), "nutrition profile");
 		Set<String> prepStates = new HashSet<>();
 		for (int i = 0; i < dto.getNutritionProfiles().size(); i++) {
 			FoodNutritionProfileDTO profile = dto.getNutritionProfiles().get(i);
@@ -197,7 +197,7 @@ public class FoodServiceImpl implements FoodService {
 		NUTRIENT.requireIfPresent(field + ".fat", profile.getFat());
 		NUTRIENT.requireIfPresent(field + ".fiber", profile.getFiber());
 
-		requireEntries(field + ".unitConversions", profile.getUnitConversions());
+		requireEntries(field + ".unitConversions", profile.getUnitConversions(), "unit conversion");
 		Set<String> units = new HashSet<>();
 		for (int i = 0; i < profile.getUnitConversions().size(); i++) {
 			FoodUnitConversionDTO conversion = profile.getUnitConversions().get(i);
@@ -211,22 +211,23 @@ public class FoodServiceImpl implements FoodService {
 	private void validateConversion(String field, FoodUnitConversionDTO conversion) {
 		validateUnit(conversion.getUnit());
 		if (!CONVERSION_BASE_UNITS.contains(conversion.getBaseUnit())) {
-			throw new InvalidUnitException(conversion.getBaseUnit(),
-					"the base unit of a conversion must be GRAM or MILLILITER");
+			throw new InvalidUnitException(conversion.getBaseUnit(), field + ".baseUnit must be GRAM or MILLILITER");
 		}
 		if (conversion.getUnit().equals(conversion.getBaseUnit())) {
-			throw new InvalidUnitException(conversion.getUnit(), "a conversion needs a base unit other than its own unit");
+			throw new InvalidUnitException(conversion.getUnit(),
+					field + ".baseUnit must differ from the unit of the conversion");
 		}
 		CONVERSION_AMOUNT.require(field + ".amount", conversion.getAmount());
 	}
 
-	private static void requireEntries(String field, List<?> list) {
+	private static void requireEntries(String field, List<?> list, String entry) {
 		if (list == null) {
 			throw new InvalidValueException(field, "the list is missing, use an empty list for none");
 		}
 		for (int i = 0; i < list.size(); i++) {
 			if (list.get(i) == null) {
-				throw new InvalidValueException(field + "[" + i + "]", "the entry is missing");
+				throw new InvalidValueException(field + "[" + i + "]",
+						"the entry is missing, every entry of the list must be a " + entry);
 			}
 		}
 	}
