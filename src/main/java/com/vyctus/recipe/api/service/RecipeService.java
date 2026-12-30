@@ -16,6 +16,10 @@ import com.vyctus.recipe.api.model.RecipeDTO;
  * Recipe is the aggregate root of the recipe module: its ingredients are read and written through this service only.
  * Recipes are shared by all users.
  *
+ * Every method that saves a name normalizes it: one space between the words, and every word starts with a capital letter
+ * (i becomes İ, a typed capital I stays). Names are unique without regard to case, and i, ı, I and İ count as the same
+ * letter.
+ *
  * When two transactions write the same name at the same moment, both can pass the check of the name; the second one then
  * fails with a DataIntegrityViolationException instead of a RecipeNameAlreadyUsedException.
  */

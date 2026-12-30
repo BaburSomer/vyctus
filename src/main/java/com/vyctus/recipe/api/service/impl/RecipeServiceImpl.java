@@ -9,6 +9,7 @@ package com.vyctus.recipe.api.service.impl;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -55,6 +57,9 @@ public class RecipeServiceImpl implements RecipeService {
 
 	private static final ValueRange SERVINGS = ValueRange.between("1", "999");
 	private static final ValueRange AMOUNT   = ValueRange.between("0.01", "99999.99");
+
+	/** Includes the no-break space, which \s alone does not match. */
+	private static final Pattern WHITE_SPACE = Pattern.compile("[\\s\\p{Z}]+");
 
 	private static final int NAME_MAX_LENGTH   = 100;
 	private static final int SOURCE_MAX_LENGTH = 255;
@@ -330,16 +335,29 @@ public class RecipeServiceImpl implements RecipeService {
 		}
 	}
 
-	/** The trimmed name; it must not belong to a recipe other than the given one (null for a new recipe). */
+	/** The normalized name; it must not belong to a recipe other than the given one (null for a new recipe). */
 	private String checkName(String name, UUID recipeOid) {
-		String trimmed = name == null ? "" : name.strip();
-		if (trimmed.isEmpty() || trimmed.length() > NAME_MAX_LENGTH) {
+		String normalized = name == null ? "" : normalizeName(name);
+		if (normalized.isEmpty() || normalized.length() > NAME_MAX_LENGTH) {
 			throw new InvalidValueException("name", "it must have 1 to " + NAME_MAX_LENGTH + " characters");
 		}
-		if (repo.retrieveOidForName(trimmed).filter(oid -> !oid.equals(recipeOid)).isPresent()) {
-			throw new RecipeNameAlreadyUsedException(trimmed);
+		if (repo.retrieveOidForName(normalized).filter(oid -> !oid.equals(recipeOid)).isPresent()) {
+			throw new RecipeNameAlreadyUsedException(normalized);
 		}
-		return trimmed;
+		return normalized;
+	}
+
+	/** One space between the words, and every word starts with a capital letter; the other letters stay as typed. */
+	private static String normalizeName(String name) {
+		return WHITE_SPACE.splitAsStream(Normalizer.normalize(name, Normalizer.Form.NFC)).filter(word -> !word.isEmpty())
+				.map(RecipeServiceImpl::capitalize).collect(Collectors.joining(" "));
+	}
+
+	/** i becomes İ as in Turkish, because the name does not tell its language (decision D8 of #35). */
+	private static String capitalize(String word) {
+		int first = word.codePointAt(0);
+		int capital = first == 'i' ? 'İ' : Character.toTitleCase(first);
+		return Character.toString(capital) + word.substring(Character.charCount(first));
 	}
 
 	/** The stored unit is not checked again: it may have been disabled since. */
