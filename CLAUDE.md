@@ -183,6 +183,8 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - ERROR: a technical failure that somebody must look at, always with the exception. WARN: input that is ignored or not
   applied although the call succeeds. INFO: an executed change, one line with the oid (`Meal {} updated`), and harmless
   ignored input. DEBUG: details for development.
+- Fields that a service calculates (`MealDTO.totalCalories`, `MealItemDTO.calories`) are not input in this sense: clients
+  send back what they read, so an ignored value is documented in the Javadoc and not logged.
 - Log or throw, never both: a service that rejects input only throws; the place that catches the exception logs it once.
   Reading methods and calls that find nothing to change (unknown oid, role already assigned, food already disabled) log
   nothing above DEBUG. An accepted `update` or `patchByOid` is logged even when the values are the same.
