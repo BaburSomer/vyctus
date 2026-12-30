@@ -121,7 +121,7 @@ class MealConcurrentUpdateTest {
 	}
 
 	private static MealItemDTO newItem() {
-		return MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
+		return MealItemDTO.builder().foodOid(UUID.randomUUID()).preparationState("RAW").unit("GRAM").amount(new BigDecimal("100.00"))
 				.calories(new BigDecimal("80.00")).build();
 	}
 }

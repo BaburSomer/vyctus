@@ -193,6 +193,7 @@ class DiaryServiceRoundTripTest {
 		MealItemDTO changed = meal.getMealItems().get(0);
 		UUID recipeOid = UUID.randomUUID();
 		changed.setFoodOid(null);
+		changed.setPreparationState(null);
 		changed.setRecipeOid(recipeOid);
 		changed.setUnit("CUP");
 		changed.setAmount(new BigDecimal("2.00"));
@@ -423,7 +424,7 @@ class DiaryServiceRoundTripTest {
 	}
 
 	private static MealItemDTO newItem(String calories) {
-		return MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
+		return MealItemDTO.builder().foodOid(UUID.randomUUID()).preparationState("RAW").unit("GRAM").amount(new BigDecimal("100.00"))
 				.calories(new BigDecimal(calories)).build();
 	}
 

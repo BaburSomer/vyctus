@@ -22,6 +22,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -58,6 +59,18 @@ class DiaryEntityPersistenceTest {
 		assertThat(found.getMealItems()).hasSize(2);
 		assertThat(found.getMealItems()).extracting(MealItem::getMealOid).containsOnly(oid);
 		assertThat(found.getTotalCalories()).isEqualByComparingTo("230.00");
+		assertThat(found.getMealItems()).extracting(MealItem::getPreparationState).containsOnly("RAW");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "raw", "P_________________________________________________X" })
+	void shouldRejectInvalidPreparationStateOfMealItem(String preparationState) {
+		Meal meal = newMeal(UUID.randomUUID(), "LUNCH");
+		MealItem item = newFoodItem("GRAM", "100.00", "80.00");
+		item.setPreparationState(preparationState);
+		meal.addMealItem(item);
+
+		assertThatThrownBy(() -> em.persistAndFlush(meal)).isInstanceOf(ConstraintViolationException.class);
 	}
 
 	@Test
@@ -171,7 +184,7 @@ class DiaryEntityPersistenceTest {
 	}
 
 	private MealItem newFoodItem(String unit, String amount, String calories) {
-		return MealItem.builder().foodOid(UUID.randomUUID()).unit(unit).amount(new BigDecimal(amount))
+		return MealItem.builder().foodOid(UUID.randomUUID()).preparationState("RAW").unit(unit).amount(new BigDecimal(amount))
 				.calories(new BigDecimal(calories)).createdBy("The Tester").build();
 	}
 

@@ -158,6 +158,42 @@ class DiaryMigrationTest {
 				.hasMessageContaining("violates check constraint");
 	}
 
+	@Test
+	void shouldHavePreparationStateOfMealItemAsKeyColumn() {
+		assertThat(jdbcTemplate.queryForObject("""
+				SELECT data_type || '(' || character_maximum_length || ') ' || is_nullable
+				FROM information_schema.columns
+				WHERE table_schema = 'diary' AND table_name = 'meal_items' AND column_name = 'preparation_state'
+				""", String.class)).isEqualTo("character varying(50) YES");
+	}
+
+	@Test
+	@Transactional
+	void shouldAcceptPreparationStateForFoodOnly() {
+		UUID mealOid = insertMeal("80");
+
+		assertThatCode(() -> insertMealItem(mealOid, "food_oid", "BOILED")).doesNotThrowAnyException();
+		assertThatCode(() -> insertMealItem(mealOid, "recipe_oid", null)).doesNotThrowAnyException();
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "food_oid, , chk_meal_items_preparation_state", "recipe_oid, RAW, chk_meal_items_preparation_state",
+			"food_oid, raw, chk_meal_items_preparation_state_key" })
+	@Transactional
+	void shouldRejectInvalidPreparationStateOfMealItem(String reference, String preparationState, String constraint) {
+		UUID mealOid = insertMeal("80");
+
+		assertThatThrownBy(() -> insertMealItem(mealOid, reference, preparationState))
+				.isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining('"' + constraint + '"');
+	}
+
+	private void insertMealItem(UUID mealOid, String reference, String preparationState) {
+		jdbcTemplate.update("INSERT INTO diary.meal_items(meal_oid, " + reference + """
+				, preparation_state, amount, calories, unit, created_by, version)
+				VALUES (?, ?, ?, 100, 80, 'GRAM', 'test', 0)
+				""", mealOid, UUID.randomUUID(), preparationState);
+	}
+
 	private UUID insertMeal(String totalCalories) {
 		UUID oid = UUID.randomUUID();
 		jdbcTemplate.update("""
@@ -169,8 +205,8 @@ class DiaryMigrationTest {
 
 	private void insertMealItem(UUID mealOid, String amount, String calories, String unit) {
 		jdbcTemplate.update("""
-				INSERT INTO diary.meal_items(meal_oid, food_oid, amount, calories, unit, created_by, version)
-				VALUES (?, ?, ?::numeric, ?::numeric, ?, 'test', 0)
+				INSERT INTO diary.meal_items(meal_oid, food_oid, preparation_state, amount, calories, unit, created_by, version)
+				VALUES (?, ?, 'RAW', ?::numeric, ?::numeric, ?, 'test', 0)
 				""", mealOid, UUID.randomUUID(), amount, calories, unit);
 	}
 

@@ -43,7 +43,17 @@ before anything is changed. An error names the position of the item where the ex
 4. recipe: `isValidRecipe`, otherwise `UnknownRecipeException`; a preparation state is rejected
    (`InvalidPreparationStateException`);
 5. `isValidUnit`, otherwise `InvalidUnitException`;
-6. the calories are calculated (D1); each item and the total must be between 0 and 9999.99, the limit of the columns.
+6. the calories are calculated (D1 b, see below); each item and the total must be between 0 and 9999.99, the limit of the columns.
+
+**Calories that cannot be calculated (D1 b)**
+- Only `MissingNutritionProfileException` and `UnconvertibleUnitException` lead to `calories` of the DTO, also for a recipe.
+  An unknown or disabled food, recipe, state or unit is always rejected.
+- Without `calories` in the DTO the exception of nutrition reaches the caller. When the calories can be calculated,
+  `calories` of the DTO is ignored.
+- An unchanged item (D2 a) whose `calories` differ from the stored ones is a correction of the client: it is accepted when
+  the calories cannot be calculated, otherwise the stored calories stay.
+- The exceptions are caught by the diary, so they must not mark its transaction for rollback: the calculation methods of
+  nutrition and recipe declare `noRollbackFor` for the two exceptions. A test with a real commit proves it.
 
 Items of an update that keep their food or recipe, state and unit are not checked against 3 to 5 again, as for
 recipe ingredients: a food may have been disabled since. Ignored items (unknown or repeated oid) are not checked at all.
@@ -51,7 +61,7 @@ recipe ingredients: a food may have been disabled since. Ignored items (unknown 
 
 Not in this issue: proteins, carbs, fat and fiber of a meal (only calories have a column), energy in KJ, a REST api.
 
-## Decisions (open)
+## Decisions (accepted 2026-12-30: D1 b, D2-D4 a)
 - **D1** An item whose calories cannot be calculated (no nutrition profile for the state, or the unit cannot be converted,
   e.g. PIECE of a food without a piece weight):
   a) the meal is rejected with the exception of nutrition, and `calories` of the DTO is always ignored, like
@@ -86,7 +96,8 @@ Not in this issue: proteins, carbs, fat and fiber of a meal (only calories have 
   recipe, calories of food and recipe items, ignored calories of the DTO, item and total too large, rounded amount,
   unchanged items, changed amount, ignored items; nothing is changed or logged when an item is rejected
 - `recipe/api/service/RecipeServiceRoundTripTest`, `diary/api/service/DiaryServiceRoundTripTest`: real services on PostgreSQL,
-  also a meal with a food disabled later and a recipe changed later
+  also a meal with a food disabled later and a recipe changed later;
+  a test with real commits for the calories of the client
 
 ## Steps (each RED and GREEN a separate commit)
 1. `RED/GREEN test condition for DIARY preparation state of meal items - #43`: V40, entity, DTO, mapper

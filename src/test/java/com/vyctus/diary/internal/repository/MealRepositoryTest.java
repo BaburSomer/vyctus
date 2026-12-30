@@ -213,7 +213,7 @@ class MealRepositoryTest {
 	}
 
 	private MealItem newFoodItem(String unit, String amount, String calories) {
-		return MealItem.builder().foodOid(UUID.randomUUID()).unit(unit).amount(new BigDecimal(amount))
+		return MealItem.builder().foodOid(UUID.randomUUID()).preparationState("RAW").unit(unit).amount(new BigDecimal(amount))
 				.calories(new BigDecimal(calories)).createdBy("The Tester").build();
 	}
 

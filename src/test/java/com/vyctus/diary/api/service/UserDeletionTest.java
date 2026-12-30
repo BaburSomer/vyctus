@@ -123,7 +123,7 @@ class UserDeletionTest {
 		UUID oid = userService.insert(user).getOid();
 		insertedOids.add(oid);
 
-		MealItemDTO item = MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
+		MealItemDTO item = MealItemDTO.builder().foodOid(UUID.randomUUID()).preparationState("RAW").unit("GRAM").amount(new BigDecimal("100.00"))
 				.calories(new BigDecimal("80.00")).build();
 		mealService.insert(MealDTO.builder().userOid(oid).mealType("LUNCH").mealDate(Date.valueOf(LocalDate.of(2026, 12, 28)))
 				.mealTime(Time.valueOf(LocalTime.of(12, 30))).mealItems(new ArrayList<>(List.of(item))).build());
