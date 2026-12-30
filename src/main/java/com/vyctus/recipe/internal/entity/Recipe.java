@@ -68,7 +68,8 @@ public class Recipe implements Auditable {
 
 	@NotBlank
 	@Size(max = 100)
-	@Column(name = "name", length = 100, nullable = false, unique = true)
+	/** Unique in any spelling, see the index of V39. */
+	@Column(name = "name", length = 100, nullable = false)
 	private String name;
 
 	@Column(name = "description")

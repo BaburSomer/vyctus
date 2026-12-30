@@ -20,7 +20,12 @@ public interface RecipeRepository extends JpaRepository<Recipe, UUID> {
 	@Query("SELECT r FROM Recipe r WHERE r.enabled = true ORDER BY r.name")
 	List<Recipe> listEnabledRecipes();
 
-	@Query("SELECT r.oid FROM Recipe r WHERE r.name = :name")
+	/** Without regard to case and to the kind of i, with the expression of the unique index of V39. */
+	@Query(nativeQuery = true, value = """
+			SELECT oid FROM recipe.recipes
+			WHERE lower(translate(name, 'İIı', 'iii') COLLATE "und-x-icu")
+			    = lower(translate(CAST(:name AS varchar), 'İIı', 'iii') COLLATE "und-x-icu")
+			""")
 	Optional<UUID> retrieveOidForName(String name);
 
 	/** true when the recipe in the database has another version or no longer exists. */
