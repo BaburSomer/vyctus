@@ -201,7 +201,10 @@ class RecipeServiceImplTest {
 	void shouldThrowRecipeNameAlreadyUsedExceptionWhenInsertingUsedName() {
 		when(repo.retrieveOidForName("Lentil soup")).thenReturn(Optional.of(UUID.randomUUID()));
 
-		assertInsertRejected(input(), RecipeNameAlreadyUsedException.class, "Lentil soup");
+		assertThatThrownBy(() -> service.insert(input())).hasMessageNotContaining("Lentil soup")
+				.extracting(e -> ((RecipeNameAlreadyUsedException) e).getName()).isEqualTo("Lentil soup");
+		assertInsertRejected(input(), RecipeNameAlreadyUsedException.class,
+				"The name is already used by another recipe");
 	}
 
 	@ParameterizedTest
@@ -256,7 +259,8 @@ class RecipeServiceImplTest {
 		RecipeDTO input = input();
 		input.setYieldUnit("HANDFUL");
 
-		assertInsertRejected(input, InvalidUnitException.class, "HANDFUL");
+		assertInsertRejected(input, InvalidUnitException.class,
+				"Invalid unit: HANDFUL, yieldUnit must be an existing and enabled unit");
 	}
 
 	@Test
@@ -279,7 +283,8 @@ class RecipeServiceImplTest {
 
 		RecipeDTO unknownUnit = input();
 		unknownUnit.getIngredients().get(0).setUnit("HANDFUL");
-		assertInsertRejected(unknownUnit, InvalidUnitException.class, "HANDFUL");
+		assertInsertRejected(unknownUnit, InvalidUnitException.class,
+				"Invalid unit: HANDFUL, ingredients[0].unit must be an existing and enabled unit");
 	}
 
 	@Test
@@ -418,7 +423,8 @@ class RecipeServiceImplTest {
 	@Test
 	void shouldRejectUpdateWithNameOfAnotherRecipeButAcceptItsOwn() {
 		when(repo.retrieveOidForName("Lentil soup")).thenReturn(Optional.of(UUID.randomUUID()));
-		assertUpdateRejected(input(), RecipeNameAlreadyUsedException.class, "Lentil soup");
+		assertUpdateRejected(input(), RecipeNameAlreadyUsedException.class,
+				"The name is already used by another recipe");
 
 		when(repo.retrieveOidForName("Lentil soup")).thenReturn(Optional.of(recipe.getOid()));
 		givenRecipeIsUpdated();
