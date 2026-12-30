@@ -637,7 +637,7 @@ class MealServiceImplTest {
 
 	@ParameterizedTest
 	@NullSource
-	@ValueSource(strings = { "80", "999.00" })
+	@ValueSource(strings = "80")
 	void shouldKeepStoredCaloriesOfUnchangedItem(BigDecimal sent) {
 		MealItem stored = meal.getMealItems().iterator().next();
 		calculated.put(stored.getFoodOid(), new BigDecimal("85.00")); // the food was corrected since
@@ -679,6 +679,50 @@ class MealServiceImplTest {
 
 		assertThat(stored.getCalories()).isEqualByComparingTo(expected);
 		assertThat(meal.getTotalCalories()).isEqualByComparingTo(expected);
+	}
+
+	/** The client corrects calories that it once gave itself; meanwhile they can be calculated. */
+	@Test
+	void shouldCalculateUnchangedItemWhenClientSendsOtherCalories() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.put(stored.getFoodOid(), new BigDecimal("85.00"));
+		MealItemDTO corrected = unchangedDto(stored);
+		corrected.setCalories(new BigDecimal("95.00"));
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(corrected));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo("85.00");
+	}
+
+	/** A client that reads a meal and changes only the amount sends the old calories back. */
+	@ParameterizedTest
+	@CsvSource({ "80.00, 240.00", ", 240.00", "250.00, 250.00" })
+	void shouldScaleStoredCaloriesWhenOnlyAmountChangesAndTheyCannotBeCalculated(BigDecimal sent, BigDecimal expected) {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.remove(stored.getFoodOid());
+		MealItemDTO changed = unchangedDto(stored);
+		changed.setAmount(new BigDecimal("300.00"));
+		changed.setCalories(sent);
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(changed));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo(expected);
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo(expected);
+	}
+
+	@Test
+	void shouldRejectOldCaloriesWhenFoodChangesAndTheyCannotBeCalculated() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		MealItemDTO changed = notCalculable(itemDto(stored.getOid(), "80.00"));
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+
+		assertThatThrownBy(() -> service.update(meal.getOid(), updateInput(changed)))
+				.isInstanceOf(MissingNutritionProfileException.class);
+
+		assertThat(stored.getCalories()).isEqualByComparingTo("80.00");
 	}
 
 	private static MealItemDTO unchangedDto(MealItem stored) {
