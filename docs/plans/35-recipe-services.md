@@ -25,8 +25,7 @@ recipe, and the application cannot save one (28, 29), so the tables are expected
 | R8 | `RecipeDTO` | no ingredients; both DTOs have no builder and no empty constructor |
 
 ## Proposed design
-Recipe is the aggregate root with its ingredients, like Meal with its items. Where a decision is open, the text describes
-the recommended option.
+Recipe is the aggregate root with its ingredients, like Meal with its items.
 
 **Migration V38** `V38__rework_recipe_tables.sql`
 - `recipes`: `yield_unit_oid` is replaced by `yield_unit varchar(50)` (key rule as CHECK); `yield_amount` and `yield_unit`
@@ -35,36 +34,32 @@ the recommended option.
 - `recipe_ingredients`: `unit_oid` is replaced by `unit varchar(50) NOT NULL` (key rule);
   `preparation_state varchar(50) NOT NULL` (key rule, D2); `position int NOT NULL` (D3); `amount > 0`; the unique index
   (recipe, food) is replaced by a plain index on `recipe_oid` (D3).
-- A uuid cannot be translated into a unit name. If `recipe_ingredients` has rows, or a recipe has a yield unit, the
+- A uuid cannot be translated into a unit name, and every stored recipe has one. If one of the tables has rows, the
   migration stops instead of guessing. No foreign key to another schema.
+- `position` is the index in `RecipeDTO.ingredients`; it is not a field of the DTO.
 
 **Services** (`recipe/api/service`)
 - `RecipeService`: `listRecipes` (enabled, by name), `findRecipeByOid`, `isValidRecipe` (exists and enabled), `insert`,
   `update`, `patchByOid` (fields of the recipe itself, no ingredients), `disableByOid`.
-- `RecipeNutritionService.calculateNutrition(recipeOid, amount, unit)` returns the `NutritionValuesDTO` of the nutrition
-  api. It adds up the ingredients through `NutritionCalculationService` and takes the share that was eaten:
-  - unit PORTION: `amount / servings`;
-  - any other unit: `amount`, converted to the yield unit, `/ yieldAmount`. Without a yield, or without a conversion
-    (cup to gram), `UnconvertibleUnitException`.
-  - A nutrient that is unknown for one ingredient is null in the result, not a total that is too low. Calories are
-    always known.
-  - A disabled recipe can still be calculated, because old meals may use it.
+- No calculation for a whole recipe: it moves to #43 (D1). `recipe` only checks that every ingredient can be calculated (D2).
 
 **Input checks** (before anything is changed)
 - name: required, at most 100 characters; servings 1-999; amount and yield amount 0.01-99999.99 (`ValueRange`).
 - food, preparation state and units through the nutrition api services; their exceptions are reused
   (`UnknownFoodException`, `InvalidPreparationStateException`, `InvalidUnitException`).
-- An ingredient that stays in the recipe with the same food, state and unit is still accepted when one of them has been
-  disabled since, so that an old recipe can be edited.
-- New exceptions: `UnknownRecipeException`, `EmptyRecipeException`, `UnknownRecipeIngredientException`,
-  `DuplicateRecipeNameException`.
+- Every ingredient must be calculable: `NutritionCalculationService.calculateNutrition` is called and its exceptions
+  (`MissingNutritionProfileException`, `UnconvertibleUnitException`) reach the caller (D2).
+- An ingredient that keeps its food, state and unit is not checked against nutrition again, so that an old recipe can be
+  edited after a food was disabled or changed. The same holds for an unchanged yield unit. The amount is always checked.
+- New exceptions: `EmptyRecipeException`, `UnknownRecipeIngredientException`, `RecipeNameAlreadyUsedException`.
 
 **As in the other modules**: `VersionCheck`, version of the root raised by every update, oid and version of an `insert`
 ignored, one INFO line per change after the flush, MapStruct mappers, one DTO per entity (`RecipeDTO.ingredients`).
 
-Not in this issue: recipes as ingredients of recipes, JSON (#24), the use in diary (#43), loss of nutrients by cooking.
+Not in this issue: the nutrition values of a recipe (#43), recipes as ingredients of recipes, JSON (#24), the use in diary (#43),
+loss of nutrients by cooking.
 
-## Decisions (open)
+## Decisions (accepted 2026-12-30: D1 b, D2-D7 a)
 - **D1** Scope:
   a) entities, repositories, services and the nutrition calculation in one pull request, which also completes #19
   (recommended);
@@ -93,14 +88,20 @@ Not in this issue: recipes as ingredients of recipes, JSON (#24), the use in dia
   is missing too, then the update is rejected;
   b) stricter than meals: every one of these cases throws.
 
+## For #43 (moved from here by D1 b)
+`calculateNutrition(recipeOid, amount, unit)` in the recipe api adds up the ingredients through
+`NutritionCalculationService` and takes the share that was eaten:
+- unit PORTION: `amount / servings`; any other unit: `amount`, converted to the yield unit, `/ yieldAmount`;
+- without a yield, or without a conversion (cup to gram), `UnconvertibleUnitException`;
+- a nutrient that is unknown for one ingredient is null in the result, not a total that is too low;
+- a disabled recipe can still be calculated, because old meals may use it.
+
 ## Test classes
 - `config/RecipeMigrationTest`: columns, CHECKs, indexes, no cross-schema foreign key
 - `recipe/internal/entity/RecipeEntityPersistenceTest`: round trip, constraints, removal of an ingredient, `toString`
 - `recipe/internal/mapper/RecipeMapperTest`, `RecipeIngredientMapperTest`
 - `recipe/internal/repository/RecipeRepositoryTest`: enabled recipes by name, name lookup, outdated version
 - `recipe/api/service/impl/RecipeServiceImplTest`: every method, input rules, ingredient rules, versions, log lines
-- `recipe/api/service/impl/RecipeNutritionServiceImplTest`: portion, yield unit, converted unit, no yield, no conversion,
-  unknown nutrient, unknown and disabled recipe, invalid amount
 - `recipe/api/service/RecipeServiceBeanTest`, `RecipeServiceRoundTripTest`, `RecipeConcurrentUpdateTest`: real services on
   PostgreSQL
 
@@ -110,7 +111,6 @@ Not in this issue: recipes as ingredients of recipes, JSON (#24), the use in dia
 3. `RED/GREEN test condition for RECIPE repository - #35` (also #19)
 4. `RED/GREEN test condition for RECIPE reading and inserting - #35`
 5. `RED/GREEN test condition for RECIPE updating and disabling - #35`
-6. `RED/GREEN test condition for RECIPE nutrition calculation - #35`
-7. `RED/GREEN test condition for RECIPE services on PostgreSQL - closes #35`
+6. `Add round trip tests for RECIPE services on PostgreSQL - closes #35`: a RED/GREEN pair only if one of them fails
 
 Then the full suite, the automated review and one pull request.
