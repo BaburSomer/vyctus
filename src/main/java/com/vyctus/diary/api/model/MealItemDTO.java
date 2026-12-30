@@ -18,6 +18,8 @@ public class MealItemDTO {
 	private UUID       mealOid;
 	private UUID       recipeOid;
 	private UUID       foodOid;
+	/** Required for a food, null for a recipe. */
+	private String     preparationState;
 	private String     unit;
 	private BigDecimal amount;
 	private String     amountSource;

@@ -59,6 +59,12 @@ public class MealItem implements Auditable {
 	@Column(name = "food_oid", length = 36, columnDefinition = "UUID")
 	private UUID foodOid;
 
+	/** Name of a nutrition preparation state, without a foreign key; set for a food, null for a recipe. */
+	@Size(max = 50)
+	@Pattern(regexp = MealType.I18N_KEY_PATTERN)
+	@Column(name = "preparation_state", length = 50)
+	private String preparationState;
+
 	@NotNull
 	@NotBlank
 	@Size(max = 50)

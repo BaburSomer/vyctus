@@ -283,6 +283,7 @@ public class MealServiceImpl implements MealService {
 	private static void copyValues(MealItem item, MealItemDTO dto) {
 		item.setRecipeOid(dto.getRecipeOid());
 		item.setFoodOid(dto.getFoodOid());
+		item.setPreparationState(dto.getPreparationState());
 		item.setUnit(dto.getUnit());
 		item.setAmount(dto.getAmount());
 		item.setAmountSource(dto.getAmountSource());
