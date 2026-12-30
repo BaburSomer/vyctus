@@ -114,4 +114,9 @@ loss of nutrients by cooking.
 6. `Add round trip tests for RECIPE services on PostgreSQL - closes #35`: no RED, because all of them
    passed on the first run
 
+7. From the automated review, run 1, one RED/GREEN pair each: `RECIPE log lines of rejected updates` (ignored ingredients are
+   logged after the flush), `RECIPE amounts as stored` (rounded to 2 decimals before they are returned),
+   `RECIPE messages of rejected input` (no recipe name in the message, a wrong unit names its field); then one
+   `Fix review finding` commit (Javadoc: the same name at the same moment).
+
 Then the full suite, the automated review and one pull request.

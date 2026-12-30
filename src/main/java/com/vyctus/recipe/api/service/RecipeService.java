@@ -15,6 +15,9 @@ import com.vyctus.recipe.api.model.RecipeDTO;
 /**
  * Recipe is the aggregate root of the recipe module: its ingredients are read and written through this service only.
  * Recipes are shared by all users.
+ *
+ * When two transactions write the same name at the same moment, both can pass the check of the name; the second one then
+ * fails with a DataIntegrityViolationException instead of a RecipeNameAlreadyUsedException.
  */
 public interface RecipeService {
 
