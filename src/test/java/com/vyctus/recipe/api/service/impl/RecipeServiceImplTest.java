@@ -6,6 +6,7 @@
  */
 package com.vyctus.recipe.api.service.impl;
 
+import static com.vyctus.common.logging.LogAssertions.assertLogged;
 import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +34,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -40,8 +43,10 @@ import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import com.vyctus.common.api.exception.InvalidValueException;
+import com.vyctus.common.api.exception.StaleVersionException;
 import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
 import com.vyctus.nutrition.api.exception.MissingNutritionProfileException;
@@ -53,6 +58,7 @@ import com.vyctus.nutrition.api.service.PreparationStateService;
 import com.vyctus.nutrition.api.service.UnitService;
 import com.vyctus.recipe.api.exception.EmptyRecipeException;
 import com.vyctus.recipe.api.exception.RecipeNameAlreadyUsedException;
+import com.vyctus.recipe.api.exception.UnknownRecipeIngredientException;
 import com.vyctus.recipe.api.model.RecipeDTO;
 import com.vyctus.recipe.api.model.RecipeIngredientDTO;
 import com.vyctus.recipe.internal.entity.Recipe;
@@ -284,6 +290,325 @@ class RecipeServiceImplTest {
 
 		assertInsertRejected(input(), MissingNutritionProfileException.class, LENTILS.toString());
 		assertInsertRejected(input(), UnconvertibleUnitException.class, "PIECE");
+	}
+
+	@Test
+	void shouldUpdateRecipeAndItsIngredients(CapturedOutput output) {
+		RecipeIngredient lentils = recipe.getIngredients().get(0);
+		RecipeIngredient removed = ingredient(ONION, 1);
+		recipe.addIngredient(removed);
+		RecipeIngredientDTO onion = ingredientDto(null, ONION);
+		RecipeIngredientDTO changed = ingredientDto(lentils.getOid(), LENTILS);
+		changed.setAmount(new BigDecimal("300.00"));
+		RecipeIngredient added = ingredient(ONION, 99);
+		when(ingredientMapper.toEntity(onion)).thenReturn(added);
+		givenRecipeIsUpdated();
+
+		assertThat(service.update(recipe.getOid(), input(onion, changed))).contains(recipeDto);
+
+		assertThat(recipe.getName()).isEqualTo("Lentil soup");
+		assertThat(recipe.getDescription()).isEqualTo("New soup");
+		assertThat(recipe.getInstructions()).isEqualTo("Cook it slowly");
+		assertThat(recipe.getServings()).isEqualTo(6);
+		assertThat(recipe.getYieldAmount()).isEqualByComparingTo("1500");
+		assertThat(recipe.getRecipeSource()).isEqualTo("Aunt");
+		assertThat(recipe.getUpdated()).isNotNull();
+		assertThat(recipe.getIngredients()).containsExactly(added, lentils);
+		assertThat(recipe.getIngredients()).extracting(RecipeIngredient::getPosition).containsExactly(0, 1);
+		assertThat(removed.getRecipe()).isNull();
+		assertThat(added.getOid()).isNull();
+		assertThat(added.getVersion()).isNull();
+		assertThat(lentils.getAmount()).isEqualByComparingTo("300");
+		assertOnlyLogged(output, RecipeServiceImpl.class, LogLevel.INFO, "Recipe " + recipe.getOid() + " updated");
+	}
+
+	@Test
+	void shouldChangeReferencesOfIngredientInPlace() {
+		RecipeIngredient ingredient = recipe.getIngredients().get(0);
+		RecipeIngredientDTO changed = ingredientDto(ingredient.getOid(), ONION);
+		changed.setPreparationState("BOILED");
+		changed.setUnit("PIECE");
+		when(preparationStateService.isValidPreparationState("BOILED")).thenReturn(true);
+		when(unitService.isValidUnit("PIECE")).thenReturn(true);
+		givenRecipeIsUpdated();
+
+		service.update(recipe.getOid(), input(changed));
+
+		assertThat(recipe.getIngredients()).containsExactly(ingredient);
+		assertThat(ingredient.getFoodOid()).isEqualTo(ONION);
+		assertThat(ingredient.getPreparationState()).isEqualTo("BOILED");
+		assertThat(ingredient.getUnit()).isEqualTo("PIECE");
+		verify(calculationService).calculateNutrition(ONION, "BOILED", new BigDecimal("250.00"), "PIECE");
+	}
+
+	@Test
+	void shouldNotCheckUnchangedReferencesAgain() {
+		RecipeIngredient ingredient = recipe.getIngredients().get(0);
+		givenRecipeIsUpdated();
+
+		service.update(recipe.getOid(), input(ingredientDto(ingredient.getOid(), LENTILS)));
+
+		verifyNoInteractions(foodService, preparationStateService, unitService, calculationService);
+	}
+
+	@Test
+	void shouldKeepOrChangeEnabledStateWhenUpdating() {
+		recipe.setEnabled(false);
+		RecipeDTO input = input(ingredientDto(recipe.getIngredients().get(0).getOid(), LENTILS));
+		givenRecipeIsUpdated();
+
+		service.update(recipe.getOid(), input);
+		assertThat(recipe.isEnabled()).isFalse();
+
+		input.setEnabled(true);
+		service.update(recipe.getOid(), input);
+		assertThat(recipe.isEnabled()).isTrue();
+	}
+
+	@Test
+	void shouldRemoveYieldWhenUpdateHasNone() {
+		RecipeDTO input = input(ingredientDto(recipe.getIngredients().get(0).getOid(), LENTILS));
+		input.setYieldAmount(null);
+		input.setYieldUnit(null);
+		givenRecipeIsUpdated();
+
+		service.update(recipe.getOid(), input);
+
+		assertThat(recipe.getYieldAmount()).isNull();
+		assertThat(recipe.getYieldUnit()).isNull();
+	}
+
+	@Test
+	void shouldReturnEmptyWhenUpdatingUnknownRecipe(CapturedOutput output) {
+		assertThat(service.update(UUID.randomUUID(), input())).isEmpty();
+		assertThat(service.patchByOid(UUID.randomUUID(), input())).isEmpty();
+
+		assertNothingLogged(output, RecipeServiceImpl.class);
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(ints = { 2, 4 })
+	void shouldThrowStaleVersionExceptionWhenVersionIsNotCurrent(Integer version) {
+		RecipeDTO input = input();
+		input.setVersion(version);
+
+		assertUpdateRejected(input, StaleVersionException.class, recipe.getOid().toString());
+		assertThatThrownBy(() -> service.patchByOid(recipe.getOid(), input)).isInstanceOf(StaleVersionException.class);
+	}
+
+	@ParameterizedTest
+	@MethodSource("invalidValues")
+	void shouldRejectInvalidValuesWhenUpdating(Consumer<RecipeDTO> change, String message) {
+		RecipeDTO input = input();
+		change.accept(input);
+
+		assertUpdateRejected(input, InvalidValueException.class, message);
+	}
+
+	@Test
+	void shouldRejectUpdateWithInvalidReference() {
+		UUID unknownFood = UUID.randomUUID();
+
+		assertUpdateRejected(input(ingredientDto(null, unknownFood)), UnknownFoodException.class, unknownFood.toString());
+		assertUpdateRejected(input(ingredientDto(recipe.getIngredients().get(0).getOid(), unknownFood)),
+				UnknownFoodException.class, unknownFood.toString());
+	}
+
+	@Test
+	void shouldRejectUpdateWithNameOfAnotherRecipeButAcceptItsOwn() {
+		when(repo.retrieveOidForName("Lentil soup")).thenReturn(Optional.of(UUID.randomUUID()));
+		assertUpdateRejected(input(), RecipeNameAlreadyUsedException.class, "Lentil soup");
+
+		when(repo.retrieveOidForName("Lentil soup")).thenReturn(Optional.of(recipe.getOid()));
+		givenRecipeIsUpdated();
+		assertThat(service.update(recipe.getOid(),
+				input(ingredientDto(recipe.getIngredients().get(0).getOid(), LENTILS)))).contains(recipeDto);
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	void shouldKeepRecipeWhenUpdateHasNoIngredients(List<RecipeIngredientDTO> ingredients, CapturedOutput output) {
+		RecipeDTO input = input();
+		input.setIngredients(ingredients);
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+		when(mapper.toDto(recipe)).thenReturn(recipeDto);
+
+		assertThat(service.update(recipe.getOid(), input)).contains(recipeDto);
+
+		assertThat(recipe.getDescription()).isEqualTo("Soup");
+		assertThat(recipe.getIngredients()).hasSize(1);
+		verify(repo, never()).saveAndFlush(any());
+		assertOnlyLogged(output, RecipeServiceImpl.class, LogLevel.WARN,
+				"Recipe " + recipe.getOid() + " is not updated: a recipe must have at least one ingredient");
+	}
+
+	@Test
+	void shouldIgnoreRepeatedIngredient(CapturedOutput output) {
+		UUID oid = recipe.getIngredients().get(0).getOid();
+		RecipeIngredientDTO repeated = ingredientDto(oid, LENTILS);
+		repeated.setAmount(null);
+		givenRecipeIsUpdated();
+
+		service.update(recipe.getOid(), input(ingredientDto(oid, LENTILS), repeated));
+
+		assertThat(recipe.getIngredients()).singleElement()
+				.satisfies(ingredient -> assertThat(ingredient.getAmount()).isEqualByComparingTo("250"));
+		assertLogged(output, RecipeServiceImpl.class, LogLevel.INFO,
+				"Ignored repeated ingredients in the update of recipe " + recipe.getOid() + ": [" + oid + "]");
+	}
+
+	@Test
+	void shouldIgnoreUnknownIngredientWhenNoOwnOneIsMissing(CapturedOutput output) {
+		UUID own = recipe.getIngredients().get(0).getOid();
+		UUID unknown = UUID.randomUUID();
+		givenRecipeIsUpdated();
+
+		service.update(recipe.getOid(), input(ingredientDto(unknown, ONION), ingredientDto(own, LENTILS)));
+
+		assertThat(recipe.getIngredients()).singleElement().satisfies(ingredient -> {
+			assertThat(ingredient.getOid()).isEqualTo(own);
+			assertThat(ingredient.getPosition()).isZero();
+		});
+		assertLogged(output, RecipeServiceImpl.class, LogLevel.WARN,
+				"Ignored unknown ingredients in the update of recipe " + recipe.getOid() + ": [" + unknown + "]");
+	}
+
+	@Test
+	void shouldRejectUnknownIngredientWhenOwnOneIsMissing() {
+		UUID unknown = UUID.randomUUID();
+
+		assertUpdateRejected(input(ingredientDto(unknown, ONION)), UnknownRecipeIngredientException.class,
+				unknown.toString());
+	}
+
+	@Test
+	void shouldRejectUpdateWhenRecipeChangedAfterItWasLoaded() {
+		when(repo.isOutdated(recipe.getOid(), VERSION)).thenReturn(true);
+
+		assertUpdateRejected(input(), OptimisticLockingFailureException.class, recipe.getOid().toString());
+	}
+
+	@Test
+	void shouldPatchOnlyGivenFields(CapturedOutput output) {
+		givenRecipeIsUpdated();
+
+		assertThat(service.patchByOid(recipe.getOid(),
+				RecipeDTO.builder().servings(8).ingredients(null).version(VERSION).build())).contains(recipeDto);
+
+		assertThat(recipe.getServings()).isEqualTo(8);
+		assertThat(recipe.getName()).isEqualTo("Lentil soup");
+		assertThat(recipe.getDescription()).isEqualTo("Soup");
+		assertThat(recipe.getInstructions()).isEqualTo("Cook it");
+		assertThat(recipe.getYieldAmount()).isEqualByComparingTo("1200");
+		assertThat(recipe.getYieldUnit()).isEqualTo("GRAM");
+		assertThat(recipe.getRecipeSource()).isEqualTo("Grandmother");
+		assertThat(recipe.isEnabled()).isTrue();
+		assertThat(recipe.getIngredients()).hasSize(1);
+		assertOnlyLogged(output, RecipeServiceImpl.class, LogLevel.INFO, "Recipe " + recipe.getOid() + " patched");
+	}
+
+	@Test
+	void shouldPatchAllGivenFieldsButNoIngredients() {
+		RecipeDTO input = input(ingredientDto(null, ONION));
+		input.setName(" Red lentil soup ");
+		input.setYieldUnit("LITER");
+		input.setEnabled(false);
+		when(unitService.isValidUnit("LITER")).thenReturn(true);
+		givenRecipeIsUpdated();
+
+		service.patchByOid(recipe.getOid(), input);
+
+		assertThat(recipe.getName()).isEqualTo("Red lentil soup");
+		assertThat(recipe.getDescription()).isEqualTo("New soup");
+		assertThat(recipe.getInstructions()).isEqualTo("Cook it slowly");
+		assertThat(recipe.getServings()).isEqualTo(6);
+		assertThat(recipe.getYieldAmount()).isEqualByComparingTo("1500");
+		assertThat(recipe.getYieldUnit()).isEqualTo("LITER");
+		assertThat(recipe.getRecipeSource()).isEqualTo("Aunt");
+		assertThat(recipe.isEnabled()).isFalse();
+		assertThat(recipe.getIngredients()).extracting(RecipeIngredient::getFoodOid).containsExactly(LENTILS);
+	}
+
+	@Test
+	void shouldCombinePatchedYieldAmountWithStoredUnit() {
+		givenRecipeIsUpdated();
+
+		service.patchByOid(recipe.getOid(),
+				RecipeDTO.builder().yieldAmount(new BigDecimal("900.00")).version(VERSION).build());
+
+		assertThat(recipe.getYieldAmount()).isEqualByComparingTo("900");
+		assertThat(recipe.getYieldUnit()).isEqualTo("GRAM");
+	}
+
+	@Test
+	void shouldRejectPatchWithInvalidValue() {
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+		when(repo.retrieveOidForName("Rice pilaf")).thenReturn(Optional.of(UUID.randomUUID()));
+
+		assertPatchRejected(RecipeDTO.builder().name(" "), InvalidValueException.class);
+		assertPatchRejected(RecipeDTO.builder().name("Rice pilaf"), RecipeNameAlreadyUsedException.class);
+		assertPatchRejected(RecipeDTO.builder().servings(0), InvalidValueException.class);
+		assertPatchRejected(RecipeDTO.builder().recipeSource("x".repeat(256)), InvalidValueException.class);
+		assertPatchRejected(RecipeDTO.builder().yieldAmount(BigDecimal.ZERO), InvalidValueException.class);
+		assertPatchRejected(RecipeDTO.builder().yieldUnit("HANDFUL"), InvalidUnitException.class);
+		recipe.setYieldAmount(null);
+		recipe.setYieldUnit(null);
+		assertPatchRejected(RecipeDTO.builder().yieldAmount(BigDecimal.TEN), InvalidUnitException.class);
+	}
+
+	@Test
+	void shouldDisableRecipe(CapturedOutput output) {
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+
+		assertThat(service.disableByOid(recipe.getOid())).isTrue();
+
+		assertThat(recipe.isEnabled()).isFalse();
+		verify(repo).saveAndFlush(recipe);
+		assertOnlyLogged(output, RecipeServiceImpl.class, LogLevel.INFO, "Recipe " + recipe.getOid() + " disabled");
+	}
+
+	@Test
+	void shouldChangeNothingWhenRecipeIsAlreadyDisabledOrUnknown(CapturedOutput output) {
+		recipe.setEnabled(false);
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+
+		assertThat(service.disableByOid(recipe.getOid())).isTrue();
+		assertThat(service.disableByOid(UUID.randomUUID())).isFalse();
+
+		verify(repo, never()).saveAndFlush(any());
+		assertNothingLogged(output, RecipeServiceImpl.class);
+	}
+
+	private void givenRecipeIsUpdated() {
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+		when(repo.saveAndFlush(recipe)).thenReturn(recipe);
+		when(mapper.toDto(recipe)).thenReturn(recipeDto);
+	}
+
+	private void assertUpdateRejected(RecipeDTO input, Class<? extends Exception> exception, String message) {
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+
+		assertThatThrownBy(() -> service.update(recipe.getOid(), input)).isInstanceOf(exception)
+				.hasMessageContaining(message);
+
+		assertRecipeIsUnchanged();
+	}
+
+	private void assertPatchRejected(RecipeDTO.RecipeDTOBuilder input, Class<? extends Exception> exception) {
+		assertThatThrownBy(() -> service.patchByOid(recipe.getOid(), input.version(VERSION).build()))
+				.isInstanceOf(exception);
+
+		assertRecipeIsUnchanged();
+	}
+
+	private void assertRecipeIsUnchanged() {
+		assertThat(recipe.getName()).isEqualTo("Lentil soup");
+		assertThat(recipe.getDescription()).isEqualTo("Soup");
+		assertThat(recipe.getServings()).isEqualTo(4);
+		assertThat(recipe.getUpdated()).isNull();
+		assertThat(recipe.getIngredients()).extracting(RecipeIngredient::getFoodOid).containsExactly(LENTILS);
+		verify(repo, never()).saveAndFlush(any());
 	}
 
 	private void assertInsertRejected(RecipeDTO input, Class<? extends Exception> exception, String message) {
