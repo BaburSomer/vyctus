@@ -54,7 +54,7 @@ before anything is changed. An error names the position of the item where the ex
   `calories` of the DTO is ignored.
 - An unchanged item (D2 a) whose `calories` differ from the stored ones is a correction of the client: it is calculated
   again, and when that is not possible, the new calories are used (review run 1).
-- **D5 (proposed 2026-12-30, implemented as a)** A stored item with a new amount that cannot be calculated, while the client
+- **D5 (accepted 2026-12-30: a)** A stored item with a new amount that cannot be calculated, while the client
   sends the stored calories or none:
   a) the stored calories are scaled to the new amount (recommended); for another food, recipe, state or unit the item is rejected;
   b) the item is always rejected; c) the old calories are stored as sent.
@@ -67,7 +67,7 @@ recipe ingredients: a food may have been disabled since. Ignored items (unknown 
 
 Not in this issue: proteins, carbs, fat and fiber of a meal (only calories have a column), energy in KJ, a REST api.
 
-## Decisions (accepted 2026-12-30: D1 b, D2-D4 a)
+## Decisions (accepted 2026-12-30: D1 b, D2-D5 a; D5 is described above)
 - **D1** An item whose calories cannot be calculated (no nutrition profile for the state, or the unit cannot be converted,
   e.g. PIECE of a food without a piece weight):
   a) the meal is rejected with the exception of nutrition, and `calories` of the DTO is always ignored, like
