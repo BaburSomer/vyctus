@@ -635,6 +635,58 @@ class MealServiceImplTest {
 		assertThat(meal.getTotalCalories()).isEqualByComparingTo("110.00");
 	}
 
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = { "80", "999.00" })
+	void shouldKeepStoredCaloriesOfUnchangedItem(BigDecimal sent) {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.put(stored.getFoodOid(), new BigDecimal("85.00")); // the food was corrected since
+		MealItemDTO unchanged = unchangedDto(stored);
+		unchanged.setAmount(new BigDecimal("100"));
+		unchanged.setCalories(sent);
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(unchanged));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo("80.00");
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("80.00");
+	}
+
+	@Test
+	void shouldCalculateStoredItemWithNewAmountFromCurrentValues() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.put(stored.getFoodOid(), new BigDecimal("170.00"));
+		MealItemDTO changed = unchangedDto(stored);
+		changed.setAmount(new BigDecimal("200.00"));
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(changed));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo("170.00");
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("170.00");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ ", 80.00", "80.00, 80.00", "95.00, 95.00" })
+	void shouldAcceptCorrectedCaloriesOfUnchangedItemOnlyWhenTheyCannotBeCalculated(BigDecimal sent, BigDecimal expected) {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.remove(stored.getFoodOid());
+		MealItemDTO unchanged = unchangedDto(stored);
+		unchanged.setCalories(sent);
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(unchanged));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo(expected);
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo(expected);
+	}
+
+	private static MealItemDTO unchangedDto(MealItem stored) {
+		return MealItemDTO.builder().oid(stored.getOid()).foodOid(stored.getFoodOid())
+				.preparationState(stored.getPreparationState()).unit(stored.getUnit()).amount(stored.getAmount())
+				.calories(stored.getCalories()).build();
+	}
+
 	private MealItemDTO notCalculable(MealItemDTO item) {
 		calculated.remove(item.getFoodOid());
 		return item;
