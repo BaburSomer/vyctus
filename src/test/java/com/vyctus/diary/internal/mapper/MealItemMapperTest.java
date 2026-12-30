@@ -32,7 +32,7 @@ class MealItemMapperTest {
 	void shouldMapMealItemToDtoWithMealOid() {
 		Meal meal = Meal.builder().oid(UUID.randomUUID()).build();
 		UUID foodOid = UUID.randomUUID();
-		MealItem entity = MealItem.builder().oid(UUID.randomUUID()).foodOid(foodOid).unit("g").amount(new BigDecimal("150.00"))
+		MealItem entity = MealItem.builder().oid(UUID.randomUUID()).foodOid(foodOid).preparationState("BOILED").unit("g").amount(new BigDecimal("150.00"))
 				.amountSource("scale").calories(new BigDecimal("78.00")).version(1).createdBy("The Tester").build();
 		meal.addMealItem(entity);
 
@@ -42,6 +42,7 @@ class MealItemMapperTest {
 		assertThat(dto.getMealOid()).isEqualTo(meal.getOid());
 		assertThat(dto.getFoodOid()).isEqualTo(foodOid);
 		assertThat(dto.getRecipeOid()).isNull();
+		assertThat(dto.getPreparationState()).isEqualTo("BOILED");
 		assertThat(dto.getUnit()).isEqualTo("g");
 		assertThat(dto.getAmount()).isEqualByComparingTo("150.00");
 		assertThat(dto.getAmountSource()).isEqualTo("scale");
@@ -65,6 +66,13 @@ class MealItemMapperTest {
 		assertThat(entity.getCalories()).isEqualByComparingTo("450.00");
 		assertThat(entity.getCreated()).isNull();
 		assertThat(entity.getCreatedBy()).isNull();
+	}
+
+	@Test
+	void shouldMapPreparationStateOfDto() {
+		MealItemDTO dto = MealItemDTO.builder().foodOid(UUID.randomUUID()).preparationState("RAW").build();
+
+		assertThat(mapper.toEntity(dto).getPreparationState()).isEqualTo("RAW");
 	}
 
 	@Test

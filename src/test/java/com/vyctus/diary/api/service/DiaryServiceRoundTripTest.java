@@ -8,6 +8,7 @@ package com.vyctus.diary.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +42,11 @@ import com.vyctus.diary.api.exception.UnknownMealItemException;
 import com.vyctus.diary.api.model.HealthMetricDTO;
 import com.vyctus.diary.api.model.MealDTO;
 import com.vyctus.diary.api.model.MealItemDTO;
+import com.vyctus.nutrition.TestFoods;
+import com.vyctus.nutrition.api.service.FoodService;
+import com.vyctus.recipe.api.model.RecipeDTO;
+import com.vyctus.recipe.api.model.RecipeIngredientDTO;
+import com.vyctus.recipe.api.service.RecipeService;
 
 import jakarta.persistence.EntityManager;
 
@@ -59,6 +66,12 @@ class DiaryServiceRoundTripTest {
 
 	@Autowired
 	private HealthMetricService healthMetricService;
+
+	@Autowired
+	private FoodService foodService;
+
+	@Autowired
+	private RecipeService recipeService;
 
 	@Autowired
 	private EntityManager em;
@@ -191,8 +204,9 @@ class DiaryServiceRoundTripTest {
 	void shouldChangeItemAndAddNewItemAndRemoveMissingItem() {
 		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00"), newItem("150.00")));
 		MealItemDTO changed = meal.getMealItems().get(0);
-		UUID recipeOid = UUID.randomUUID();
+		UUID recipeOid = insertRecipe("180.00", "4.00", "CUP");
 		changed.setFoodOid(null);
+		changed.setPreparationState(null);
 		changed.setRecipeOid(recipeOid);
 		changed.setUnit("CUP");
 		changed.setAmount(new BigDecimal("2.00"));
@@ -422,9 +436,75 @@ class DiaryServiceRoundTripTest {
 				.mealTime(Time.valueOf(LocalTime.of(12, 30))).mealItems(new ArrayList<>(List.of(items))).build();
 	}
 
-	private static MealItemDTO newItem(String calories) {
-		return MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
-				.calories(new BigDecimal(calories)).build();
+	/** 100 GRAM of a food that has the given calories. */
+	private MealItemDTO newItem(String calories) {
+		return MealItemDTO.builder().foodOid(TestFoods.insertFood(foodService, calories)).preparationState("RAW")
+				.unit("GRAM").amount(new BigDecimal("100.00")).calories(new BigDecimal(calories)).build();
+	}
+
+	@Test
+	void shouldCalculateCaloriesOfFoodAndRecipe() {
+		MealItemDTO food = newItem("80.00");
+		food.setAmount(new BigDecimal("0.25"));
+		food.setUnit("KILOGRAM");
+		food.setCalories(null);
+		MealItemDTO portions = MealItemDTO.builder().recipeOid(insertRecipe("180.00", "0.90", "KILOGRAM")).unit("PORTION")
+				.amount(new BigDecimal("1.50")).build();
+		MealItemDTO grams = portions.toBuilder().unit("GRAM").amount(new BigDecimal("300")).build();
+
+		MealDTO found = insertAndReadBack(newMeal("LUNCH", food, portions, grams));
+
+		assertThat(found.getMealItems()).extracting(MealItemDTO::getUnit, MealItemDTO::getCalories)
+				.containsExactlyInAnyOrder(tuple("KILOGRAM", new BigDecimal("200.00")),
+						tuple("PORTION", new BigDecimal("67.50")), tuple("GRAM", new BigDecimal("60.00")));
+		assertThat(found.getTotalCalories()).isEqualByComparingTo("327.50");
+	}
+
+	@Test
+	void shouldReturnInsertedMealAsItIsStored() {
+		MealItemDTO item = newItem("80.00");
+		item.setAmount(new BigDecimal("50.005"));
+
+		MealDTO inserted = mealService.insert(newMeal("LUNCH", item));
+		flushAndClear();
+
+		assertThat(mealService.findMealByOid(inserted.getOid())).contains(inserted);
+	}
+
+	@Test
+	void shouldKeepHistoryWhenFoodIsDisabledAndRecipeIsChangedLater() {
+		UUID recipeOid = insertRecipe("180.00", "4.00", "CUP");
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00"),
+				MealItemDTO.builder().recipeOid(recipeOid).unit("PORTION").amount(new BigDecimal("1.00")).build()));
+		foodService.disableByOid(meal.getMealItems().stream().map(MealItemDTO::getFoodOid).filter(Objects::nonNull)
+				.findFirst().orElseThrow());
+		RecipeDTO recipe = recipeService.findRecipeByOid(recipeOid).orElseThrow();
+		recipe.setServings(2);
+		recipe.setEnabled(false);
+		recipeService.update(recipeOid, recipe);
+		flushAndClear();
+		meal.setNotes("with tea");
+
+		MealDTO updated = mealService.update(meal.getOid(), meal).orElseThrow();
+		flushAndClear();
+		assertThat(updated.getNotes()).isEqualTo("with tea");
+		assertThat(updated.getTotalCalories()).isEqualByComparingTo("125.00");
+
+		updated.getMealItems().stream().filter(item -> item.getRecipeOid() != null)
+				.forEach(item -> item.setAmount(new BigDecimal("2.00")));
+		mealService.update(meal.getOid(), updated);
+		flushAndClear();
+		assertThat(mealService.findMealByOid(meal.getOid()).orElseThrow().getTotalCalories())
+				.isEqualByComparingTo("260.00");
+	}
+
+	/** Four portions; the whole recipe has the given calories. */
+	private UUID insertRecipe(String calories, String yieldAmount, String yieldUnit) {
+		RecipeIngredientDTO ingredient = RecipeIngredientDTO.builder().foodOid(TestFoods.insertFood(foodService, calories))
+				.preparationState("RAW").unit("GRAM").amount(new BigDecimal("100.00")).build();
+		return recipeService.insert(RecipeDTO.builder().name("Diary Round Trip Soup").servings(4)
+				.yieldAmount(new BigDecimal(yieldAmount)).yieldUnit(yieldUnit)
+				.ingredients(new ArrayList<>(List.of(ingredient))).build()).getOid();
 	}
 
 	private HealthMetricDTO newHealthMetric(int hour, String weight) {

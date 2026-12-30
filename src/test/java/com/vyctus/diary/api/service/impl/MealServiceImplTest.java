@@ -13,6 +13,7 @@ import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,7 +25,9 @@ import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -61,6 +64,18 @@ import com.vyctus.diary.internal.entity.MealItem;
 import com.vyctus.diary.internal.mapper.MealItemMapper;
 import com.vyctus.diary.internal.mapper.MealMapper;
 import com.vyctus.diary.internal.repository.MealRepository;
+import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
+import com.vyctus.nutrition.api.exception.InvalidUnitException;
+import com.vyctus.nutrition.api.exception.MissingNutritionProfileException;
+import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
+import com.vyctus.nutrition.api.exception.UnknownFoodException;
+import com.vyctus.nutrition.api.model.NutritionValuesDTO;
+import com.vyctus.nutrition.api.service.FoodService;
+import com.vyctus.nutrition.api.service.NutritionCalculationService;
+import com.vyctus.nutrition.api.service.PreparationStateService;
+import com.vyctus.nutrition.api.service.UnitService;
+import com.vyctus.recipe.api.exception.UnknownRecipeException;
+import com.vyctus.recipe.api.service.RecipeService;
 
 @ExtendWith(MockitoExtension.class)
 class MealServiceImplTest {
@@ -86,6 +101,24 @@ class MealServiceImplTest {
 	@Mock
 	private MealTypeService mealTypeService;
 
+	@Mock
+	private FoodService foodService;
+
+	@Mock
+	private PreparationStateService preparationStateService;
+
+	@Mock
+	private UnitService unitService;
+
+	@Mock
+	private RecipeService recipeService;
+
+	@Mock
+	private NutritionCalculationService calculationService;
+
+	/** What the calculation returns for a food or recipe; empty where it fails. */
+	private final Map<UUID, BigDecimal> calculated = new HashMap<>();
+
 	@InjectMocks
 	private MealServiceImpl service;
 
@@ -97,6 +130,11 @@ class MealServiceImplTest {
 
 	@BeforeEach
 	void setUp() {
+		lenient().when(calculationService.calculateNutrition(any(), any(), any(), any()))
+				.thenAnswer(call -> calculatedFor(call.getArgument(0)));
+		lenient().when(recipeService.calculateNutrition(any(), any(), any()))
+				.thenAnswer(call -> calculatedFor(call.getArgument(0)));
+
 		this.userOid = UUID.randomUUID();
 		this.user = new UserDTO();
 		this.user.setOid(userOid);
@@ -106,6 +144,11 @@ class MealServiceImplTest {
 		this.meal.addMealItem(item("80.00"));
 		this.mealDto = MealDTO.builder().oid(meal.getOid()).userOid(userOid).mealType("LUNCH").mealDate(DAY).mealTime(NOON)
 				.totalCalories(new BigDecimal("80.00")).notes("salad").build();
+
+		lenient().when(foodService.isValidFood(any())).thenReturn(true);
+		lenient().when(recipeService.isValidRecipe(any())).thenReturn(true);
+		lenient().when(preparationStateService.isValidPreparationState("RAW")).thenReturn(true);
+		lenient().when(unitService.isValidUnit("GRAM")).thenReturn(true);
 	}
 
 	@Test
@@ -306,14 +349,28 @@ class MealServiceImplTest {
 		verify(repo, never()).deleteById(any());
 	}
 
-	private static MealItem item(String calories) {
-		return MealItem.builder().oid(UUID.randomUUID()).foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
-				.calories(new BigDecimal(calories)).build();
+	private NutritionValuesDTO calculatedFor(UUID oid) {
+		if (!calculated.containsKey(oid)) {
+			throw new MissingNutritionProfileException(oid, "RAW");
+		}
+		return NutritionValuesDTO.builder().calories(calculated.get(oid)).build();
 	}
 
-	private static MealItemDTO itemDto(String calories) {
-		return MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
-				.calories(new BigDecimal(calories)).build();
+	/** A new food or recipe whose calculated calories are the given ones. */
+	private UUID withCalories(String calories) {
+		UUID oid = UUID.randomUUID();
+		calculated.put(oid, new BigDecimal(calories));
+		return oid;
+	}
+
+	private MealItem item(String calories) {
+		return MealItem.builder().oid(UUID.randomUUID()).foodOid(withCalories(calories)).preparationState("RAW").unit("GRAM")
+				.amount(new BigDecimal("100.00")).calories(new BigDecimal(calories)).build();
+	}
+
+	private MealItemDTO itemDto(String calories) {
+		return MealItemDTO.builder().foodOid(withCalories(calories)).preparationState("RAW").unit("GRAM")
+				.amount(new BigDecimal("100.00")).calories(new BigDecimal(calories)).build();
 	}
 
 	@Test
@@ -472,28 +529,227 @@ class MealServiceImplTest {
 				.version(VERSION).build();
 	}
 
-	private static MealItemDTO itemDto(UUID oid, String calories) {
+	private MealItemDTO itemDto(UUID oid, String calories) {
 		MealItemDTO dto = itemDto(calories);
 		dto.setOid(oid);
 		return dto;
 	}
 
 	@ParameterizedTest
-	@CsvSource({
-			", 80.00, mealItems[1].amount, 'missing, it must be between 0.01 and 9999.99'",
-			"0.004, 80.00, mealItems[1].amount, 'too small, it must be between 0.01 and 9999.99'",
-			"-1.00, 80.00, mealItems[1].amount, 'too small, it must be between 0.01 and 9999.99'",
-			"10000.00, 80.00, mealItems[1].amount, 'too large, it must be between 0.01 and 9999.99'",
-			"100.00, , mealItems[1].calories, 'missing, it must be between 0 and 9999.99'",
-			"100.00, -800.00, mealItems[1].calories, 'too small, it must be between 0 and 9999.99'",
-			"100.00, 10000.00, mealItems[1].calories, 'too large, it must be between 0 and 9999.99'" })
-	void shouldRejectInsertAndUpdateWithInvalidItem(BigDecimal amount, BigDecimal calories, String field, String problem) {
+	@CsvSource({ ", missing", "0.004, too small", "-1.00, too small", "10000.00, too large" })
+	void shouldRejectInsertAndUpdateWithInvalidAmount(BigDecimal amount, String problem) {
 		MealItemDTO invalid = itemDto("80.00");
 		invalid.setAmount(amount);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid mealItems[1].amount: the value is " + problem + ", it must be between 0.01 and 9999.99");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWhenCalculatedCaloriesAreTooLarge() {
+		MealItemDTO invalid = itemDto("10000.00");
+		invalid.setCalories(new BigDecimal("80.00"));
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid mealItems[1].calories: the value is too large, it must be between 0 and 9999.99");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "-800.00, too small", "10000.00, too large" })
+	void shouldRejectInsertAndUpdateWithInvalidCaloriesOfClientWhenTheyAreNeeded(BigDecimal calories, String problem) {
+		MealItemDTO invalid = notCalculable(itemDto("80.00"));
 		invalid.setCalories(calories);
 
 		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
-				"Invalid " + field + ": the value is " + problem);
+				"Invalid mealItems[1].calories: the value is " + problem + ", it must be between 0 and 9999.99");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWhenCaloriesAreNeitherCalculableNorGiven() {
+		MealItemDTO invalid = notCalculable(itemDto("80.00"));
+		invalid.setCalories(null);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid mealItems[1].calories: they cannot be calculated (Food " + invalid.getFoodOid()
+						+ " has no nutrition profile for preparation state RAW), so the item must have new calories");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = { "999.00", "-1.00" })
+	void shouldInsertCalculatedCaloriesInsteadOfThoseOfClient(BigDecimal sent) {
+		MealItemDTO food = itemDto("80.00");
+		food.setCalories(sent);
+		MealItemDTO recipe = recipeItemDto("150.00");
+		recipe.setCalories(sent);
+
+		List<MealItemDTO> inserted = insertAndCaptureItems(food, recipe);
+
+		assertThat(inserted).extracting(MealItemDTO::getCalories).containsExactly(new BigDecimal("80.00"),
+				new BigDecimal("150.00"));
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("230.00");
+		assertThat(food.getCalories()).isEqualTo(sent);
+		verify(calculationService).calculateNutrition(food.getFoodOid(), "RAW", new BigDecimal("100.00"), "GRAM");
+		verify(recipeService).calculateNutrition(recipe.getRecipeOid(), new BigDecimal("100.00"), "GRAM");
+	}
+
+	@Test
+	void shouldInsertCaloriesOfClientWhenTheyCannotBeCalculated() {
+		MealItemDTO food = notCalculable(itemDto("80.004"));
+		MealItemDTO recipe = recipeItemDto("150.00");
+		when(recipeService.calculateNutrition(recipe.getRecipeOid(), recipe.getAmount(), "GRAM"))
+				.thenThrow(new UnconvertibleUnitException("GRAM", "PORTION"));
+
+		List<MealItemDTO> inserted = insertAndCaptureItems(food, recipe);
+
+		assertThat(inserted).extracting(MealItemDTO::getCalories).containsExactly(new BigDecimal("80.00"),
+				new BigDecimal("150.00"));
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("230.00");
+	}
+
+	@Test
+	void shouldCalculateWithAmountAsItIsStored() {
+		MealItemDTO food = itemDto("80.00");
+		food.setAmount(new BigDecimal("100.005"));
+
+		List<MealItemDTO> inserted = insertAndCaptureItems(food);
+
+		assertThat(inserted).singleElement().extracting(MealItemDTO::getAmount).isEqualTo(new BigDecimal("100.01"));
+		verify(calculationService).calculateNutrition(food.getFoodOid(), "RAW", new BigDecimal("100.01"), "GRAM");
+	}
+
+	@Test
+	void shouldUpdateChangedAndNewItemsWithCalculatedCalories() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		MealItemDTO changed = itemDto(stored.getOid(), "90.00");
+		changed.setCalories(new BigDecimal("999.00"));
+		changed.setAmount(new BigDecimal("50.005"));
+		MealItemDTO added = notCalculable(itemDto("20.00"));
+		givenMealIsUpdated();
+		when(itemMapper.toEntity(added)).thenReturn(item("20.00"));
+
+		service.update(meal.getOid(), updateInput(changed, added));
+
+		assertThat(stored.getCalories()).isEqualTo("90.00");
+		assertThat(stored.getAmount()).isEqualTo("50.01");
+		assertThat(stored.getPreparationState()).isEqualTo("RAW");
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("110.00");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = { "80", "80.004" })
+	void shouldKeepStoredCaloriesOfUnchangedItem(BigDecimal sent) {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.put(stored.getFoodOid(), new BigDecimal("85.00")); // the food was corrected since
+		MealItemDTO unchanged = unchangedDto(stored);
+		unchanged.setAmount(new BigDecimal("100"));
+		unchanged.setCalories(sent);
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(unchanged));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo("80.00");
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("80.00");
+	}
+
+	@Test
+	void shouldCalculateStoredItemWithNewAmountFromCurrentValues() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.put(stored.getFoodOid(), new BigDecimal("170.00"));
+		MealItemDTO changed = unchangedDto(stored);
+		changed.setAmount(new BigDecimal("200.00"));
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(changed));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo("170.00");
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo("170.00");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ ", 80.00", "80.00, 80.00", "95.00, 95.00" })
+	void shouldAcceptCorrectedCaloriesOfUnchangedItemOnlyWhenTheyCannotBeCalculated(BigDecimal sent, BigDecimal expected) {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.remove(stored.getFoodOid());
+		MealItemDTO unchanged = unchangedDto(stored);
+		unchanged.setCalories(sent);
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(unchanged));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo(expected);
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo(expected);
+	}
+
+	/** The client corrects calories that it once gave itself; meanwhile they can be calculated. */
+	@Test
+	void shouldCalculateUnchangedItemWhenClientSendsOtherCalories() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.put(stored.getFoodOid(), new BigDecimal("85.00"));
+		MealItemDTO corrected = unchangedDto(stored);
+		corrected.setCalories(new BigDecimal("95.00"));
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(corrected));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo("85.00");
+	}
+
+	/** A client that reads a meal and changes only the amount sends the old calories back. */
+	@ParameterizedTest
+	@CsvSource({ "80.00, 240.00", ", 240.00", "250.00, 250.00" })
+	void shouldScaleStoredCaloriesWhenOnlyAmountChangesAndTheyCannotBeCalculated(BigDecimal sent, BigDecimal expected) {
+		MealItem stored = meal.getMealItems().iterator().next();
+		calculated.remove(stored.getFoodOid());
+		MealItemDTO changed = unchangedDto(stored);
+		changed.setAmount(new BigDecimal("300.00"));
+		changed.setCalories(sent);
+		givenMealIsUpdated();
+
+		service.update(meal.getOid(), updateInput(changed));
+
+		assertThat(stored.getCalories()).isEqualByComparingTo(expected);
+		assertThat(meal.getTotalCalories()).isEqualByComparingTo(expected);
+	}
+
+	@Test
+	void shouldRejectOldCaloriesWhenFoodChangesAndTheyCannotBeCalculated() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		MealItemDTO changed = notCalculable(itemDto(stored.getOid(), "80.00"));
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+
+		assertThatThrownBy(() -> service.update(meal.getOid(), updateInput(changed)))
+				.isInstanceOf(InvalidValueException.class).hasMessage(
+						"Invalid mealItems[0].calories: they cannot be calculated (Food " + changed.getFoodOid()
+								+ " has no nutrition profile for preparation state RAW), so the item must have new calories");
+
+		assertThat(stored.getCalories()).isEqualByComparingTo("80.00");
+	}
+
+	private static MealItemDTO unchangedDto(MealItem stored) {
+		return MealItemDTO.builder().oid(stored.getOid()).foodOid(stored.getFoodOid())
+				.preparationState(stored.getPreparationState()).unit(stored.getUnit()).amount(stored.getAmount())
+				.calories(stored.getCalories()).build();
+	}
+
+	private MealItemDTO notCalculable(MealItemDTO item) {
+		calculated.remove(item.getFoodOid());
+		return item;
+	}
+
+	private List<MealItemDTO> insertAndCaptureItems(MealItemDTO... items) {
+		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
+		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
+		when(mapper.toEntity(any())).thenReturn(meal);
+		when(repo.save(meal)).thenReturn(meal);
+
+		service.insert(MealDTO.builder().userOid(userOid).mealType("LUNCH").mealItems(List.of(items)).build());
+
+		ArgumentCaptor<MealDTO> mapped = ArgumentCaptor.forClass(MealDTO.class);
+		verify(mapper).toEntity(mapped.capture());
+		return mapped.getValue().getMealItems();
 	}
 
 	@ParameterizedTest
@@ -505,6 +761,107 @@ class MealServiceImplTest {
 
 		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
 				"Invalid mealItems[1].unit: it must be a unit key in UPPER_SNAKE_CASE with 1 to 50 characters, e.g. GRAM");
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void shouldRejectInsertAndUpdateWithoutOrWithTwoReferences(boolean both) {
+		MealItemDTO invalid = itemDto("80.00");
+		if (both) {
+			invalid.setRecipeOid(UUID.randomUUID());
+		} else {
+			invalid.setFoodOid(null);
+		}
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid mealItems[1]: an item must have either a foodOid or a recipeOid, not both and not none");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithUnknownFood() {
+		MealItemDTO invalid = itemDto("80.00");
+		when(foodService.isValidFood(invalid.getFoodOid())).thenReturn(false);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), UnknownFoodException.class,
+				"Unknown food: " + invalid.getFoodOid());
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithUnknownRecipe() {
+		MealItemDTO invalid = recipeItemDto("80.00");
+		when(recipeService.isValidRecipe(invalid.getRecipeOid())).thenReturn(false);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), UnknownRecipeException.class,
+				"Unknown recipe: " + invalid.getRecipeOid());
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = "MELTED")
+	void shouldRejectInsertAndUpdateWithInvalidPreparationState(String preparationState) {
+		MealItemDTO invalid = itemDto("80.00");
+		invalid.setPreparationState(preparationState);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), InvalidPreparationStateException.class,
+				"Invalid preparation state: " + preparationState
+						+ ", mealItems[1].preparationState must be an existing and enabled preparation state");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithPreparationStateOfRecipe() {
+		MealItemDTO invalid = recipeItemDto("80.00");
+		invalid.setPreparationState("RAW");
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid mealItems[1].preparationState: it must be empty for a recipe, only a food has a preparation state");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithUnknownUnit() {
+		MealItemDTO invalid = itemDto("80.00");
+		invalid.setUnit("HANDFUL");
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), InvalidUnitException.class,
+				"Invalid unit: HANDFUL, mealItems[1].unit must be an existing and enabled unit");
+	}
+
+	@Test
+	void shouldNotCheckUnchangedReferencesOfStoredItemAgain() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		MealItemDTO own = itemDto(stored.getOid(), "80.00");
+		own.setFoodOid(stored.getFoodOid());
+		lenient().when(foodService.isValidFood(any())).thenReturn(false);
+		lenient().when(preparationStateService.isValidPreparationState(any())).thenReturn(false);
+		lenient().when(unitService.isValidUnit(any())).thenReturn(false);
+		givenMealIsUpdated();
+
+		assertThat(service.update(meal.getOid(), updateInput(own))).contains(mealDto);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "food", "preparationState", "unit" })
+	void shouldCheckReferencesOfStoredItemWhenOneOfThemChanges(String changed) {
+		MealItem stored = meal.getMealItems().iterator().next();
+		MealItemDTO own = itemDto(stored.getOid(), "80.00");
+		if (!changed.equals("food")) {
+			own.setFoodOid(stored.getFoodOid());
+		}
+		if (changed.equals("preparationState")) {
+			own.setPreparationState("BOILED");
+		}
+		if (changed.equals("unit")) {
+			own.setUnit("CUP");
+		}
+		when(foodService.isValidFood(own.getFoodOid())).thenReturn(false);
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+
+		assertThatThrownBy(() -> service.update(meal.getOid(), updateInput(own))).isInstanceOf(UnknownFoodException.class);
+	}
+
+	private MealItemDTO recipeItemDto(String calories) {
+		return MealItemDTO.builder().recipeOid(withCalories(calories)).unit("GRAM").amount(new BigDecimal("100.00"))
+				.calories(new BigDecimal(calories)).build();
 	}
 
 	@Test
@@ -548,14 +905,19 @@ class MealServiceImplTest {
 	}
 
 	private void assertInsertAndUpdateAreRejected(List<MealItemDTO> items, String message) {
+		assertInsertAndUpdateAreRejected(items, InvalidValueException.class, message);
+	}
+
+	private void assertInsertAndUpdateAreRejected(List<MealItemDTO> items, Class<? extends Exception> exception,
+			String message) {
 		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
 		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
 		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
 		MealDTO input = MealDTO.builder().userOid(userOid).mealType("LUNCH").mealDate(DAY_2).mealTime(NOON).mealItems(items)
 				.version(VERSION).build();
 
-		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(InvalidValueException.class).hasMessage(message);
-		assertThatThrownBy(() -> service.update(meal.getOid(), input)).isInstanceOf(InvalidValueException.class)
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(exception).hasMessage(message);
+		assertThatThrownBy(() -> service.update(meal.getOid(), input)).isInstanceOf(exception)
 				.hasMessage(message);
 
 		assertThat(meal.getMealDate()).isEqualTo(DAY);

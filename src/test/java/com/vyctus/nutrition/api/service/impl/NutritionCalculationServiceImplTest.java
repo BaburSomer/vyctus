@@ -196,6 +196,43 @@ class NutritionCalculationServiceImplTest {
 				.isInstanceOf(InvalidUnitException.class).hasMessageContaining("HANDFUL");
 	}
 
+	@ParameterizedTest
+	@CsvSource({ "2.5, PIECE, PIECE, 2.5", "1.2, KILOGRAM, GRAM, 1200", "3, TEASPOON, TABLESPOON, 1", "0, CUP, LITER, 0" })
+	void shouldConvertWithoutFoodWithinUnitType(BigDecimal amount, String from, String to, BigDecimal expected) {
+		givenUnits();
+
+		assertThat(service.convert(amount, from, to)).isEqualByComparingTo(expected);
+		verifyNoInteractions(conversionRepo);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "CUP, GRAM", "PIECE, GRAM", "PORTION, PIECE" })
+	void shouldThrowUnconvertibleUnitWithoutFood(String from, String to) {
+		givenUnits();
+
+		assertThatThrownBy(() -> service.convert(BigDecimal.ONE, from, to))
+				.isInstanceOf(UnconvertibleUnitException.class).hasMessage("Cannot convert " + from + " into " + to);
+		verifyNoInteractions(conversionRepo);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "HANDFUL, GRAM, HANDFUL", "GRAM, HANDFUL, HANDFUL", ", GRAM, null", "GRAM, , null" })
+	void shouldThrowInvalidUnitWithoutFood(String from, String to, String invalid) {
+		givenUnits();
+
+		assertThatThrownBy(() -> service.convert(BigDecimal.ONE, from, to))
+				.isInstanceOf(InvalidUnitException.class).hasMessage("Invalid unit: " + invalid);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ ", missing", "-1, too small" })
+	void shouldRejectMissingAndNegativeAmountWithoutFood(BigDecimal amount, String problem) {
+		givenUnits();
+
+		assertThatThrownBy(() -> service.convert(amount, "GRAM", "GRAM")).isInstanceOf(InvalidValueException.class)
+				.hasMessage("Invalid amount: the value is " + problem + ", it must be at least 0");
+	}
+
 	@Test
 	void shouldCalculateNutritionForReferenceUnitRoundedToTwoDecimals() {
 		givenUnits();

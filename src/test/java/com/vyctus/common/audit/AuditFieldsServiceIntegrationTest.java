@@ -29,6 +29,8 @@ import com.vyctus.config.PostgresTestConfiguration;
 import com.vyctus.diary.api.model.MealDTO;
 import com.vyctus.diary.api.model.MealItemDTO;
 import com.vyctus.diary.api.service.MealService;
+import com.vyctus.nutrition.TestFoods;
+import com.vyctus.nutrition.api.service.FoodService;
 
 import jakarta.persistence.EntityManager;
 
@@ -42,6 +44,9 @@ class AuditFieldsServiceIntegrationTest {
 
 	@Autowired
 	private MealService mealService;
+
+	@Autowired
+	private FoodService foodService;
 
 	@Autowired
 	private EntityManager em;
@@ -77,7 +82,8 @@ class AuditFieldsServiceIntegrationTest {
 				"SELECT oid FROM auth.users WHERE created_by = 'ADMIN' ORDER BY height DESC LIMIT 1", UUID.class);
 		MealDTO meal = MealDTO.builder().userOid(userOid).mealType("BREAKFAST")
 				.mealDate(Date.valueOf(LocalDate.of(2026, 12, 24))).mealTime(Time.valueOf(LocalTime.of(8, 0)))
-				.mealItems(List.of(MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM")
+				.mealItems(List.of(MealItemDTO.builder().foodOid(TestFoods.insertFood(foodService, "120.00"))
+						.preparationState("RAW").unit("GRAM")
 						.amount(new BigDecimal("100.00")).calories(new BigDecimal("120.00")).build()))
 				.build();
 

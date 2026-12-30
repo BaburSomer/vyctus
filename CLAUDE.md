@@ -76,8 +76,13 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
     diary.meal_items.food_oid     -> nutrition.foods
     diary.meal_items.unit         -> nutrition.units
   These columns are now plain references, validated in the diary service layer:
-  user_oid through auth UserService (UnknownUserException); food_oid, unit and
-  recipe_oid through the nutrition and recipe api services in GitHub issue #43.
+  user_oid through auth UserService (UnknownUserException); food_oid, preparation_state,
+  unit and recipe_oid through the nutrition and recipe api services (GitHub issue #43).
+- Calories of a meal item are calculated by the server. Those of the client are used only when
+  the calculation is not possible (MissingNutritionProfileException, UnconvertibleUnitException).
+  An unchanged item of an update keeps its stored calories, unless the client sends other ones.
+- A service that catches an exception of another module's service: the called method must declare
+  it in `noRollbackFor`, otherwise the commit of the caller fails (UnexpectedRollbackException).
 - Migration tests must assert that no cross-schema foreign key exists, by querying
   information_schema.table_constraints, key_column_usage and constraint_column_usage.
 
@@ -178,6 +183,8 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
 - ERROR: a technical failure that somebody must look at, always with the exception. WARN: input that is ignored or not
   applied although the call succeeds. INFO: an executed change, one line with the oid (`Meal {} updated`), and harmless
   ignored input. DEBUG: details for development.
+- Fields that a service calculates (`MealDTO.totalCalories`, `MealItemDTO.calories`) are not input in this sense: clients
+  send back what they read, so an ignored value is documented in the Javadoc and not logged.
 - Log or throw, never both: a service that rejects input only throws; the place that catches the exception logs it once.
   Reading methods and calls that find nothing to change (unknown oid, role already assigned, food already disabled) log
   nothing above DEBUG. An accepted `update` or `patchByOid` is logged even when the values are the same.

@@ -6,10 +6,12 @@
  */
 package com.vyctus.recipe.api.service;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.vyctus.nutrition.api.model.NutritionValuesDTO;
 import com.vyctus.recipe.api.model.RecipeDTO;
 
 /**
@@ -33,6 +35,20 @@ public interface RecipeService {
 
 	/** true when the recipe exists and is enabled. */
 	boolean isValidRecipe(UUID oid);
+
+	/**
+	 * Nutrition values of an amount of the finished dish: the sum of the ingredients, divided by the servings for the unit
+	 * PORTION and by the yield for every other unit. A nutrient that is unknown for one ingredient is null. Disabled recipes
+	 * are calculated as well.
+	 *
+	 * @throws com.vyctus.recipe.api.exception.UnknownRecipeException                for an unknown recipe
+	 * @throws com.vyctus.common.api.exception.InvalidValueException                for a missing or negative amount
+	 * @throws com.vyctus.nutrition.api.exception.InvalidUnitException               for an unknown or missing unit
+	 * @throws com.vyctus.nutrition.api.exception.UnconvertibleUnitException         when the recipe has no yield, or the unit
+	 *         or the unit of an ingredient cannot be converted
+	 * @throws com.vyctus.nutrition.api.exception.MissingNutritionProfileException   when a food has lost its profile
+	 */
+	NutritionValuesDTO calculateNutrition(UUID recipeOid, BigDecimal amount, String unit);
 
 	/**
 	 * Saves a new recipe; oid and version of the DTO and its ingredients are ignored. The ingredients keep the order of the

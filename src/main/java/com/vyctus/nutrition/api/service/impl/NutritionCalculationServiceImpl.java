@@ -26,8 +26,12 @@ import com.vyctus.nutrition.internal.repository.FoodRepository;
 import com.vyctus.nutrition.internal.repository.FoodUnitConversionRepository;
 import com.vyctus.nutrition.internal.repository.UnitRepository;
 
+/**
+ * The caller may catch the two exceptions of a calculation that is not possible and go on in its own transaction.
+ */
 @Service
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, noRollbackFor = { MissingNutritionProfileException.class,
+		UnconvertibleUnitException.class })
 public class NutritionCalculationServiceImpl implements NutritionCalculationService {
 
 	private static final MathContext PRECISION = MathContext.DECIMAL64;
@@ -53,12 +57,9 @@ public class NutritionCalculationServiceImpl implements NutritionCalculationServ
 		Unit from = unit(fromUnit);
 		Unit to   = unit(toUnit);
 		AMOUNT.require("amount", amount);
-		if (fromUnit.equals(toUnit)) {
-			return amount;
-		}
-		if (from.getUnitType().equals(to.getUnitType()) && from.getToBaseFactor() != null
-				&& to.getToBaseFactor() != null) {
-			return amount.multiply(from.getToBaseFactor()).divide(to.getToBaseFactor(), PRECISION);
+		BigDecimal generic = convertGenerically(amount, from, to);
+		if (generic != null) {
+			return generic;
 		}
 
 		Map<String, FoodUnitConversion> rows = conversionRepo
@@ -77,6 +78,18 @@ public class NutritionCalculationServiceImpl implements NutritionCalculationServ
 			}
 		}
 		return source.amount().divide(oneTarget.amount(), PRECISION);
+	}
+
+	@Override
+	public BigDecimal convert(BigDecimal amount, String fromUnit, String toUnit) {
+		Unit from = unit(fromUnit);
+		Unit to   = unit(toUnit);
+		AMOUNT.require("amount", amount);
+		BigDecimal generic = convertGenerically(amount, from, to);
+		if (generic == null) {
+			throw new UnconvertibleUnitException(fromUnit, toUnit);
+		}
+		return generic;
 	}
 
 	@Override
@@ -101,6 +114,18 @@ public class NutritionCalculationServiceImpl implements NutritionCalculationServ
 
 	private Unit unit(String name) {
 		return Optional.ofNullable(name).flatMap(unitRepo::findById).orElseThrow(() -> new InvalidUnitException(name));
+	}
+
+	/** Equal units, or two units of the same type with a base factor; otherwise null. */
+	private static BigDecimal convertGenerically(BigDecimal amount, Unit from, Unit to) {
+		if (from.getName().equals(to.getName())) {
+			return amount;
+		}
+		if (from.getUnitType().equals(to.getUnitType()) && from.getToBaseFactor() != null
+				&& to.getToBaseFactor() != null) {
+			return amount.multiply(from.getToBaseFactor()).divide(to.getToBaseFactor(), PRECISION);
+		}
+		return null;
 	}
 
 	/** A food-specific row wins; otherwise the generic factor of a MASS or VOLUME unit; otherwise null. */

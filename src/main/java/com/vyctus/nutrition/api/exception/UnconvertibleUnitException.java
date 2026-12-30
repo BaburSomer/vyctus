@@ -17,6 +17,13 @@ public class UnconvertibleUnitException extends IllegalArgumentException {
 		this.toUnit   = toUnit;
 	}
 
+	/** The explanation says why, or what can be used instead. */
+	public UnconvertibleUnitException(String fromUnit, String toUnit, String explanation) {
+		super("Cannot convert " + fromUnit + " into " + toUnit + ": " + explanation);
+		this.fromUnit = fromUnit;
+		this.toUnit   = toUnit;
+	}
+
 	public String getFromUnit() {
 		return fromUnit;
 	}

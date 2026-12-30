@@ -14,6 +14,12 @@ public class InvalidPreparationStateException extends IllegalArgumentException {
 		this.preparationState = preparationState;
 	}
 
+	/** The explanation names the field and says what is allowed. */
+	public InvalidPreparationStateException(String preparationState, String explanation) {
+		super("Invalid preparation state: " + preparationState + ", " + explanation);
+		this.preparationState = preparationState;
+	}
+
 	public String getPreparationState() {
 		return preparationState;
 	}

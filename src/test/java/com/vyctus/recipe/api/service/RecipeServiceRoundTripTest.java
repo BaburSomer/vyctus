@@ -27,6 +27,7 @@ import com.vyctus.nutrition.api.exception.MissingNutritionProfileException;
 import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
 import com.vyctus.nutrition.api.model.FoodDTO;
 import com.vyctus.nutrition.api.model.FoodNutritionProfileDTO;
+import com.vyctus.nutrition.api.model.NutritionValuesDTO;
 import com.vyctus.nutrition.api.service.FoodService;
 import com.vyctus.recipe.api.exception.RecipeNameAlreadyUsedException;
 import com.vyctus.recipe.api.model.RecipeDTO;
@@ -233,6 +234,21 @@ class RecipeServiceRoundTripTest {
 
 		assertThatThrownBy(() -> recipeService.insert(boiled)).isInstanceOf(MissingNutritionProfileException.class);
 		assertThatThrownBy(() -> recipeService.insert(piece)).isInstanceOf(UnconvertibleUnitException.class);
+	}
+
+	@Test
+	void shouldCalculateNutritionOfDisabledRecipe() {
+		RecipeDTO recipe = insertAndReadBack(); // 510 GRAM with 1836 calories
+		recipeService.disableByOid(recipe.getOid());
+		flushAndClear();
+
+		assertThat(recipeService.calculateNutrition(recipe.getOid(), new BigDecimal("2"), "PORTION").getCalories())
+				.isEqualTo("306.00");
+		NutritionValuesDTO values = recipeService.calculateNutrition(recipe.getOid(), new BigDecimal("0.225"), "KILOGRAM");
+		assertThat(values.getCalories()).isEqualTo("918.00");
+		assertThat(values.getProteins()).isNull();
+		assertThatThrownBy(() -> recipeService.calculateNutrition(recipe.getOid(), BigDecimal.ONE, "CUP"))
+				.isInstanceOf(UnconvertibleUnitException.class);
 	}
 
 	private RecipeDTO insertAndReadBack() {

@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
@@ -52,12 +53,15 @@ import com.vyctus.nutrition.api.exception.InvalidUnitException;
 import com.vyctus.nutrition.api.exception.MissingNutritionProfileException;
 import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
 import com.vyctus.nutrition.api.exception.UnknownFoodException;
+import com.vyctus.nutrition.api.model.NutritionValuesDTO;
+import com.vyctus.nutrition.api.model.UnitDTO;
 import com.vyctus.nutrition.api.service.FoodService;
 import com.vyctus.nutrition.api.service.NutritionCalculationService;
 import com.vyctus.nutrition.api.service.PreparationStateService;
 import com.vyctus.nutrition.api.service.UnitService;
 import com.vyctus.recipe.api.exception.EmptyRecipeException;
 import com.vyctus.recipe.api.exception.RecipeNameAlreadyUsedException;
+import com.vyctus.recipe.api.exception.UnknownRecipeException;
 import com.vyctus.recipe.api.exception.UnknownRecipeIngredientException;
 import com.vyctus.recipe.api.model.RecipeDTO;
 import com.vyctus.recipe.api.model.RecipeIngredientDTO;
@@ -667,6 +671,109 @@ class RecipeServiceImplTest {
 		assertThat(recipe.getUpdated()).isNull();
 		assertThat(recipe.getIngredients()).extracting(RecipeIngredient::getFoodOid).containsExactly(LENTILS);
 		verify(repo, never()).saveAndFlush(any());
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "1, PORTION, 105.00, 5.00", "2.5, PORTION, 262.50, 12.50", "0, PORTION, 0.00, 0.00" })
+	void shouldCalculateNutritionOfPortions(BigDecimal amount, String unit, String calories, String proteins) {
+		givenRecipeWithTwoIngredients(values("400.00", "20.00", "1.00"), values("20.00", "0.00", "2.00"));
+
+		NutritionValuesDTO result = service.calculateNutrition(recipe.getOid(), amount, unit);
+
+		assertThat(result.getCalories()).isEqualTo(calories);
+		assertThat(result.getProteins()).isEqualTo(proteins);
+		verify(calculationService, never()).convert(any(), any(), any());
+	}
+
+	@Test
+	void shouldCalculateNutritionOfAmountConvertedIntoYieldUnit() {
+		givenRecipeWithTwoIngredients(values("400.00", "20.00", "1.00"), values("20.00", "0.00", "2.00"));
+		when(calculationService.convert(new BigDecimal("0.4"), "KILOGRAM", "GRAM")).thenReturn(new BigDecimal("400"));
+
+		NutritionValuesDTO result = service.calculateNutrition(recipe.getOid(), new BigDecimal("0.4"), "KILOGRAM");
+
+		assertThat(result).isEqualTo(NutritionValuesDTO.builder().calories(new BigDecimal("140.00"))
+				.proteins(new BigDecimal("6.67")).carbs(new BigDecimal("1.00")).fat(new BigDecimal("1.00"))
+				.fiber(new BigDecimal("1.00")).build());
+	}
+
+	@Test
+	void shouldReturnNullForNutrientThatIsUnknownForOneIngredient() {
+		NutritionValuesDTO unknownProteins = values("20.00", null, "2.00");
+		givenRecipeWithTwoIngredients(values("400.00", "20.00", "1.00"), unknownProteins);
+
+		NutritionValuesDTO result = service.calculateNutrition(recipe.getOid(), BigDecimal.ONE, "PORTION");
+
+		assertThat(result.getProteins()).isNull();
+		assertThat(result.getCalories()).isEqualTo("105.00");
+		assertThat(result.getFiber()).isEqualTo("0.75");
+	}
+
+	@Test
+	void shouldCalculateNutritionOfDisabledRecipe() {
+		givenRecipeWithTwoIngredients(values("400.00", "20.00", "1.00"), values("20.00", "0.00", "2.00"));
+		recipe.setEnabled(false);
+
+		assertThat(service.calculateNutrition(recipe.getOid(), BigDecimal.ONE, "PORTION").getCalories())
+				.isEqualTo("105.00");
+	}
+
+	@Test
+	void shouldThrowUnconvertibleUnitWhenRecipeWithoutYieldIsNotMeasuredInPortions() {
+		recipe.setYieldAmount(null);
+		recipe.setYieldUnit(null);
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+		when(unitService.findUnitByName("GRAM")).thenReturn(Optional.of(new UnitDTO()));
+
+		assertThatThrownBy(() -> service.calculateNutrition(recipe.getOid(), BigDecimal.ONE, "GRAM"))
+				.isInstanceOf(UnconvertibleUnitException.class)
+				.hasMessage("Cannot convert GRAM into PORTION: the recipe has no yield, only PORTION can be used");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = "HANDFUL")
+	void shouldThrowInvalidUnitWhenCalculatingRecipeWithoutYieldForUnknownUnit(String unit) {
+		recipe.setYieldAmount(null);
+		recipe.setYieldUnit(null);
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+
+		assertThatThrownBy(() -> service.calculateNutrition(recipe.getOid(), BigDecimal.ONE, unit))
+				.isInstanceOf(InvalidUnitException.class).hasMessage("Invalid unit: " + unit);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ ", missing", "-1, too small" })
+	void shouldRejectMissingAndNegativeAmountWhenCalculatingNutrition(BigDecimal amount, String problem) {
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+
+		assertThatThrownBy(() -> service.calculateNutrition(recipe.getOid(), amount, "PORTION"))
+				.isInstanceOf(InvalidValueException.class)
+				.hasMessage("Invalid amount: the value is " + problem + ", it must be at least 0");
+	}
+
+	@Test
+	void shouldThrowUnknownRecipeWhenCalculatingNutrition() {
+		UUID unknown = UUID.randomUUID();
+
+		assertThatThrownBy(() -> service.calculateNutrition(unknown, BigDecimal.ONE, "PORTION"))
+				.isInstanceOf(UnknownRecipeException.class).hasMessage("Unknown recipe: " + unknown);
+		assertThatThrownBy(() -> service.calculateNutrition(null, BigDecimal.ONE, "PORTION"))
+				.isInstanceOf(UnknownRecipeException.class);
+	}
+
+	/** Four portions, 1200 GRAM. */
+	private void givenRecipeWithTwoIngredients(NutritionValuesDTO lentils, NutritionValuesDTO onion) {
+		recipe.addIngredient(ingredient(ONION, 1));
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+		when(calculationService.calculateNutrition(LENTILS, "RAW", new BigDecimal("250.00"), "GRAM")).thenReturn(lentils);
+		when(calculationService.calculateNutrition(ONION, "RAW", new BigDecimal("250.00"), "GRAM")).thenReturn(onion);
+	}
+
+	private static NutritionValuesDTO values(String calories, String proteins, String others) {
+		BigDecimal other = new BigDecimal(others);
+		return NutritionValuesDTO.builder().calories(new BigDecimal(calories))
+				.proteins(proteins == null ? null : new BigDecimal(proteins)).carbs(other).fat(other).fiber(other).build();
 	}
 
 	private void assertInsertRejected(RecipeDTO input, Class<? extends Exception> exception, String message) {

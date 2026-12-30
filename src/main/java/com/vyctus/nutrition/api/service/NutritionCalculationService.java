@@ -21,6 +21,12 @@ public interface NutritionCalculationService {
 	BigDecimal convert(UUID foodOid, String preparationState, BigDecimal amount, String fromUnit, String toUnit);
 
 	/**
+	 * Converts an amount without a food: the units are equal, or both are of the same type and have a factor to its base
+	 * unit (e.g. KILOGRAM into GRAM). Checks and exceptions are those of the conversion with a food.
+	 */
+	BigDecimal convert(BigDecimal amount, String fromUnit, String toUnit);
+
+	/**
 	 * Nutrition values of an amount of a food in a preparation state. Amount and unit are checked like in convert.
 	 *
 	 * @throws com.vyctus.nutrition.api.exception.UnknownFoodException              for an unknown food
