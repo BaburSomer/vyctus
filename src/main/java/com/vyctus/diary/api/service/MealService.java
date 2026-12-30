@@ -29,6 +29,10 @@ public interface MealService {
 	 * A meal without items is rejected with an EmptyMealException, an unknown or missing user with an
 	 * UnknownUserException. The amount of an item must be between 0.01 and 9999.99, its calories and the total of the meal
 	 * between 0 and 9999.99, and its unit must be a key in UPPER_SNAKE_CASE, otherwise an InvalidValueException is thrown.
+	 *
+	 * An item has either a food with a preparation state or a recipe without one, otherwise an InvalidValueException is
+	 * thrown. An unknown or disabled reference is rejected with an UnknownFoodException, an UnknownRecipeException, an
+	 * InvalidPreparationStateException or an InvalidUnitException.
 	 */
 	MealDTO insert(MealDTO dto);
 
@@ -39,7 +43,8 @@ public interface MealService {
 	 * UnknownMealItemException. When no item would be left, a warning is logged and the unchanged meal is returned.
 	 * The DTO must carry the current version of the meal, otherwise a StaleVersionException is thrown. The versions of the
 	 * items are not checked: every accepted update raises the version of the meal. Units, amounts and calories are checked like
-	 * in insert, but not those of ignored items.
+	 * in insert, but not those of ignored items. An item that keeps its food or recipe, preparation state and unit is accepted
+	 * also when one of them was disabled since.
 	 */
 	Optional<MealDTO> update(UUID oid, MealDTO dto);
 
