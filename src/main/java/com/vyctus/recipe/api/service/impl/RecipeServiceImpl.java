@@ -31,13 +31,16 @@ import com.vyctus.common.validation.ValueRange;
 import com.vyctus.common.version.VersionCheck;
 import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
+import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
 import com.vyctus.nutrition.api.exception.UnknownFoodException;
+import com.vyctus.nutrition.api.model.NutritionValuesDTO;
 import com.vyctus.nutrition.api.service.FoodService;
 import com.vyctus.nutrition.api.service.NutritionCalculationService;
 import com.vyctus.nutrition.api.service.PreparationStateService;
 import com.vyctus.nutrition.api.service.UnitService;
 import com.vyctus.recipe.api.exception.EmptyRecipeException;
 import com.vyctus.recipe.api.exception.RecipeNameAlreadyUsedException;
+import com.vyctus.recipe.api.exception.UnknownRecipeException;
 import com.vyctus.recipe.api.exception.UnknownRecipeIngredientException;
 import com.vyctus.recipe.api.model.RecipeDTO;
 import com.vyctus.recipe.api.model.RecipeIngredientDTO;
@@ -57,6 +60,8 @@ public class RecipeServiceImpl implements RecipeService {
 
 	private static final ValueRange SERVINGS = ValueRange.between("1", "999");
 	private static final ValueRange AMOUNT   = ValueRange.between("0.01", "99999.99");
+
+	private static final ValueRange EATEN_AMOUNT = ValueRange.atLeast("0");
 
 	/** Includes the no-break space, which \s alone does not match. */
 	private static final Pattern WHITE_SPACE = Pattern.compile("[\\s\\p{Z}]+");
@@ -102,6 +107,29 @@ public class RecipeServiceImpl implements RecipeService {
 	@Override
 	public boolean isValidRecipe(UUID oid) {
 		return oid != null && repo.findById(oid).map(Recipe::isEnabled).orElse(false);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public NutritionValuesDTO calculateNutrition(UUID recipeOid, BigDecimal amount, String unit) {
+		Recipe recipe = Optional.ofNullable(recipeOid).flatMap(repo::findById)
+				.orElseThrow(() -> new UnknownRecipeException(recipeOid));
+		EATEN_AMOUNT.require("amount", amount);
+		boolean portions = PORTION.equals(unit);
+		BigDecimal eaten = portions ? amount : convertToYieldUnit(recipe, amount, unit);
+		BigDecimal whole = portions ? BigDecimal.valueOf(recipe.getServings()) : recipe.getYieldAmount();
+
+		List<NutritionValuesDTO> values = recipe.getIngredients().stream()
+				.map(ingredient -> calculationService.calculateNutrition(ingredient.getFoodOid(),
+						ingredient.getPreparationState(), ingredient.getAmount(), ingredient.getUnit()))
+				.toList();
+		return NutritionValuesDTO.builder()
+				.calories(share(values, NutritionValuesDTO::getCalories, eaten, whole))
+				.proteins(share(values, NutritionValuesDTO::getProteins, eaten, whole))
+				.carbs(share(values, NutritionValuesDTO::getCarbs, eaten, whole))
+				.fat(share(values, NutritionValuesDTO::getFat, eaten, whole))
+				.fiber(share(values, NutritionValuesDTO::getFiber, eaten, whole))
+				.build();
 	}
 
 	@Override
@@ -386,6 +414,29 @@ public class RecipeServiceImpl implements RecipeService {
 			throw new InvalidUnitException(unit, "yieldUnit must be an existing and enabled unit");
 		}
 		AMOUNT.require("yieldAmount", amount);
+	}
+
+	private BigDecimal convertToYieldUnit(Recipe recipe, BigDecimal amount, String unit) {
+		if (recipe.getYieldUnit() != null) {
+			return calculationService.convert(amount, unit, recipe.getYieldUnit());
+		}
+		if (unit == null || unitService.findUnitByName(unit).isEmpty()) {
+			throw new InvalidUnitException(unit);
+		}
+		throw new UnconvertibleUnitException(unit, PORTION, "the recipe has no yield, only PORTION can be used");
+	}
+
+	/** The eaten part of the sum; null when the nutrient is unknown for one ingredient (decision D3 of #43). */
+	private static BigDecimal share(List<NutritionValuesDTO> values, Function<NutritionValuesDTO, BigDecimal> nutrient,
+			BigDecimal eaten, BigDecimal whole) {
+		BigDecimal sum = BigDecimal.ZERO;
+		for (NutritionValuesDTO value : values) {
+			if (nutrient.apply(value) == null) {
+				return null;
+			}
+			sum = sum.add(nutrient.apply(value));
+		}
+		return sum.multiply(eaten).divide(whole, 2, RoundingMode.HALF_UP);
 	}
 
 	/** The references exist, and the nutrition values can be calculated (decision D2 of #35). */
