@@ -121,6 +121,12 @@ VYCTUS is more than a calorie calculator. It is an exploration of how structured
 
 The long-term vision is to make nutritional awareness more accessible through reliable data, meaningful calculations, and a simple user experience.
 
+## License
+
+Copyright 2026 Babür Somer
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
+
 ---
 
 *VYCTUS – Eat Naturally. Live Intelligently.*

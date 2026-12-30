@@ -16,7 +16,11 @@
     <description>Personal Nutrition Platform</description>
     <url />
     <licenses>
-        <license />
+        <license>
+            <name>Apache-2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+            <distribution>repo</distribution>
+        </license>
     </licenses>
     <developers>
         <developer />
