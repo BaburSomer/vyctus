@@ -7,6 +7,7 @@
 package com.vyctus.recipe.api.service.impl;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -116,7 +117,11 @@ public class RecipeServiceImpl implements RecipeService {
 		// An insert always creates new rows: the database identity of the DTO is ignored, also in the ingredients.
 		recipe.setOid(null);
 		recipe.setVersion(null);
-		recipe.getIngredients().forEach(RecipeServiceImpl::resetIdentity);
+		recipe.setYieldAmount(rounded(dto.getYieldAmount()));
+		recipe.getIngredients().forEach(ingredient -> {
+			resetIdentity(ingredient);
+			ingredient.setAmount(rounded(ingredient.getAmount()));
+		});
 
 		Recipe saved = repo.saveAndFlush(recipe); // a constraint error must come before the log line
 		log.info("Recipe {} inserted", saved.getOid());
@@ -144,7 +149,7 @@ public class RecipeServiceImpl implements RecipeService {
 			recipe.setDescription(dto.getDescription());
 			recipe.setInstructions(dto.getInstructions());
 			recipe.setServings(dto.getServings());
-			recipe.setYieldAmount(dto.getYieldAmount());
+			recipe.setYieldAmount(rounded(dto.getYieldAmount()));
 			recipe.setYieldUnit(dto.getYieldUnit());
 			recipe.setRecipeSource(dto.getRecipeSource());
 			if (dto.getEnabled() != null) {
@@ -178,7 +183,7 @@ public class RecipeServiceImpl implements RecipeService {
 			requireYield(yieldAmount, yieldUnit, recipe.getYieldUnit());
 
 			recipe.setName(name);
-			recipe.setYieldAmount(yieldAmount);
+			recipe.setYieldAmount(rounded(yieldAmount));
 			recipe.setYieldUnit(yieldUnit);
 			if (dto.getDescription() != null) {
 				recipe.setDescription(dto.getDescription());
@@ -271,8 +276,9 @@ public class RecipeServiceImpl implements RecipeService {
 				resetIdentity(ingredient);
 				recipe.addIngredient(ingredient);
 			} else {
-				copyValues(ingredient, written.dto);
+				copyReferences(ingredient, written.dto);
 			}
+			ingredient.setAmount(rounded(written.dto.getAmount()));
 			ingredient.setPosition(position++);
 		}
 		recipe.sortIngredients();
@@ -395,11 +401,15 @@ public class RecipeServiceImpl implements RecipeService {
 		AMOUNT.require("ingredients[" + index + "].amount", ingredient.getAmount());
 	}
 
-	private static void copyValues(RecipeIngredient ingredient, RecipeIngredientDTO dto) {
+	/** As the column stores it, so that the returned DTO carries the stored amount. */
+	private static BigDecimal rounded(BigDecimal amount) {
+		return amount == null ? null : amount.setScale(2, RoundingMode.HALF_UP);
+	}
+
+	private static void copyReferences(RecipeIngredient ingredient, RecipeIngredientDTO dto) {
 		ingredient.setFoodOid(dto.getFoodOid());
 		ingredient.setPreparationState(dto.getPreparationState());
 		ingredient.setUnit(dto.getUnit());
-		ingredient.setAmount(dto.getAmount());
 	}
 
 	/** A new ingredient never takes the oid or version of the DTO. */
