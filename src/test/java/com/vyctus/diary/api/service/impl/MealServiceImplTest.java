@@ -569,8 +569,9 @@ class MealServiceImplTest {
 		MealItemDTO invalid = notCalculable(itemDto("80.00"));
 		invalid.setCalories(null);
 
-		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), MissingNutritionProfileException.class,
-				"Food " + invalid.getFoodOid() + " has no nutrition profile for preparation state RAW");
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid mealItems[1].calories: they cannot be calculated (Food " + invalid.getFoodOid()
+						+ " has no nutrition profile for preparation state RAW), so the item must have new calories");
 	}
 
 	@ParameterizedTest
@@ -720,7 +721,9 @@ class MealServiceImplTest {
 		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
 
 		assertThatThrownBy(() -> service.update(meal.getOid(), updateInput(changed)))
-				.isInstanceOf(MissingNutritionProfileException.class);
+				.isInstanceOf(InvalidValueException.class).hasMessage(
+						"Invalid mealItems[0].calories: they cannot be calculated (Food " + changed.getFoodOid()
+								+ " has no nutrition profile for preparation state RAW), so the item must have new calories");
 
 		assertThat(stored.getCalories()).isEqualByComparingTo("80.00");
 	}

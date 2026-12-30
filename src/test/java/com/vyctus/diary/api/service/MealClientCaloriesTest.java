@@ -26,11 +26,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.vyctus.auth.api.model.UserDTO;
 import com.vyctus.auth.api.service.UserService;
+import com.vyctus.common.api.exception.InvalidValueException;
 import com.vyctus.config.PostgresTestConfiguration;
 import com.vyctus.diary.api.model.MealDTO;
 import com.vyctus.diary.api.model.MealItemDTO;
 import com.vyctus.nutrition.TestFoods;
-import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
 import com.vyctus.nutrition.api.service.FoodService;
 import com.vyctus.recipe.api.model.RecipeDTO;
 import com.vyctus.recipe.api.model.RecipeIngredientDTO;
@@ -107,7 +107,8 @@ class MealClientCaloriesTest {
 		MealItemDTO piece = MealItemDTO.builder().foodOid(foodOid).preparationState("RAW").unit("PIECE")
 				.amount(BigDecimal.ONE).build();
 
-		assertThatThrownBy(() -> mealService.insert(newMeal(piece))).isInstanceOf(UnconvertibleUnitException.class);
+		assertThatThrownBy(() -> mealService.insert(newMeal(piece))).isInstanceOf(InvalidValueException.class)
+				.hasMessageContaining("mealItems[0].calories").hasMessageContaining("Cannot convert PIECE into GRAM");
 
 		assertThat(mealService.retrieveMealsForUser(userOid)).isEmpty();
 	}
