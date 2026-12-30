@@ -314,6 +314,10 @@ public class MealServiceImpl implements MealService {
 					&& Objects.equals(stored.getUnit(), dto.getUnit());
 		}
 
+		boolean keepsReferencesAndAmount(BigDecimal amount) {
+			return keepsReferences() && stored.getAmount().compareTo(amount) == 0;
+		}
+
 		/** Name of a field for an error message. */
 		String field(String name) {
 			return "mealItems[" + index + "]." + name;
@@ -376,7 +380,8 @@ public class MealServiceImpl implements MealService {
 				requireReferences(item);
 			}
 			BigDecimal amount = rounded(item.dto.getAmount());
-			BigDecimal calories = calculateCalories(item.dto, amount);
+			BigDecimal calories = item.keepsReferencesAndAmount(amount) ? keepCalories(item)
+					: calculateCalories(item.dto, amount);
 			CALORIES.require(item.field("calories"), calories);
 			calculated.add(new WrittenItem(item.index,
 					item.dto.toBuilder().amount(amount).calories(rounded(calories)).build(), item.stored));
@@ -385,19 +390,45 @@ public class MealServiceImpl implements MealService {
 		return calculated;
 	}
 
+	/**
+	 * An unchanged item keeps its stored calories, so that a later change of the food or recipe does not change an old meal
+	 * (decision D2 of #43). Other calories of the client are a correction, accepted when they cannot be calculated.
+	 */
+	private BigDecimal keepCalories(WrittenItem item) {
+		BigDecimal stored = item.stored.getCalories();
+		BigDecimal sent = item.dto.getCalories();
+		if (sent == null || sent.compareTo(stored) == 0) {
+			return stored;
+		}
+		return isCalculable(item.dto) ? stored : sent;
+	}
+
+	private boolean isCalculable(MealItemDTO dto) {
+		try {
+			calculate(dto, dto.getAmount());
+			return true;
+		} catch (MissingNutritionProfileException | UnconvertibleUnitException e) {
+			return false;
+		}
+	}
+
 	/** The calories of the client are used only when the calculation is not possible (decision D1 of #43). */
 	private BigDecimal calculateCalories(MealItemDTO dto, BigDecimal amount) {
 		try {
-			NutritionValuesDTO values = dto.getRecipeOid() != null
-					? recipeService.calculateNutrition(dto.getRecipeOid(), amount, dto.getUnit())
-					: calculationService.calculateNutrition(dto.getFoodOid(), dto.getPreparationState(), amount, dto.getUnit());
-			return values.getCalories();
+			return calculate(dto, amount);
 		} catch (MissingNutritionProfileException | UnconvertibleUnitException e) {
 			if (dto.getCalories() == null) {
 				throw e;
 			}
 			return dto.getCalories();
 		}
+	}
+
+	private BigDecimal calculate(MealItemDTO dto, BigDecimal amount) {
+		NutritionValuesDTO values = dto.getRecipeOid() != null
+				? recipeService.calculateNutrition(dto.getRecipeOid(), amount, dto.getUnit())
+				: calculationService.calculateNutrition(dto.getFoodOid(), dto.getPreparationState(), amount, dto.getUnit());
+		return values.getCalories();
 	}
 
 	/** As the columns store it. */
