@@ -190,6 +190,34 @@ class RecipeServiceRoundTripTest {
 	}
 
 	@Test
+	void shouldReturnAmountsAsTheyAreStored() {
+		RecipeDTO input = shortbread();
+		input.setYieldAmount(new BigDecimal("450.125"));
+		input.getIngredients().get(0).setAmount(new BigDecimal("1.005"));
+
+		RecipeDTO inserted = recipeService.insert(input);
+		flushAndClear();
+		assertThat(inserted.getYieldAmount()).isEqualTo("450.13");
+		assertThat(inserted.getIngredients().get(0).getAmount()).isEqualTo("1.01");
+		assertThat(recipeService.findRecipeByOid(inserted.getOid())).contains(inserted);
+
+		inserted.setYieldAmount(new BigDecimal("500.115"));
+		inserted.getIngredients().get(0).setAmount(new BigDecimal("2.005"));
+		inserted.getIngredients().add(ingredient(flour, "3.005"));
+		RecipeDTO updated = recipeService.update(inserted.getOid(), inserted).orElseThrow();
+		flushAndClear();
+		assertThat(updated.getIngredients()).extracting(RecipeIngredientDTO::getAmount)
+				.contains(new BigDecimal("2.01"), new BigDecimal("3.01"));
+		assertThat(recipeService.findRecipeByOid(inserted.getOid())).contains(updated);
+
+		RecipeDTO patched = recipeService.patchByOid(inserted.getOid(),
+				RecipeDTO.builder().yieldAmount(new BigDecimal("600.005")).version(updated.getVersion()).build()).orElseThrow();
+		flushAndClear();
+		assertThat(patched.getYieldAmount()).isEqualTo("600.01");
+		assertThat(recipeService.findRecipeByOid(inserted.getOid())).contains(patched);
+	}
+
+	@Test
 	void shouldRejectSecondRecipeWithSameName() {
 		insertAndReadBack();
 
