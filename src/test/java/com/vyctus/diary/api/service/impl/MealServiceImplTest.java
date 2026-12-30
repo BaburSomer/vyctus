@@ -638,7 +638,7 @@ class MealServiceImplTest {
 
 	@ParameterizedTest
 	@NullSource
-	@ValueSource(strings = "80")
+	@ValueSource(strings = { "80", "80.004" })
 	void shouldKeepStoredCaloriesOfUnchangedItem(BigDecimal sent) {
 		MealItem stored = meal.getMealItems().iterator().next();
 		calculated.put(stored.getFoodOid(), new BigDecimal("85.00")); // the food was corrected since
