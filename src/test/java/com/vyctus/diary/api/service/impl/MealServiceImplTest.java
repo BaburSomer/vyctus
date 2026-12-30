@@ -800,7 +800,8 @@ class MealServiceImplTest {
 		invalid.setPreparationState(preparationState);
 
 		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), InvalidPreparationStateException.class,
-				"Invalid preparation state: " + preparationState);
+				"Invalid preparation state: " + preparationState
+						+ ", mealItems[1].preparationState must be an existing and enabled preparation state");
 	}
 
 	@Test
