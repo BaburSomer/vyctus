@@ -475,6 +475,18 @@ class RecipeServiceImplTest {
 	}
 
 	@Test
+	void shouldNotLogIgnoredIngredientsWhenUpdateIsRejected(CapturedOutput output) {
+		UUID own = recipe.getIngredients().get(0).getOid();
+		RecipeIngredientDTO invalid = ingredientDto(own, LENTILS);
+		invalid.setAmount(BigDecimal.ZERO);
+
+		assertUpdateRejected(input(ingredientDto(UUID.randomUUID(), ONION), invalid, ingredientDto(own, LENTILS)),
+				InvalidValueException.class, "ingredients[1].amount");
+
+		assertNothingLogged(output, RecipeServiceImpl.class);
+	}
+
+	@Test
 	void shouldRejectUnknownIngredientWhenOwnOneIsMissing() {
 		UUID unknown = UUID.randomUUID();
 
