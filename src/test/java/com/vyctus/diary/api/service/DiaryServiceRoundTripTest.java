@@ -8,6 +8,7 @@ package com.vyctus.diary.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -438,6 +440,62 @@ class DiaryServiceRoundTripTest {
 	private MealItemDTO newItem(String calories) {
 		return MealItemDTO.builder().foodOid(TestFoods.insertFood(foodService, calories)).preparationState("RAW")
 				.unit("GRAM").amount(new BigDecimal("100.00")).calories(new BigDecimal(calories)).build();
+	}
+
+	@Test
+	void shouldCalculateCaloriesOfFoodAndRecipe() {
+		MealItemDTO food = newItem("80.00");
+		food.setAmount(new BigDecimal("0.25"));
+		food.setUnit("KILOGRAM");
+		food.setCalories(null);
+		MealItemDTO portions = MealItemDTO.builder().recipeOid(insertRecipe("180.00", "0.90", "KILOGRAM")).unit("PORTION")
+				.amount(new BigDecimal("1.50")).build();
+		MealItemDTO grams = portions.toBuilder().unit("GRAM").amount(new BigDecimal("300")).build();
+
+		MealDTO found = insertAndReadBack(newMeal("LUNCH", food, portions, grams));
+
+		assertThat(found.getMealItems()).extracting(MealItemDTO::getUnit, MealItemDTO::getCalories)
+				.containsExactlyInAnyOrder(tuple("KILOGRAM", new BigDecimal("200.00")),
+						tuple("PORTION", new BigDecimal("67.50")), tuple("GRAM", new BigDecimal("60.00")));
+		assertThat(found.getTotalCalories()).isEqualByComparingTo("327.50");
+	}
+
+	@Test
+	void shouldReturnInsertedMealAsItIsStored() {
+		MealItemDTO item = newItem("80.00");
+		item.setAmount(new BigDecimal("50.005"));
+
+		MealDTO inserted = mealService.insert(newMeal("LUNCH", item));
+		flushAndClear();
+
+		assertThat(mealService.findMealByOid(inserted.getOid())).contains(inserted);
+	}
+
+	@Test
+	void shouldKeepHistoryWhenFoodIsDisabledAndRecipeIsChangedLater() {
+		UUID recipeOid = insertRecipe("180.00", "4.00", "CUP");
+		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00"),
+				MealItemDTO.builder().recipeOid(recipeOid).unit("PORTION").amount(new BigDecimal("1.00")).build()));
+		foodService.disableByOid(meal.getMealItems().stream().map(MealItemDTO::getFoodOid).filter(Objects::nonNull)
+				.findFirst().orElseThrow());
+		RecipeDTO recipe = recipeService.findRecipeByOid(recipeOid).orElseThrow();
+		recipe.setServings(2);
+		recipe.setEnabled(false);
+		recipeService.update(recipeOid, recipe);
+		flushAndClear();
+		meal.setNotes("with tea");
+
+		MealDTO updated = mealService.update(meal.getOid(), meal).orElseThrow();
+		flushAndClear();
+		assertThat(updated.getNotes()).isEqualTo("with tea");
+		assertThat(updated.getTotalCalories()).isEqualByComparingTo("125.00");
+
+		updated.getMealItems().stream().filter(item -> item.getRecipeOid() != null)
+				.forEach(item -> item.setAmount(new BigDecimal("2.00")));
+		mealService.update(meal.getOid(), updated);
+		flushAndClear();
+		assertThat(mealService.findMealByOid(meal.getOid()).orElseThrow().getTotalCalories())
+				.isEqualByComparingTo("260.00");
 	}
 
 	/** Four portions; the whole recipe has the given calories. */

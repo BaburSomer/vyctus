@@ -76,8 +76,13 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
     diary.meal_items.food_oid     -> nutrition.foods
     diary.meal_items.unit         -> nutrition.units
   These columns are now plain references, validated in the diary service layer:
-  user_oid through auth UserService (UnknownUserException); food_oid, unit and
-  recipe_oid through the nutrition and recipe api services in GitHub issue #43.
+  user_oid through auth UserService (UnknownUserException); food_oid, preparation_state,
+  unit and recipe_oid through the nutrition and recipe api services (GitHub issue #43).
+- Calories of a meal item are calculated by the server. Those of the client are used only when
+  the calculation is not possible (MissingNutritionProfileException, UnconvertibleUnitException).
+  An unchanged item of an update keeps its stored calories.
+- A service that catches an exception of another module's service: the called method must declare
+  it in `noRollbackFor`, otherwise the commit of the caller fails (UnexpectedRollbackException).
 - Migration tests must assert that no cross-schema foreign key exists, by querying
   information_schema.table_constraints, key_column_usage and constraint_column_usage.
 

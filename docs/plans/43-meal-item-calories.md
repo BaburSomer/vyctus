@@ -108,6 +108,7 @@ Not in this issue: proteins, carbs, fat and fiber of a meal (only calories have 
 5. `RED/GREEN test condition for DIARY calculated calories - #43`: check 6, D1, insert and update
 6. `RED/GREEN test condition for DIARY unchanged meal items - #43`: D2
 7. `Add round trip tests for DIARY calories on PostgreSQL - closes #43`, also CLAUDE.md (module boundaries: the diary
-   references are validated). When one of the tests fails first, it becomes a RED/GREEN pair.
+   references are validated). No RED: all of them passed on
+   the first run.
 
 Then the full suite, the automated review and one pull request.
