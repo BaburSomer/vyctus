@@ -29,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import com.vyctus.auth.api.model.UserDTO;
@@ -39,6 +40,8 @@ import com.vyctus.diary.api.model.MealDTO;
 import com.vyctus.diary.api.model.MealItemDTO;
 import com.vyctus.diary.internal.repository.HealthMetricRepository;
 import com.vyctus.diary.internal.repository.MealRepository;
+import com.vyctus.nutrition.TestFoods;
+import com.vyctus.nutrition.api.service.FoodService;
 
 /**
  * Deleting a user deletes the diary data in the same transaction (GitHub issue #72). Not transactional, so that the
@@ -58,6 +61,12 @@ class UserDeletionTest {
 	private HealthMetricService healthMetricService;
 
 	@Autowired
+	private FoodService foodService;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
 	private MealRepository mealRepo;
 
 	@MockitoSpyBean
@@ -65,11 +74,13 @@ class UserDeletionTest {
 
 	private final List<UUID> insertedOids = new ArrayList<>();
 
+	private UUID foodOid;
 	private UUID userOid;
 	private UUID otherUserOid;
 
 	@BeforeEach
 	void setUp() {
+		this.foodOid      = TestFoods.insertFood(foodService, "80.00");
 		this.userOid      = insertUserWithDiaryData("Ada");
 		this.otherUserOid = insertUserWithDiaryData("Grace");
 	}
@@ -82,6 +93,7 @@ class UserDeletionTest {
 			healthMetricRepo.deleteAll(healthMetricRepo.retrieveHealthMetricsForUser(oid));
 			userService.deleteByOid(oid);
 		}
+		TestFoods.deleteFood(jdbcTemplate, foodOid);
 	}
 
 	@Test
@@ -123,7 +135,8 @@ class UserDeletionTest {
 		UUID oid = userService.insert(user).getOid();
 		insertedOids.add(oid);
 
-		MealItemDTO item = MealItemDTO.builder().foodOid(UUID.randomUUID()).preparationState("RAW").unit("GRAM").amount(new BigDecimal("100.00"))
+		MealItemDTO item = MealItemDTO.builder().foodOid(foodOid).preparationState("RAW").unit("GRAM")
+				.amount(new BigDecimal("100.00"))
 				.calories(new BigDecimal("80.00")).build();
 		mealService.insert(MealDTO.builder().userOid(oid).mealType("LUNCH").mealDate(Date.valueOf(LocalDate.of(2026, 12, 28)))
 				.mealTime(Time.valueOf(LocalTime.of(12, 30))).mealItems(new ArrayList<>(List.of(item))).build());

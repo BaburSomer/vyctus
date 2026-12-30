@@ -13,6 +13,7 @@ import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -61,6 +62,14 @@ import com.vyctus.diary.internal.entity.MealItem;
 import com.vyctus.diary.internal.mapper.MealItemMapper;
 import com.vyctus.diary.internal.mapper.MealMapper;
 import com.vyctus.diary.internal.repository.MealRepository;
+import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
+import com.vyctus.nutrition.api.exception.InvalidUnitException;
+import com.vyctus.nutrition.api.exception.UnknownFoodException;
+import com.vyctus.nutrition.api.service.FoodService;
+import com.vyctus.nutrition.api.service.PreparationStateService;
+import com.vyctus.nutrition.api.service.UnitService;
+import com.vyctus.recipe.api.exception.UnknownRecipeException;
+import com.vyctus.recipe.api.service.RecipeService;
 
 @ExtendWith(MockitoExtension.class)
 class MealServiceImplTest {
@@ -86,6 +95,18 @@ class MealServiceImplTest {
 	@Mock
 	private MealTypeService mealTypeService;
 
+	@Mock
+	private FoodService foodService;
+
+	@Mock
+	private PreparationStateService preparationStateService;
+
+	@Mock
+	private UnitService unitService;
+
+	@Mock
+	private RecipeService recipeService;
+
 	@InjectMocks
 	private MealServiceImpl service;
 
@@ -106,6 +127,11 @@ class MealServiceImplTest {
 		this.meal.addMealItem(item("80.00"));
 		this.mealDto = MealDTO.builder().oid(meal.getOid()).userOid(userOid).mealType("LUNCH").mealDate(DAY).mealTime(NOON)
 				.totalCalories(new BigDecimal("80.00")).notes("salad").build();
+
+		lenient().when(foodService.isValidFood(any())).thenReturn(true);
+		lenient().when(recipeService.isValidRecipe(any())).thenReturn(true);
+		lenient().when(preparationStateService.isValidPreparationState("RAW")).thenReturn(true);
+		lenient().when(unitService.isValidUnit("GRAM")).thenReturn(true);
 	}
 
 	@Test
@@ -307,13 +333,13 @@ class MealServiceImplTest {
 	}
 
 	private static MealItem item(String calories) {
-		return MealItem.builder().oid(UUID.randomUUID()).foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
-				.calories(new BigDecimal(calories)).build();
+		return MealItem.builder().oid(UUID.randomUUID()).foodOid(UUID.randomUUID()).preparationState("RAW").unit("GRAM")
+				.amount(new BigDecimal("100.00")).calories(new BigDecimal(calories)).build();
 	}
 
 	private static MealItemDTO itemDto(String calories) {
-		return MealItemDTO.builder().foodOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
-				.calories(new BigDecimal(calories)).build();
+		return MealItemDTO.builder().foodOid(UUID.randomUUID()).preparationState("RAW").unit("GRAM")
+				.amount(new BigDecimal("100.00")).calories(new BigDecimal(calories)).build();
 	}
 
 	@Test
@@ -507,6 +533,106 @@ class MealServiceImplTest {
 				"Invalid mealItems[1].unit: it must be a unit key in UPPER_SNAKE_CASE with 1 to 50 characters, e.g. GRAM");
 	}
 
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void shouldRejectInsertAndUpdateWithoutOrWithTwoReferences(boolean both) {
+		MealItemDTO invalid = itemDto("80.00");
+		if (both) {
+			invalid.setRecipeOid(UUID.randomUUID());
+		} else {
+			invalid.setFoodOid(null);
+		}
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid mealItems[1]: an item must have either a foodOid or a recipeOid, not both and not none");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithUnknownFood() {
+		MealItemDTO invalid = itemDto("80.00");
+		when(foodService.isValidFood(invalid.getFoodOid())).thenReturn(false);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), UnknownFoodException.class,
+				"Unknown food: " + invalid.getFoodOid());
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithUnknownRecipe() {
+		MealItemDTO invalid = recipeItemDto("80.00");
+		when(recipeService.isValidRecipe(invalid.getRecipeOid())).thenReturn(false);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), UnknownRecipeException.class,
+				"Unknown recipe: " + invalid.getRecipeOid());
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = "MELTED")
+	void shouldRejectInsertAndUpdateWithInvalidPreparationState(String preparationState) {
+		MealItemDTO invalid = itemDto("80.00");
+		invalid.setPreparationState(preparationState);
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), InvalidPreparationStateException.class,
+				"Invalid preparation state: " + preparationState);
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithPreparationStateOfRecipe() {
+		MealItemDTO invalid = recipeItemDto("80.00");
+		invalid.setPreparationState("RAW");
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid),
+				"Invalid mealItems[1].preparationState: it must be empty for a recipe, only a food has a preparation state");
+	}
+
+	@Test
+	void shouldRejectInsertAndUpdateWithUnknownUnit() {
+		MealItemDTO invalid = itemDto("80.00");
+		invalid.setUnit("HANDFUL");
+
+		assertInsertAndUpdateAreRejected(List.of(itemDto("500.00"), invalid), InvalidUnitException.class,
+				"Invalid unit: HANDFUL, mealItems[1].unit must be an existing and enabled unit");
+	}
+
+	@Test
+	void shouldNotCheckUnchangedReferencesOfStoredItemAgain() {
+		MealItem stored = meal.getMealItems().iterator().next();
+		MealItemDTO own = itemDto(stored.getOid(), "80.00");
+		own.setFoodOid(stored.getFoodOid());
+		lenient().when(foodService.isValidFood(any())).thenReturn(false);
+		lenient().when(preparationStateService.isValidPreparationState(any())).thenReturn(false);
+		lenient().when(unitService.isValidUnit(any())).thenReturn(false);
+		givenMealIsUpdated();
+
+		assertThat(service.update(meal.getOid(), updateInput(own))).contains(mealDto);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "food", "preparationState", "unit" })
+	void shouldCheckReferencesOfStoredItemWhenOneOfThemChanges(String changed) {
+		MealItem stored = meal.getMealItems().iterator().next();
+		MealItemDTO own = itemDto(stored.getOid(), "80.00");
+		if (!changed.equals("food")) {
+			own.setFoodOid(stored.getFoodOid());
+		}
+		if (changed.equals("preparationState")) {
+			own.setPreparationState("BOILED");
+		}
+		if (changed.equals("unit")) {
+			own.setUnit("CUP");
+		}
+		when(foodService.isValidFood(own.getFoodOid())).thenReturn(false);
+		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
+		when(mealTypeService.isValidMealType("DINNER")).thenReturn(true);
+
+		assertThatThrownBy(() -> service.update(meal.getOid(), updateInput(own))).isInstanceOf(UnknownFoodException.class);
+	}
+
+	private static MealItemDTO recipeItemDto(String calories) {
+		return MealItemDTO.builder().recipeOid(UUID.randomUUID()).unit("GRAM").amount(new BigDecimal("100.00"))
+				.calories(new BigDecimal(calories)).build();
+	}
+
 	@Test
 	void shouldRejectInsertAndUpdateWithMissingItem() {
 		assertInsertAndUpdateAreRejected(Arrays.asList(itemDto("500.00"), null),
@@ -548,14 +674,19 @@ class MealServiceImplTest {
 	}
 
 	private void assertInsertAndUpdateAreRejected(List<MealItemDTO> items, String message) {
+		assertInsertAndUpdateAreRejected(items, InvalidValueException.class, message);
+	}
+
+	private void assertInsertAndUpdateAreRejected(List<MealItemDTO> items, Class<? extends Exception> exception,
+			String message) {
 		when(userService.findUserByOid(userOid)).thenReturn(Optional.of(user));
 		when(mealTypeService.isValidMealType("LUNCH")).thenReturn(true);
 		when(repo.findById(meal.getOid())).thenReturn(Optional.of(meal));
 		MealDTO input = MealDTO.builder().userOid(userOid).mealType("LUNCH").mealDate(DAY_2).mealTime(NOON).mealItems(items)
 				.version(VERSION).build();
 
-		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(InvalidValueException.class).hasMessage(message);
-		assertThatThrownBy(() -> service.update(meal.getOid(), input)).isInstanceOf(InvalidValueException.class)
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(exception).hasMessage(message);
+		assertThatThrownBy(() -> service.update(meal.getOid(), input)).isInstanceOf(exception)
 				.hasMessage(message);
 
 		assertThat(meal.getMealDate()).isEqualTo(DAY);

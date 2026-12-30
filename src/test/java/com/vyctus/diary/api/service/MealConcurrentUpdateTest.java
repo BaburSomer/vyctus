@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,6 +34,8 @@ import com.vyctus.config.PostgresTestConfiguration;
 import com.vyctus.diary.api.model.MealDTO;
 import com.vyctus.diary.api.model.MealItemDTO;
 import com.vyctus.diary.internal.entity.Meal;
+import com.vyctus.nutrition.TestFoods;
+import com.vyctus.nutrition.api.service.FoodService;
 
 import jakarta.persistence.EntityManager;
 
@@ -52,11 +55,18 @@ class MealConcurrentUpdateTest {
 	private MealService mealService;
 
 	@Autowired
+	private FoodService foodService;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
 	private EntityManager em;
 
 	@Autowired
 	private PlatformTransactionManager transactionManager;
 
+	private UUID foodOid;
 	private UUID userOid;
 	private UUID mealOid;
 
@@ -68,6 +78,7 @@ class MealConcurrentUpdateTest {
 		user.setEmail("ada.meal@example.com");
 		user.setBirthDate(Date.valueOf("1990-01-01"));
 		user.setHeight(new BigDecimal("170.0"));
+		this.foodOid = TestFoods.insertFood(foodService, "80.00");
 		this.userOid = userService.insert(user).getOid();
 		this.mealOid = mealService.insert(MealDTO.builder().userOid(userOid).mealType("LUNCH")
 				.mealDate(Date.valueOf("2026-12-29")).mealTime(Time.valueOf("12:30:00"))
@@ -78,6 +89,7 @@ class MealConcurrentUpdateTest {
 	void tearDown() {
 		mealService.deleteByOid(mealOid);
 		userService.deleteByOid(userOid);
+		TestFoods.deleteFood(jdbcTemplate, foodOid);
 	}
 
 	@Test
@@ -120,8 +132,8 @@ class MealConcurrentUpdateTest {
 		});
 	}
 
-	private static MealItemDTO newItem() {
-		return MealItemDTO.builder().foodOid(UUID.randomUUID()).preparationState("RAW").unit("GRAM").amount(new BigDecimal("100.00"))
-				.calories(new BigDecimal("80.00")).build();
+	private MealItemDTO newItem() {
+		return MealItemDTO.builder().foodOid(foodOid).preparationState("RAW").unit("GRAM")
+				.amount(new BigDecimal("100.00")).calories(new BigDecimal("80.00")).build();
 	}
 }

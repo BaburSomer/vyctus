@@ -40,6 +40,11 @@ import com.vyctus.diary.api.exception.UnknownMealItemException;
 import com.vyctus.diary.api.model.HealthMetricDTO;
 import com.vyctus.diary.api.model.MealDTO;
 import com.vyctus.diary.api.model.MealItemDTO;
+import com.vyctus.nutrition.TestFoods;
+import com.vyctus.nutrition.api.service.FoodService;
+import com.vyctus.recipe.api.model.RecipeDTO;
+import com.vyctus.recipe.api.model.RecipeIngredientDTO;
+import com.vyctus.recipe.api.service.RecipeService;
 
 import jakarta.persistence.EntityManager;
 
@@ -59,6 +64,12 @@ class DiaryServiceRoundTripTest {
 
 	@Autowired
 	private HealthMetricService healthMetricService;
+
+	@Autowired
+	private FoodService foodService;
+
+	@Autowired
+	private RecipeService recipeService;
 
 	@Autowired
 	private EntityManager em;
@@ -191,7 +202,7 @@ class DiaryServiceRoundTripTest {
 	void shouldChangeItemAndAddNewItemAndRemoveMissingItem() {
 		MealDTO meal = insertAndReadBack(newMeal("LUNCH", newItem("80.00"), newItem("150.00")));
 		MealItemDTO changed = meal.getMealItems().get(0);
-		UUID recipeOid = UUID.randomUUID();
+		UUID recipeOid = insertRecipe("180.00", "4.00", "CUP");
 		changed.setFoodOid(null);
 		changed.setPreparationState(null);
 		changed.setRecipeOid(recipeOid);
@@ -423,9 +434,19 @@ class DiaryServiceRoundTripTest {
 				.mealTime(Time.valueOf(LocalTime.of(12, 30))).mealItems(new ArrayList<>(List.of(items))).build();
 	}
 
-	private static MealItemDTO newItem(String calories) {
-		return MealItemDTO.builder().foodOid(UUID.randomUUID()).preparationState("RAW").unit("GRAM").amount(new BigDecimal("100.00"))
-				.calories(new BigDecimal(calories)).build();
+	/** 100 GRAM of a food that has the given calories. */
+	private MealItemDTO newItem(String calories) {
+		return MealItemDTO.builder().foodOid(TestFoods.insertFood(foodService, calories)).preparationState("RAW")
+				.unit("GRAM").amount(new BigDecimal("100.00")).calories(new BigDecimal(calories)).build();
+	}
+
+	/** Four portions; the whole recipe has the given calories. */
+	private UUID insertRecipe(String calories, String yieldAmount, String yieldUnit) {
+		RecipeIngredientDTO ingredient = RecipeIngredientDTO.builder().foodOid(TestFoods.insertFood(foodService, calories))
+				.preparationState("RAW").unit("GRAM").amount(new BigDecimal("100.00")).build();
+		return recipeService.insert(RecipeDTO.builder().name("Diary Round Trip Soup").servings(4)
+				.yieldAmount(new BigDecimal(yieldAmount)).yieldUnit(yieldUnit)
+				.ingredients(new ArrayList<>(List.of(ingredient))).build()).getOid();
 	}
 
 	private HealthMetricDTO newHealthMetric(int hour, String weight) {

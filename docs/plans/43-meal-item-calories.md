@@ -42,7 +42,7 @@ before anything is changed. An error names the position of the item where the ex
 3. food: `isValidFood`, otherwise `UnknownFoodException`; `isValidPreparationState`, otherwise
    `InvalidPreparationStateException`;
 4. recipe: `isValidRecipe`, otherwise `UnknownRecipeException`; a preparation state is rejected
-   (`InvalidPreparationStateException`);
+   (`InvalidValueException` for `mealItems[i].preparationState`);
 5. `isValidUnit`, otherwise `InvalidUnitException`;
 6. the calories are calculated (D1 b, see below); each item and the total must be between 0 and 9999.99, the limit of the columns.
 
