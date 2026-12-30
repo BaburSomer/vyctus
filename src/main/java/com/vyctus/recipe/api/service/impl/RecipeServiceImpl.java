@@ -134,6 +134,7 @@ public class RecipeServiceImpl implements RecipeService {
 			requireEntries(ingredientsOf(dto));
 			IngredientChanges changes = matchIngredients(recipe, ingredientsOf(dto));
 			if (changes.written.isEmpty()) {
+				logIgnored(oid, changes);
 				log.warn("Recipe {} is not updated: a recipe must have at least one ingredient", oid);
 				return mapper.toDto(recipe);
 			}
@@ -156,6 +157,7 @@ public class RecipeServiceImpl implements RecipeService {
 
 			applyIngredientChanges(recipe, changes);
 			Recipe saved = repo.saveAndFlush(recipe);
+			logIgnored(oid, changes);
 			log.info("Recipe {} updated", oid);
 			return mapper.toDto(saved);
 		});
@@ -246,13 +248,17 @@ public class RecipeServiceImpl implements RecipeService {
 		if (!unknownOids.isEmpty() && !missing.isEmpty()) {
 			throw new UnknownRecipeIngredientException(recipe.getOid(), unknownOids);
 		}
-		if (!unknownOids.isEmpty()) {
-			log.warn("Ignored unknown ingredients in the update of recipe {}: {}", recipe.getOid(), unknownOids);
+		return new IngredientChanges(written, List.copyOf(missing.values()), unknownOids, repeatedOids);
+	}
+
+	/** Comes after the last check and the flush, so that a rejected update logs nothing. */
+	private static void logIgnored(UUID recipeOid, IngredientChanges changes) {
+		if (!changes.unknownOids.isEmpty()) {
+			log.warn("Ignored unknown ingredients in the update of recipe {}: {}", recipeOid, changes.unknownOids);
 		}
-		if (!repeatedOids.isEmpty()) {
-			log.info("Ignored repeated ingredients in the update of recipe {}: {}", recipe.getOid(), repeatedOids);
+		if (!changes.repeatedOids.isEmpty()) {
+			log.info("Ignored repeated ingredients in the update of recipe {}: {}", recipeOid, changes.repeatedOids);
 		}
-		return new IngredientChanges(written, List.copyOf(missing.values()));
 	}
 
 	private void applyIngredientChanges(Recipe recipe, IngredientChanges changes) {
@@ -277,10 +283,15 @@ public class RecipeServiceImpl implements RecipeService {
 
 		private final List<WrittenIngredient> written;
 		private final List<RecipeIngredient>  removed;
+		private final List<UUID>              unknownOids;
+		private final List<UUID>              repeatedOids;
 
-		private IngredientChanges(List<WrittenIngredient> written, List<RecipeIngredient> removed) {
-			this.written = written;
-			this.removed = removed;
+		private IngredientChanges(List<WrittenIngredient> written, List<RecipeIngredient> removed, List<UUID> unknownOids,
+				List<UUID> repeatedOids) {
+			this.written      = written;
+			this.removed      = removed;
+			this.unknownOids  = unknownOids;
+			this.repeatedOids = repeatedOids;
 		}
 	}
 
