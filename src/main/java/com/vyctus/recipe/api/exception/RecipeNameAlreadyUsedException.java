@@ -7,7 +7,8 @@
 package com.vyctus.recipe.api.exception;
 
 /**
- * Thrown when the given name belongs to another recipe, also when that recipe is disabled.
+ * Thrown when the given name belongs to another recipe, also when that recipe is disabled. The message does not contain
+ * the name, because it is free text of a user (#75).
  */
 public class RecipeNameAlreadyUsedException extends IllegalArgumentException {
 
@@ -16,7 +17,7 @@ public class RecipeNameAlreadyUsedException extends IllegalArgumentException {
 	private final String name;
 
 	public RecipeNameAlreadyUsedException(String name) {
-		super("The name is already used by another recipe: " + name);
+		super("The name is already used by another recipe");
 		this.name = name;
 	}
 

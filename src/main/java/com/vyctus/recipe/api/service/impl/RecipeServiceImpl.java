@@ -109,7 +109,7 @@ public class RecipeServiceImpl implements RecipeService {
 		requireEntries(ingredients);
 		for (int i = 0; i < ingredients.size(); i++) {
 			requireAmount(i, ingredients.get(i));
-			requireCalculable(ingredients.get(i));
+			requireCalculable(i, ingredients.get(i));
 		}
 
 		Recipe recipe = mapper.toEntity(dto);
@@ -326,7 +326,7 @@ public class RecipeServiceImpl implements RecipeService {
 	private void requireValues(WrittenIngredient written) {
 		requireAmount(written.index, written.dto);
 		if (!written.keepsReferences()) {
-			requireCalculable(written.dto);
+			requireCalculable(written.index, written.dto);
 		}
 	}
 
@@ -354,13 +354,13 @@ public class RecipeServiceImpl implements RecipeService {
 			throw new InvalidUnitException(unit, "yieldUnit must not be PORTION, use servings for the number of portions");
 		}
 		if (!unit.equals(storedUnit) && !unitService.isValidUnit(unit)) {
-			throw new InvalidUnitException(unit);
+			throw new InvalidUnitException(unit, "yieldUnit must be an existing and enabled unit");
 		}
 		AMOUNT.require("yieldAmount", amount);
 	}
 
 	/** The references exist, and the nutrition values can be calculated (decision D2 of #35). */
-	private void requireCalculable(RecipeIngredientDTO ingredient) {
+	private void requireCalculable(int index, RecipeIngredientDTO ingredient) {
 		if (!foodService.isValidFood(ingredient.getFoodOid())) {
 			throw new UnknownFoodException(ingredient.getFoodOid());
 		}
@@ -368,7 +368,8 @@ public class RecipeServiceImpl implements RecipeService {
 			throw new InvalidPreparationStateException(ingredient.getPreparationState());
 		}
 		if (!unitService.isValidUnit(ingredient.getUnit())) {
-			throw new InvalidUnitException(ingredient.getUnit());
+			throw new InvalidUnitException(ingredient.getUnit(),
+					"ingredients[" + index + "].unit must be an existing and enabled unit");
 		}
 		calculationService.calculateNutrition(ingredient.getFoodOid(), ingredient.getPreparationState(),
 				ingredient.getAmount(), ingredient.getUnit());
