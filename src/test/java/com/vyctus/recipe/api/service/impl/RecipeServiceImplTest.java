@@ -1,0 +1,316 @@
+/**
+ * @Autor: 	 Babür Somer
+ * @Date:	 30.December 2026
+ * @Version: 1.0
+ *
+ */
+package com.vyctus.recipe.api.service.impl;
+
+import static com.vyctus.common.logging.LogAssertions.assertNothingLogged;
+import static com.vyctus.common.logging.LogAssertions.assertOnlyLogged;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+
+import com.vyctus.common.api.exception.InvalidValueException;
+import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
+import com.vyctus.nutrition.api.exception.InvalidUnitException;
+import com.vyctus.nutrition.api.exception.MissingNutritionProfileException;
+import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
+import com.vyctus.nutrition.api.exception.UnknownFoodException;
+import com.vyctus.nutrition.api.service.FoodService;
+import com.vyctus.nutrition.api.service.NutritionCalculationService;
+import com.vyctus.nutrition.api.service.PreparationStateService;
+import com.vyctus.nutrition.api.service.UnitService;
+import com.vyctus.recipe.api.exception.EmptyRecipeException;
+import com.vyctus.recipe.api.exception.RecipeNameAlreadyUsedException;
+import com.vyctus.recipe.api.model.RecipeDTO;
+import com.vyctus.recipe.api.model.RecipeIngredientDTO;
+import com.vyctus.recipe.internal.entity.Recipe;
+import com.vyctus.recipe.internal.entity.RecipeIngredient;
+import com.vyctus.recipe.internal.mapper.RecipeIngredientMapper;
+import com.vyctus.recipe.internal.mapper.RecipeMapper;
+import com.vyctus.recipe.internal.repository.RecipeRepository;
+
+@ExtendWith({ MockitoExtension.class, OutputCaptureExtension.class })
+class RecipeServiceImplTest {
+
+	private static final Integer VERSION = 3;
+	private static final UUID    LENTILS = UUID.randomUUID();
+	private static final UUID    ONION   = UUID.randomUUID();
+
+	@Mock
+	private RecipeRepository repo;
+
+	@Mock
+	private RecipeMapper mapper;
+
+	@Mock
+	private RecipeIngredientMapper ingredientMapper;
+
+	@Mock
+	private FoodService foodService;
+
+	@Mock
+	private PreparationStateService preparationStateService;
+
+	@Mock
+	private UnitService unitService;
+
+	@Mock
+	private NutritionCalculationService calculationService;
+
+	@InjectMocks
+	private RecipeServiceImpl service;
+
+	private Recipe    recipe;
+	private RecipeDTO recipeDto;
+
+	@BeforeEach
+	void setUp() {
+		this.recipe = Recipe.builder().oid(UUID.randomUUID()).name("Lentil soup").description("Soup")
+				.instructions("Cook it").servings(4).yieldAmount(new BigDecimal("1200.00")).yieldUnit("GRAM")
+				.recipeSource("Grandmother").version(VERSION).build();
+		this.recipe.addIngredient(ingredient(LENTILS, 0));
+		this.recipeDto = RecipeDTO.builder().oid(recipe.getOid()).name("Lentil soup").build();
+
+		lenient().when(foodService.isValidFood(LENTILS)).thenReturn(true);
+		lenient().when(foodService.isValidFood(ONION)).thenReturn(true);
+		lenient().when(preparationStateService.isValidPreparationState("RAW")).thenReturn(true);
+		lenient().when(unitService.isValidUnit("GRAM")).thenReturn(true);
+		lenient().when(unitService.isValidUnit("PORTION")).thenReturn(true);
+	}
+
+	@Test
+	void shouldListRecipes() {
+		when(repo.listEnabledRecipes()).thenReturn(List.of(recipe));
+		when(mapper.toDto(recipe)).thenReturn(recipeDto);
+
+		assertThat(service.listRecipes()).containsExactly(recipeDto);
+	}
+
+	@Test
+	void shouldFindRecipeByOid() {
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+		when(mapper.toDto(recipe)).thenReturn(recipeDto);
+
+		assertThat(service.findRecipeByOid(recipe.getOid())).contains(recipeDto);
+	}
+
+	@Test
+	void shouldReturnEmptyWhenRecipeDoesNotExist() {
+		assertThat(service.findRecipeByOid(UUID.randomUUID())).isEmpty();
+		verifyNoInteractions(mapper);
+	}
+
+	@Test
+	void shouldAcceptOnlyExistingAndEnabledRecipeAsValid() {
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+
+		assertThat(service.isValidRecipe(recipe.getOid())).isTrue();
+		recipe.setEnabled(false);
+		assertThat(service.isValidRecipe(recipe.getOid())).isFalse();
+		assertThat(service.isValidRecipe(UUID.randomUUID())).isFalse();
+		assertThat(service.isValidRecipe(null)).isFalse();
+	}
+
+	@Test
+	void shouldInsertRecipeAsNewRows(CapturedOutput output) {
+		RecipeDTO input = input();
+		input.setName("  Lentil soup ");
+		when(mapper.toEntity(input)).thenReturn(recipe);
+		when(repo.saveAndFlush(recipe)).thenAnswer(call -> {
+			assertThat(recipe.getOid()).isNull();
+			assertThat(recipe.getVersion()).isNull();
+			assertThat(recipe.getName()).isEqualTo("Lentil soup");
+			assertThat(recipe.getIngredients()).allSatisfy(ingredient -> {
+				assertThat(ingredient.getOid()).isNull();
+				assertThat(ingredient.getVersion()).isNull();
+			});
+			recipe.setOid(recipeDto.getOid());
+			return recipe;
+		});
+		when(mapper.toDto(recipe)).thenReturn(recipeDto);
+
+		assertThat(service.insert(input)).isEqualTo(recipeDto);
+
+		verify(calculationService).calculateNutrition(LENTILS, "RAW", new BigDecimal("250.00"), "GRAM");
+		assertOnlyLogged(output, RecipeServiceImpl.class, LogLevel.INFO, "Recipe " + recipeDto.getOid() + " inserted");
+	}
+
+	@Test
+	void shouldInsertRecipeWithoutYieldAndSource() {
+		RecipeDTO input = input();
+		input.setYieldAmount(null);
+		input.setYieldUnit(null);
+		input.setRecipeSource(null);
+		when(mapper.toEntity(input)).thenReturn(recipe);
+		when(repo.saveAndFlush(recipe)).thenReturn(recipe);
+		when(mapper.toDto(recipe)).thenReturn(recipeDto);
+
+		assertThat(service.insert(input)).isEqualTo(recipeDto);
+	}
+
+	@Test
+	void shouldNotLogInsertWhenDatabaseRejectsRecipe(CapturedOutput output) {
+		RecipeDTO input = input();
+		when(mapper.toEntity(input)).thenReturn(recipe);
+		when(repo.saveAndFlush(recipe)).thenThrow(new DataIntegrityViolationException("duplicate"));
+
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(DataIntegrityViolationException.class);
+
+		assertNothingLogged(output, RecipeServiceImpl.class);
+	}
+
+	@Test
+	void shouldThrowRecipeNameAlreadyUsedExceptionWhenInsertingUsedName() {
+		when(repo.retrieveOidForName("Lentil soup")).thenReturn(Optional.of(UUID.randomUUID()));
+
+		assertInsertRejected(input(), RecipeNameAlreadyUsedException.class, "Lentil soup");
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	void shouldThrowEmptyRecipeExceptionWhenInsertingRecipeWithoutIngredients(List<RecipeIngredientDTO> ingredients) {
+		RecipeDTO input = input();
+		input.setIngredients(ingredients);
+
+		assertInsertRejected(input, EmptyRecipeException.class, "at least one ingredient");
+	}
+
+	@ParameterizedTest
+	@MethodSource("invalidValues")
+	void shouldRejectInvalidValuesWhenInserting(Consumer<RecipeDTO> change, String message) {
+		RecipeDTO input = input();
+		change.accept(input);
+
+		assertInsertRejected(input, InvalidValueException.class, message);
+	}
+
+	static Stream<Arguments> invalidValues() {
+		return Stream.of(
+				invalid(dto -> dto.setName(null), "Invalid name: "),
+				invalid(dto -> dto.setName("  "), "Invalid name: "),
+				invalid(dto -> dto.setName("x".repeat(101)), "Invalid name: "),
+				invalid(dto -> dto.setRecipeSource("x".repeat(256)), "Invalid recipeSource: "),
+				invalid(dto -> dto.setServings(null), "Invalid servings: the value is missing"),
+				invalid(dto -> dto.setServings(0), "Invalid servings: the value is too small"),
+				invalid(dto -> dto.setServings(1000), "Invalid servings: the value is too large"),
+				invalid(dto -> dto.setYieldAmount(null), "Invalid yieldAmount: the value is missing"),
+				invalid(dto -> dto.setYieldAmount(new BigDecimal("0.004")), "Invalid yieldAmount: the value is too small"),
+				invalid(dto -> dto.setYieldAmount(new BigDecimal("100000")), "Invalid yieldAmount: the value is too large"),
+				invalid(dto -> dto.getIngredients().add(null), "Invalid ingredients[1]: "),
+				invalid(dto -> dto.getIngredients().get(0).setAmount(null),
+						"Invalid ingredients[0].amount: the value is missing"),
+				invalid(dto -> dto.getIngredients().get(0).setAmount(new BigDecimal("0.004")),
+						"Invalid ingredients[0].amount: the value is too small"),
+				invalid(dto -> dto.getIngredients().get(0).setAmount(new BigDecimal("100000")),
+						"Invalid ingredients[0].amount: the value is too large"));
+	}
+
+	@Test
+	void shouldRejectYieldAmountWithoutUnit() {
+		RecipeDTO input = input();
+		input.setYieldUnit(null);
+
+		assertInsertRejected(input, InvalidUnitException.class, "yieldUnit");
+	}
+
+	@Test
+	void shouldRejectUnknownYieldUnit() {
+		RecipeDTO input = input();
+		input.setYieldUnit("HANDFUL");
+
+		assertInsertRejected(input, InvalidUnitException.class, "HANDFUL");
+	}
+
+	@Test
+	void shouldRejectPortionAsYieldUnit() {
+		RecipeDTO input = input();
+		input.setYieldUnit("PORTION");
+
+		assertInsertRejected(input, InvalidUnitException.class, "servings");
+	}
+
+	@Test
+	void shouldRejectIngredientWithInvalidReference() {
+		UUID unknownFood = UUID.randomUUID();
+		assertInsertRejected(input(ingredientDto(null, unknownFood)), UnknownFoodException.class, unknownFood.toString());
+		assertInsertRejected(input(ingredientDto(null, null)), UnknownFoodException.class, "null");
+
+		RecipeDTO unknownState = input();
+		unknownState.getIngredients().get(0).setPreparationState("STEAMED");
+		assertInsertRejected(unknownState, InvalidPreparationStateException.class, "STEAMED");
+
+		RecipeDTO unknownUnit = input();
+		unknownUnit.getIngredients().get(0).setUnit("HANDFUL");
+		assertInsertRejected(unknownUnit, InvalidUnitException.class, "HANDFUL");
+	}
+
+	@Test
+	void shouldRejectIngredientWhoseCaloriesCannotBeCalculated() {
+		when(calculationService.calculateNutrition(LENTILS, "RAW", new BigDecimal("250.00"), "GRAM"))
+				.thenThrow(new MissingNutritionProfileException(LENTILS, "RAW"))
+				.thenThrow(new UnconvertibleUnitException("GRAM", "PIECE"));
+
+		assertInsertRejected(input(), MissingNutritionProfileException.class, LENTILS.toString());
+		assertInsertRejected(input(), UnconvertibleUnitException.class, "PIECE");
+	}
+
+	private void assertInsertRejected(RecipeDTO input, Class<? extends Exception> exception, String message) {
+		assertThatThrownBy(() -> service.insert(input)).isInstanceOf(exception).hasMessageContaining(message);
+		verify(repo, never()).saveAndFlush(any());
+	}
+
+	private static Arguments invalid(Consumer<RecipeDTO> change, String message) {
+		return Arguments.of(change, message);
+	}
+
+	/** A valid recipe with a new ingredient, or with the given ones. */
+	private static RecipeDTO input(RecipeIngredientDTO... ingredients) {
+		List<RecipeIngredientDTO> list = ingredients.length == 0 ? List.of(ingredientDto(null, LENTILS))
+				: Arrays.asList(ingredients);
+		return RecipeDTO.builder().oid(UUID.randomUUID()).name("Lentil soup").description("New soup")
+				.instructions("Cook it slowly").servings(6).yieldAmount(new BigDecimal("1500.00")).yieldUnit("GRAM")
+				.recipeSource("Aunt").ingredients(new ArrayList<>(list)).version(VERSION).build();
+	}
+
+	private static RecipeIngredientDTO ingredientDto(UUID oid, UUID foodOid) {
+		return RecipeIngredientDTO.builder().oid(oid).foodOid(foodOid).preparationState("RAW").unit("GRAM")
+				.amount(new BigDecimal("250.00")).build();
+	}
+
+	private static RecipeIngredient ingredient(UUID foodOid, int position) {
+		return RecipeIngredient.builder().oid(UUID.randomUUID()).foodOid(foodOid).position(position)
+				.preparationState("RAW").unit("GRAM").amount(new BigDecimal("250.00")).version(1).build();
+	}
+}
