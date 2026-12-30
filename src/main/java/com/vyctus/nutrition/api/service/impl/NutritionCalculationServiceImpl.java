@@ -26,8 +26,12 @@ import com.vyctus.nutrition.internal.repository.FoodRepository;
 import com.vyctus.nutrition.internal.repository.FoodUnitConversionRepository;
 import com.vyctus.nutrition.internal.repository.UnitRepository;
 
+/**
+ * The caller may catch the two exceptions of a calculation that is not possible and go on in its own transaction.
+ */
 @Service
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, noRollbackFor = { MissingNutritionProfileException.class,
+		UnconvertibleUnitException.class })
 public class NutritionCalculationServiceImpl implements NutritionCalculationService {
 
 	private static final MathContext PRECISION = MathContext.DECIMAL64;

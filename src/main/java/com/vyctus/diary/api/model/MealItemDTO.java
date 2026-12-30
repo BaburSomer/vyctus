@@ -9,7 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class MealItemDTO {
@@ -23,6 +23,7 @@ public class MealItemDTO {
 	private String     unit;
 	private BigDecimal amount;
 	private String     amountSource;
+	/** Calculated; the value of the client is used only when the calculation is not possible. */
 	private BigDecimal calories;
 
 	/* Audit fields */

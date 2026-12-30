@@ -7,6 +7,7 @@
 package com.vyctus.diary.api.service.impl;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -46,8 +47,12 @@ import com.vyctus.diary.internal.mapper.MealMapper;
 import com.vyctus.diary.internal.repository.MealRepository;
 import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
+import com.vyctus.nutrition.api.exception.MissingNutritionProfileException;
+import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
 import com.vyctus.nutrition.api.exception.UnknownFoodException;
+import com.vyctus.nutrition.api.model.NutritionValuesDTO;
 import com.vyctus.nutrition.api.service.FoodService;
+import com.vyctus.nutrition.api.service.NutritionCalculationService;
 import com.vyctus.nutrition.api.service.PreparationStateService;
 import com.vyctus.nutrition.api.service.UnitService;
 import com.vyctus.recipe.api.exception.UnknownRecipeException;
@@ -65,19 +70,20 @@ public class MealServiceImpl implements MealService {
 
 	private static final int UNIT_MAX_LENGTH = 50;
 
-	private final MealRepository          repo;
-	private final MealMapper              mapper;
-	private final MealItemMapper          itemMapper;
-	private final UserService             userService;
-	private final MealTypeService         mealTypeService;
-	private final FoodService             foodService;
-	private final PreparationStateService preparationStateService;
-	private final UnitService             unitService;
-	private final RecipeService           recipeService;
+	private final MealRepository              repo;
+	private final MealMapper                  mapper;
+	private final MealItemMapper              itemMapper;
+	private final UserService                 userService;
+	private final MealTypeService             mealTypeService;
+	private final FoodService                 foodService;
+	private final PreparationStateService     preparationStateService;
+	private final UnitService                 unitService;
+	private final RecipeService               recipeService;
+	private final NutritionCalculationService calculationService;
 
 	public MealServiceImpl(MealRepository repo, MealMapper mapper, MealItemMapper itemMapper, UserService userService,
 			MealTypeService mealTypeService, FoodService foodService, PreparationStateService preparationStateService,
-			UnitService unitService, RecipeService recipeService) {
+			UnitService unitService, RecipeService recipeService, NutritionCalculationService calculationService) {
 		super();
 		this.repo                    = repo;
 		this.mapper                  = mapper;
@@ -88,6 +94,7 @@ public class MealServiceImpl implements MealService {
 		this.preparationStateService = preparationStateService;
 		this.unitService             = unitService;
 		this.recipeService           = recipeService;
+		this.calculationService      = calculationService;
 	}
 
 	@Override
@@ -115,11 +122,10 @@ public class MealServiceImpl implements MealService {
 			throw new EmptyMealException();
 		}
 		requireItems(dto.getMealItems());
-		List<WrittenItem> items = IntStream.range(0, dto.getMealItems().size())
-				.mapToObj(i -> new WrittenItem(i, dto.getMealItems().get(i), null)).toList();
-		requireValues(items);
+		List<WrittenItem> items = checkAndCalculate(IntStream.range(0, dto.getMealItems().size())
+				.mapToObj(i -> new WrittenItem(i, dto.getMealItems().get(i), null)).toList());
 
-		Meal meal = mapper.toEntity(dto);
+		Meal meal = mapper.toEntity(dto.toBuilder().mealItems(items.stream().map(item -> item.dto).toList()).build());
 		// An insert always creates new rows: the database identity of the DTO is ignored, also in the items.
 		meal.setOid(null);
 		meal.setVersion(null);
@@ -143,20 +149,20 @@ public class MealServiceImpl implements MealService {
 				log.warn("Meal {} is not updated: a meal must have at least one item", meal.getOid());
 				return mapper.toDto(meal);
 			}
-			requireValues(changes.written);
+			List<WrittenItem> items = checkAndCalculate(changes.written);
 
 			meal.setMealType(dto.getMealType());
 			meal.setMealDate(dto.getMealDate());
 			meal.setMealTime(dto.getMealTime());
 			meal.setNotes(dto.getNotes());
 
-			meal.setTotalCalories(sumCalories(changes.written));
+			meal.setTotalCalories(sumCalories(items));
 			// Changes the row of the meal itself, so that its version is raised also when only items changed.
 			meal.setUpdated(Timestamp.from(Instant.now()));
 			// The meal goes first: a conflict must be found by its version, not by a constraint of the items.
 			repo.flush();
 
-			applyItemChanges(meal, changes);
+			applyItemChanges(meal, items, changes.removed);
 			MealDTO saved = saveAndMap(meal);
 			log.info("Meal {} updated", oid);
 			return saved;
@@ -262,9 +268,9 @@ public class MealServiceImpl implements MealService {
 		return new ItemChanges(written, List.copyOf(missing.values()));
 	}
 
-	private void applyItemChanges(Meal meal, ItemChanges changes) {
-		changes.removed.forEach(meal::removeMealItem);
-		for (WrittenItem written : changes.written) {
+	private void applyItemChanges(Meal meal, List<WrittenItem> items, List<MealItem> removed) {
+		removed.forEach(meal::removeMealItem);
+		for (WrittenItem written : items) {
 			if (written.stored == null) {
 				MealItem item = itemMapper.toEntity(written.dto);
 				resetIdentity(item);
@@ -355,8 +361,12 @@ public class MealServiceImpl implements MealService {
 		}
 	}
 
-	/** Checks the written items and their total. An error names the position of the item in the list of the DTO. */
-	private void requireValues(List<WrittenItem> items) {
+	/**
+	 * Checks the written items and their total, and returns the items with the amount as it is stored and the calculated
+	 * calories. An error names the position of the item in the list of the DTO. Changes nothing, also not the DTO.
+	 */
+	private List<WrittenItem> checkAndCalculate(List<WrittenItem> items) {
+		List<WrittenItem> calculated = new ArrayList<>();
 		for (WrittenItem item : items) {
 			requireOneTarget(item);
 			requireUnitKey(item.field("unit"), item.dto.getUnit());
@@ -365,9 +375,34 @@ public class MealServiceImpl implements MealService {
 			if (!item.keepsReferences()) {
 				requireReferences(item);
 			}
-			CALORIES.require(item.field("calories"), item.dto.getCalories());
+			BigDecimal amount = rounded(item.dto.getAmount());
+			BigDecimal calories = calculateCalories(item.dto, amount);
+			CALORIES.require(item.field("calories"), calories);
+			calculated.add(new WrittenItem(item.index,
+					item.dto.toBuilder().amount(amount).calories(rounded(calories)).build(), item.stored));
 		}
-		CALORIES.require("totalCalories", sumCalories(items));
+		CALORIES.require("totalCalories", sumCalories(calculated));
+		return calculated;
+	}
+
+	/** The calories of the client are used only when the calculation is not possible (decision D1 of #43). */
+	private BigDecimal calculateCalories(MealItemDTO dto, BigDecimal amount) {
+		try {
+			NutritionValuesDTO values = dto.getRecipeOid() != null
+					? recipeService.calculateNutrition(dto.getRecipeOid(), amount, dto.getUnit())
+					: calculationService.calculateNutrition(dto.getFoodOid(), dto.getPreparationState(), amount, dto.getUnit());
+			return values.getCalories();
+		} catch (MissingNutritionProfileException | UnconvertibleUnitException e) {
+			if (dto.getCalories() == null) {
+				throw e;
+			}
+			return dto.getCalories();
+		}
+	}
+
+	/** As the columns store it. */
+	private static BigDecimal rounded(BigDecimal value) {
+		return value.setScale(2, RoundingMode.HALF_UP);
 	}
 
 	private static void requireOneTarget(WrittenItem item) {

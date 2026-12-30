@@ -33,6 +33,11 @@ public interface MealService {
 	 * An item has either a food with a preparation state or a recipe without one, otherwise an InvalidValueException is
 	 * thrown. An unknown or disabled reference is rejected with an UnknownFoodException, an UnknownRecipeException, an
 	 * InvalidPreparationStateException or an InvalidUnitException.
+	 *
+	 * The calories of an item are calculated by nutrition or recipe from its amount, rounded to 2 decimals; those of the DTO
+	 * are ignored. Only when the calculation is not possible, because a nutrition profile or a unit conversion is missing,
+	 * the calories of the DTO are used; without them the MissingNutritionProfileException or UnconvertibleUnitException is
+	 * thrown.
 	 */
 	MealDTO insert(MealDTO dto);
 

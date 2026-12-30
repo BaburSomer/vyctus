@@ -31,6 +31,7 @@ import com.vyctus.common.validation.ValueRange;
 import com.vyctus.common.version.VersionCheck;
 import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
+import com.vyctus.nutrition.api.exception.MissingNutritionProfileException;
 import com.vyctus.nutrition.api.exception.UnconvertibleUnitException;
 import com.vyctus.nutrition.api.exception.UnknownFoodException;
 import com.vyctus.nutrition.api.model.NutritionValuesDTO;
@@ -110,7 +111,8 @@ public class RecipeServiceImpl implements RecipeService {
 	}
 
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional(readOnly = true, noRollbackFor = { MissingNutritionProfileException.class,
+			UnconvertibleUnitException.class })
 	public NutritionValuesDTO calculateNutrition(UUID recipeOid, BigDecimal amount, String unit) {
 		Recipe recipe = Optional.ofNullable(recipeOid).flatMap(repo::findById)
 				.orElseThrow(() -> new UnknownRecipeException(recipeOid));
