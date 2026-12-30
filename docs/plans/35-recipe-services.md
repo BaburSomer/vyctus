@@ -99,7 +99,7 @@ Two names are the same without regard to case, and `i`, `ı`, `I`, `İ` count as
 expression (V39, replaces the unique constraint on `name`) enforces it; the query of the service uses the same expression.
 Only recipes, not foods.
 
-**D8 (open)** A word that starts with a small `i`; the name does not tell its language:
+**D8 (accepted 2026-12-30: a)** A word that starts with a small `i`; the name does not tell its language:
   a) `i` becomes `İ` (recommended, like ipek -> İpek): "irmik helvası" -> "İrmik Helvası", but "ice cream" -> "İce Cream";
   a typed capital letter is kept, so "Ice Cream" stays;
   b) `i` becomes `I`: "ice cream" -> "Ice Cream", but "irmik helvası" -> "Irmik Helvası".
@@ -135,6 +135,7 @@ Only recipes, not foods.
    `RECIPE messages of rejected input` (no recipe name in the message, a wrong unit names its field); then one
    `Fix review finding` commit (Javadoc: the same name at the same moment).
 
-8. `RED/GREEN test condition for RECIPE normalized names - #35`: V39, repository query, service
+8. `RED/GREEN test condition for RECIPE unique names in any spelling - #35`: V39, repository query
+9. `RED/GREEN test condition for RECIPE normalized names - #35`: service
 
 Then the full suite, the automated review and one pull request.

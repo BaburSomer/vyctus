@@ -13,6 +13,8 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -62,6 +64,23 @@ class RecipeRepositoryTest {
 
 		assertThat(repo.retrieveOidForName("Lentil soup")).contains(recipe.getOid());
 		assertThat(repo.retrieveOidForName("Rice pilaf")).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "İrmik Helvası", "irmik helvasi", "IRMIK HELVASI", "İRMİK HELVASI" })
+	void shouldTreatSpellingsOfSameNameAsOneRecipe(String spelling) {
+		Recipe recipe = repo.saveAndFlush(newRecipe("İrmik Helvası"));
+
+		assertThat(repo.retrieveOidForName(spelling)).contains(recipe.getOid());
+		assertThatThrownBy(() -> repo.saveAndFlush(newRecipe(spelling)))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void shouldKeepOtherLettersApart() {
+		repo.saveAndFlush(newRecipe("Kuru Fasulye"));
+
+		assertThat(repo.retrieveOidForName("Kürü Fasulye")).isEmpty();
 	}
 
 	@Test
