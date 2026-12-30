@@ -44,4 +44,29 @@ public interface RecipeService {
 	 *         the unit of the nutrition profile
 	 */
 	RecipeDTO insert(RecipeDTO recipe);
+
+	/**
+	 * Replaces the recipe and its ingredients; the values are checked like in insert. An ingredient is matched by its oid:
+	 * a matched one is changed, one without oid is added, one missing in the DTO is removed, and all take the order of the
+	 * list. References to nutrition that did not change are not checked again. The DTO must carry the current version of the
+	 * recipe, otherwise a StaleVersionException is thrown; every accepted update raises it.
+	 *
+	 * Repeated ingredient oids are ignored. Unknown ones are ignored when no ingredient of the recipe is missing. An update
+	 * that would leave the recipe without ingredients changes nothing and returns the stored recipe. Without an enabled
+	 * state the stored one is kept.
+	 *
+	 * @throws com.vyctus.recipe.api.exception.UnknownRecipeIngredientException for an unknown ingredient oid while an
+	 *         ingredient of the recipe is missing
+	 */
+	Optional<RecipeDTO> update(UUID oid, RecipeDTO recipe);
+
+	/**
+	 * Changes only the non-null fields of the recipe itself, also the enabled state; ingredients are ignored, they change
+	 * through update. The DTO must carry the current version, otherwise a StaleVersionException is thrown. A yield amount or
+	 * unit that is missing is taken from the stored recipe; only update can remove the yield.
+	 */
+	Optional<RecipeDTO> patchByOid(UUID oid, RecipeDTO recipe);
+
+	/** Recipes are never deleted, because meals refer to them; returns false when the recipe does not exist. */
+	boolean disableByOid(UUID oid);
 }

@@ -7,15 +7,25 @@
 package com.vyctus.recipe.api.service.impl;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.vyctus.common.api.exception.InvalidValueException;
 import com.vyctus.common.validation.ValueRange;
+import com.vyctus.common.version.VersionCheck;
 import com.vyctus.nutrition.api.exception.InvalidPreparationStateException;
 import com.vyctus.nutrition.api.exception.InvalidUnitException;
 import com.vyctus.nutrition.api.exception.UnknownFoodException;
@@ -25,11 +35,13 @@ import com.vyctus.nutrition.api.service.PreparationStateService;
 import com.vyctus.nutrition.api.service.UnitService;
 import com.vyctus.recipe.api.exception.EmptyRecipeException;
 import com.vyctus.recipe.api.exception.RecipeNameAlreadyUsedException;
+import com.vyctus.recipe.api.exception.UnknownRecipeIngredientException;
 import com.vyctus.recipe.api.model.RecipeDTO;
 import com.vyctus.recipe.api.model.RecipeIngredientDTO;
 import com.vyctus.recipe.api.service.RecipeService;
 import com.vyctus.recipe.internal.entity.Recipe;
 import com.vyctus.recipe.internal.entity.RecipeIngredient;
+import com.vyctus.recipe.internal.mapper.RecipeIngredientMapper;
 import com.vyctus.recipe.internal.mapper.RecipeMapper;
 import com.vyctus.recipe.internal.repository.RecipeRepository;
 
@@ -50,16 +62,18 @@ public class RecipeServiceImpl implements RecipeService {
 
 	private final RecipeRepository            repo;
 	private final RecipeMapper                mapper;
+	private final RecipeIngredientMapper      ingredientMapper;
 	private final FoodService                 foodService;
 	private final PreparationStateService     preparationStateService;
 	private final UnitService                 unitService;
 	private final NutritionCalculationService calculationService;
 
-	public RecipeServiceImpl(RecipeRepository repo, RecipeMapper mapper, FoodService foodService,
-			PreparationStateService preparationStateService, UnitService unitService,
+	public RecipeServiceImpl(RecipeRepository repo, RecipeMapper mapper, RecipeIngredientMapper ingredientMapper,
+			FoodService foodService, PreparationStateService preparationStateService, UnitService unitService,
 			NutritionCalculationService calculationService) {
 		this.repo                    = repo;
 		this.mapper                  = mapper;
+		this.ingredientMapper        = ingredientMapper;
 		this.foodService             = foodService;
 		this.preparationStateService = preparationStateService;
 		this.unitService             = unitService;
@@ -86,7 +100,7 @@ public class RecipeServiceImpl implements RecipeService {
 		String name = checkName(dto.getName(), null);
 		requireSource(dto.getRecipeSource());
 		requireServings(dto.getServings());
-		requireYield(dto.getYieldAmount(), dto.getYieldUnit());
+		requireYield(dto.getYieldAmount(), dto.getYieldUnit(), null);
 		List<RecipeIngredientDTO> ingredients = ingredientsOf(dto);
 		if (ingredients.isEmpty()) {
 			throw new EmptyRecipeException();
@@ -109,6 +123,196 @@ public class RecipeServiceImpl implements RecipeService {
 		return mapper.toDto(saved);
 	}
 
+	@Override
+	public Optional<RecipeDTO> update(UUID oid, RecipeDTO dto) {
+		return repo.findById(oid).map(recipe -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), recipe.getVersion());
+			String name = checkName(dto.getName(), oid);
+			requireSource(dto.getRecipeSource());
+			requireServings(dto.getServings());
+			requireYield(dto.getYieldAmount(), dto.getYieldUnit(), recipe.getYieldUnit());
+			requireEntries(ingredientsOf(dto));
+			IngredientChanges changes = matchIngredients(recipe, ingredientsOf(dto));
+			if (changes.written.isEmpty()) {
+				log.warn("Recipe {} is not updated: a recipe must have at least one ingredient", oid);
+				return mapper.toDto(recipe);
+			}
+			changes.written.forEach(this::requireValues);
+
+			recipe.setName(name);
+			recipe.setDescription(dto.getDescription());
+			recipe.setInstructions(dto.getInstructions());
+			recipe.setServings(dto.getServings());
+			recipe.setYieldAmount(dto.getYieldAmount());
+			recipe.setYieldUnit(dto.getYieldUnit());
+			recipe.setRecipeSource(dto.getRecipeSource());
+			if (dto.getEnabled() != null) {
+				recipe.setEnabled(dto.getEnabled());
+			}
+			// Changes the row of the recipe itself, so that its version is raised also when only ingredients changed.
+			recipe.setUpdated(Timestamp.from(Instant.now()));
+			// The recipe goes first: a conflict must be found by its version, not by a constraint of the ingredients.
+			repo.flush();
+
+			applyIngredientChanges(recipe, changes);
+			Recipe saved = repo.saveAndFlush(recipe);
+			log.info("Recipe {} updated", oid);
+			return mapper.toDto(saved);
+		});
+	}
+
+	@Override
+	public Optional<RecipeDTO> patchByOid(UUID oid, RecipeDTO dto) {
+		return repo.findById(oid).map(recipe -> {
+			VersionCheck.requireCurrent(oid, dto.getVersion(), recipe.getVersion());
+			// The checks query the database, so they come before the first change: a change would be flushed too early.
+			String name = dto.getName() != null ? checkName(dto.getName(), oid) : recipe.getName();
+			requireSource(dto.getRecipeSource());
+			if (dto.getServings() != null) {
+				requireServings(dto.getServings());
+			}
+			BigDecimal yieldAmount = dto.getYieldAmount() != null ? dto.getYieldAmount() : recipe.getYieldAmount();
+			String     yieldUnit   = dto.getYieldUnit() != null ? dto.getYieldUnit() : recipe.getYieldUnit();
+			requireYield(yieldAmount, yieldUnit, recipe.getYieldUnit());
+
+			recipe.setName(name);
+			recipe.setYieldAmount(yieldAmount);
+			recipe.setYieldUnit(yieldUnit);
+			if (dto.getDescription() != null) {
+				recipe.setDescription(dto.getDescription());
+			}
+			if (dto.getInstructions() != null) {
+				recipe.setInstructions(dto.getInstructions());
+			}
+			if (dto.getServings() != null) {
+				recipe.setServings(dto.getServings());
+			}
+			if (dto.getRecipeSource() != null) {
+				recipe.setRecipeSource(dto.getRecipeSource());
+			}
+			if (dto.getEnabled() != null) {
+				recipe.setEnabled(dto.getEnabled());
+			}
+
+			Recipe saved = repo.saveAndFlush(recipe);
+			log.info("Recipe {} patched", oid);
+			return mapper.toDto(saved);
+		});
+	}
+
+	@Override
+	public boolean disableByOid(UUID oid) {
+		Optional<Recipe> found = repo.findById(oid);
+		found.filter(Recipe::isEnabled).ifPresent(recipe -> {
+			recipe.setEnabled(false);
+			repo.saveAndFlush(recipe);
+			log.info("Recipe {} disabled", oid);
+		});
+		return found.isPresent();
+	}
+
+	/**
+	 * Matches the ingredients by oid within this recipe only, with the rules of the meal items (decision D7 of #35).
+	 * Changes nothing; see {@link #applyIngredientChanges}.
+	 */
+	private IngredientChanges matchIngredients(Recipe recipe, List<RecipeIngredientDTO> dtos) {
+		Map<UUID, RecipeIngredient> missing = recipe.getIngredients().stream()
+				.collect(Collectors.toMap(RecipeIngredient::getOid, Function.identity()));
+		// The ingredients were loaded after the recipe: do not judge the DTO by ingredients of a newer version.
+		if (repo.isOutdated(recipe.getOid(), recipe.getVersion())) {
+			throw new ObjectOptimisticLockingFailureException(Recipe.class, recipe.getOid());
+		}
+
+		Set<UUID> matchedOids = new HashSet<>();
+		List<WrittenIngredient> written = new ArrayList<>();
+		List<UUID> repeatedOids = new ArrayList<>();
+		List<UUID> unknownOids = new ArrayList<>();
+
+		for (int i = 0; i < dtos.size(); i++) {
+			RecipeIngredientDTO dto = dtos.get(i);
+			UUID oid = dto.getOid();
+			if (oid == null) {
+				written.add(new WrittenIngredient(i, dto, null));
+			} else if (missing.containsKey(oid)) {
+				written.add(new WrittenIngredient(i, dto, missing.remove(oid)));
+				matchedOids.add(oid);
+			} else if (matchedOids.contains(oid)) {
+				repeatedOids.add(oid);
+			} else {
+				unknownOids.add(oid);
+			}
+		}
+
+		if (!unknownOids.isEmpty() && !missing.isEmpty()) {
+			throw new UnknownRecipeIngredientException(recipe.getOid(), unknownOids);
+		}
+		if (!unknownOids.isEmpty()) {
+			log.warn("Ignored unknown ingredients in the update of recipe {}: {}", recipe.getOid(), unknownOids);
+		}
+		if (!repeatedOids.isEmpty()) {
+			log.info("Ignored repeated ingredients in the update of recipe {}: {}", recipe.getOid(), repeatedOids);
+		}
+		return new IngredientChanges(written, List.copyOf(missing.values()));
+	}
+
+	private void applyIngredientChanges(Recipe recipe, IngredientChanges changes) {
+		changes.removed.forEach(recipe::removeIngredient);
+		int position = 0;
+		for (WrittenIngredient written : changes.written) {
+			RecipeIngredient ingredient = written.stored;
+			if (ingredient == null) {
+				ingredient = ingredientMapper.toEntity(written.dto);
+				resetIdentity(ingredient);
+				recipe.addIngredient(ingredient);
+			} else {
+				copyValues(ingredient, written.dto);
+			}
+			ingredient.setPosition(position++);
+		}
+		recipe.sortIngredients();
+	}
+
+	/** What an update does with the ingredients. No record: its public accessors would expose the entity. */
+	private static final class IngredientChanges {
+
+		private final List<WrittenIngredient> written;
+		private final List<RecipeIngredient>  removed;
+
+		private IngredientChanges(List<WrittenIngredient> written, List<RecipeIngredient> removed) {
+			this.written = written;
+			this.removed = removed;
+		}
+	}
+
+	/** An ingredient of the DTO with its index in the list, and the stored ingredient it changes (null for a new one). */
+	private static final class WrittenIngredient {
+
+		private final int                 index;
+		private final RecipeIngredientDTO dto;
+		private final RecipeIngredient    stored;
+
+		private WrittenIngredient(int index, RecipeIngredientDTO dto, RecipeIngredient stored) {
+			this.index  = index;
+			this.dto    = dto;
+			this.stored = stored;
+		}
+
+		/** true when food, preparation state and unit are the stored ones. */
+		boolean keepsReferences() {
+			return stored != null && stored.getFoodOid().equals(dto.getFoodOid())
+					&& stored.getPreparationState().equals(dto.getPreparationState())
+					&& stored.getUnit().equals(dto.getUnit());
+		}
+	}
+
+	/** Unchanged references are not checked again: a food may have been disabled since. */
+	private void requireValues(WrittenIngredient written) {
+		requireAmount(written.index, written.dto);
+		if (!written.keepsReferences()) {
+			requireCalculable(written.dto);
+		}
+	}
+
 	/** The trimmed name; it must not belong to a recipe other than the given one (null for a new recipe). */
 	private String checkName(String name, UUID recipeOid) {
 		String trimmed = name == null ? "" : name.strip();
@@ -121,7 +325,8 @@ public class RecipeServiceImpl implements RecipeService {
 		return trimmed;
 	}
 
-	private void requireYield(BigDecimal amount, String unit) {
+	/** The stored unit is not checked again: it may have been disabled since. */
+	private void requireYield(BigDecimal amount, String unit, String storedUnit) {
 		if (amount == null && unit == null) {
 			return;
 		}
@@ -131,7 +336,7 @@ public class RecipeServiceImpl implements RecipeService {
 		if (PORTION.equals(unit)) {
 			throw new InvalidUnitException(unit, "yieldUnit must not be PORTION, use servings for the number of portions");
 		}
-		if (!unitService.isValidUnit(unit)) {
+		if (!unit.equals(storedUnit) && !unitService.isValidUnit(unit)) {
 			throw new InvalidUnitException(unit);
 		}
 		AMOUNT.require("yieldAmount", amount);
@@ -177,6 +382,13 @@ public class RecipeServiceImpl implements RecipeService {
 
 	private static void requireAmount(int index, RecipeIngredientDTO ingredient) {
 		AMOUNT.require("ingredients[" + index + "].amount", ingredient.getAmount());
+	}
+
+	private static void copyValues(RecipeIngredient ingredient, RecipeIngredientDTO dto) {
+		ingredient.setFoodOid(dto.getFoodOid());
+		ingredient.setPreparationState(dto.getPreparationState());
+		ingredient.setUnit(dto.getUnit());
+		ingredient.setAmount(dto.getAmount());
 	}
 
 	/** A new ingredient never takes the oid or version of the DTO. */

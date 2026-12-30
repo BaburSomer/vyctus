@@ -12,6 +12,7 @@ import com.vyctus.common.audit.Auditable;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -135,5 +136,10 @@ public class Recipe implements Auditable {
 	public void removeIngredient(RecipeIngredient ingredient) {
 		ingredients.remove(ingredient);
 		ingredient.setRecipe(null);
+	}
+
+	/** The database sorts only when it loads: restores the order after the positions have changed. */
+	public void sortIngredients() {
+		ingredients.sort(Comparator.comparing(RecipeIngredient::getPosition));
 	}
 }
