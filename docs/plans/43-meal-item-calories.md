@@ -30,7 +30,8 @@ the same type with a base factor; otherwise `UnconvertibleUnitException`.
 **recipe**: `RecipeService.calculateNutrition(recipeOid, amount, unit)` returns `NutritionValuesDTO` (D3)
 - adds up the ingredients through `NutritionCalculationService`, then takes the share that was eaten;
 - PORTION: `amount / servings`; any other unit: `amount`, converted to the yield unit, `/ yieldAmount`;
-- without a yield, or without a conversion (CUP to GRAM): `UnconvertibleUnitException`, whose message says that PORTION works;
+- without a yield, or without a conversion (CUP to GRAM): `UnconvertibleUnitException`; without a yield its message says that
+  only PORTION can be used;
 - a disabled recipe can be calculated; an unknown one throws the new `UnknownRecipeException` (recipe api);
 - the sum is divided last and rounded once more to 2 decimals (HALF_UP).
 
