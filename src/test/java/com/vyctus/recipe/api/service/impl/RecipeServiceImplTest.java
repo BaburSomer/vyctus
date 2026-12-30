@@ -152,12 +152,12 @@ class RecipeServiceImplTest {
 	@Test
 	void shouldInsertRecipeAsNewRows(CapturedOutput output) {
 		RecipeDTO input = input();
-		input.setName("  Lentil soup ");
+		input.setName("  Lentil   soup ");
 		when(mapper.toEntity(input)).thenReturn(recipe);
 		when(repo.saveAndFlush(recipe)).thenAnswer(call -> {
 			assertThat(recipe.getOid()).isNull();
 			assertThat(recipe.getVersion()).isNull();
-			assertThat(recipe.getName()).isEqualTo("Lentil soup");
+			assertThat(recipe.getName()).isEqualTo("Lentil Soup");
 			assertThat(recipe.getIngredients()).allSatisfy(ingredient -> {
 				assertThat(ingredient.getOid()).isNull();
 				assertThat(ingredient.getVersion()).isNull();
@@ -171,6 +171,43 @@ class RecipeServiceImplTest {
 
 		verify(calculationService).calculateNutrition(LENTILS, "RAW", new BigDecimal("250.00"), "GRAM");
 		assertOnlyLogged(output, RecipeServiceImpl.class, LogLevel.INFO, "Recipe " + recipeDto.getOid() + " inserted");
+	}
+
+	@ParameterizedTest
+	@MethodSource("typedNames")
+	void shouldNormalizeNameWhenInsertingUpdatingAndPatching(String typed, String expected) {
+		RecipeDTO input = input(ingredientDto(null, LENTILS));
+		input.setName(typed);
+		when(mapper.toEntity(input)).thenReturn(recipe);
+		when(repo.saveAndFlush(recipe)).thenReturn(recipe);
+		service.insert(input);
+		assertThat(recipe.getName()).isEqualTo(expected);
+
+		recipe.setOid(UUID.randomUUID());
+		recipe.setVersion(VERSION);
+		recipe.setName("Old name");
+		recipe.getIngredients().get(0).setOid(UUID.randomUUID());
+		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
+		input.setIngredients(List.of(ingredientDto(recipe.getIngredients().get(0).getOid(), LENTILS)));
+		service.update(recipe.getOid(), input);
+		assertThat(recipe.getName()).isEqualTo(expected);
+
+		recipe.setName("Old name");
+		service.patchByOid(recipe.getOid(), RecipeDTO.builder().name(typed).version(VERSION).build());
+		assertThat(recipe.getName()).isEqualTo(expected);
+	}
+
+	static Stream<Arguments> typedNames() {
+		return Stream.of(
+				Arguments.of(" mercimek \t çorbası ", "Mercimek Çorbası"),
+				Arguments.of("Mercimek\u00a0çorbası", "Mercimek Çorbası"),
+				Arguments.of("irmik helvası", "İrmik Helvası"),
+				Arguments.of("ıspanak kavurma", "Ispanak Kavurma"),
+				Arguments.of("Ice cream", "Ice Cream"),
+				Arguments.of("BBQ sauce", "BBQ Sauce"),
+				Arguments.of("c\u0327orba", "Çorba"),
+				Arguments.of("x " + "y".repeat(98), "X Y" + "y".repeat(97)),
+				Arguments.of("x  " + "y".repeat(98), "X Y" + "y".repeat(97)));
 	}
 
 	@Test
@@ -199,10 +236,10 @@ class RecipeServiceImplTest {
 
 	@Test
 	void shouldThrowRecipeNameAlreadyUsedExceptionWhenInsertingUsedName() {
-		when(repo.retrieveOidForName("Lentil soup")).thenReturn(Optional.of(UUID.randomUUID()));
+		when(repo.retrieveOidForName("Lentil Soup")).thenReturn(Optional.of(UUID.randomUUID()));
 
-		assertThatThrownBy(() -> service.insert(input())).hasMessageNotContaining("Lentil soup")
-				.extracting(e -> ((RecipeNameAlreadyUsedException) e).getName()).isEqualTo("Lentil soup");
+		assertThatThrownBy(() -> service.insert(input())).hasMessageNotContaining("Lentil")
+				.extracting(e -> ((RecipeNameAlreadyUsedException) e).getName()).isEqualTo("Lentil Soup");
 		assertInsertRejected(input(), RecipeNameAlreadyUsedException.class,
 				"The name is already used by another recipe");
 	}
@@ -311,7 +348,7 @@ class RecipeServiceImplTest {
 
 		assertThat(service.update(recipe.getOid(), input(onion, changed))).contains(recipeDto);
 
-		assertThat(recipe.getName()).isEqualTo("Lentil soup");
+		assertThat(recipe.getName()).isEqualTo("Lentil Soup");
 		assertThat(recipe.getDescription()).isEqualTo("New soup");
 		assertThat(recipe.getInstructions()).isEqualTo("Cook it slowly");
 		assertThat(recipe.getServings()).isEqualTo(6);
@@ -422,11 +459,11 @@ class RecipeServiceImplTest {
 
 	@Test
 	void shouldRejectUpdateWithNameOfAnotherRecipeButAcceptItsOwn() {
-		when(repo.retrieveOidForName("Lentil soup")).thenReturn(Optional.of(UUID.randomUUID()));
+		when(repo.retrieveOidForName("Lentil Soup")).thenReturn(Optional.of(UUID.randomUUID()));
 		assertUpdateRejected(input(), RecipeNameAlreadyUsedException.class,
 				"The name is already used by another recipe");
 
-		when(repo.retrieveOidForName("Lentil soup")).thenReturn(Optional.of(recipe.getOid()));
+		when(repo.retrieveOidForName("Lentil Soup")).thenReturn(Optional.of(recipe.getOid()));
 		givenRecipeIsUpdated();
 		assertThat(service.update(recipe.getOid(),
 				input(ingredientDto(recipe.getIngredients().get(0).getOid(), LENTILS)))).contains(recipeDto);
@@ -537,7 +574,7 @@ class RecipeServiceImplTest {
 
 		service.patchByOid(recipe.getOid(), input);
 
-		assertThat(recipe.getName()).isEqualTo("Red lentil soup");
+		assertThat(recipe.getName()).isEqualTo("Red Lentil Soup");
 		assertThat(recipe.getDescription()).isEqualTo("New soup");
 		assertThat(recipe.getInstructions()).isEqualTo("Cook it slowly");
 		assertThat(recipe.getServings()).isEqualTo(6);
@@ -562,7 +599,7 @@ class RecipeServiceImplTest {
 	@Test
 	void shouldRejectPatchWithInvalidValue() {
 		when(repo.findById(recipe.getOid())).thenReturn(Optional.of(recipe));
-		when(repo.retrieveOidForName("Rice pilaf")).thenReturn(Optional.of(UUID.randomUUID()));
+		when(repo.retrieveOidForName("Rice Pilaf")).thenReturn(Optional.of(UUID.randomUUID()));
 
 		assertPatchRejected(RecipeDTO.builder().name(" "), InvalidValueException.class);
 		assertPatchRejected(RecipeDTO.builder().name("Rice pilaf"), RecipeNameAlreadyUsedException.class);
