@@ -6,6 +6,8 @@
  */
 package com.vyctus.recipe.internal.entity;
 
+import static com.vyctus.recipe.internal.entity.Recipe.I18N_KEY_PATTERN;
+
 import com.vyctus.common.audit.AuditFieldsListener;
 import com.vyctus.common.audit.Auditable;
 
@@ -14,10 +16,8 @@ import java.sql.Timestamp;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
-import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,8 +30,10 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -54,33 +56,48 @@ public class RecipeIngredient implements Auditable {
 	@Id
 	@GeneratedValue(generator = "UUID")
 	@UuidGenerator
-	@JdbcTypeCode(SqlTypes.CHAR)
-	@Column(name = "oid", length = 36, columnDefinition = "UUID", updatable = false, nullable = false)
+	@Column(name = "oid", updatable = false, nullable = false)
 	private UUID oid;
 
-//	private UUID    recipeOid;
-   @ManyToOne(fetch = FetchType.LAZY, optional = false)
-   @JoinColumn(name = "recipe_oid", nullable = false)
+	@ToString.Exclude
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "recipe_oid", nullable = false)
 	private Recipe recipe;
 
-   // Cross-schema references: UUID only
+	/** Index in the list of ingredients. */
+	@NotNull
+	@Min(0)
+	@Column(name = "position", nullable = false)
+	private Integer position;
+
+	/** Oid of a nutrition food, without a foreign key. */
+	@NotNull
 	@Column(name = "food_oid", nullable = false)
 	private UUID foodOid;
 
-	// Cross-schema references: UUID only
-	@Column(name = "unit_oid", nullable = false)
-	private UUID unitOid;
+	/** Name of a nutrition preparation state, without a foreign key. */
+	@NotNull
+	@Size(max = 50)
+	@Pattern(regexp = I18N_KEY_PATTERN)
+	@Column(name = "preparation_state", length = 50, nullable = false)
+	private String preparationState;
 
-   @NotNull
-   @DecimalMin("0.0")
-	@Column(name = "amount", nullable = false, precision = 7, scale = 3)
+	/** Name of a nutrition unit, without a foreign key. */
+	@NotNull
+	@Size(max = 50)
+	@Pattern(regexp = I18N_KEY_PATTERN)
+	@Column(name = "unit", length = 50, nullable = false)
+	private String unit;
+
+	@NotNull
+	@DecimalMin("0.01")
+	@Column(name = "amount", nullable = false, precision = 7, scale = 2)
 	private BigDecimal amount;
 
 	/* Audit fields */
 	@Version
 	private Integer version;
 
-	@NotNull
 	@CreationTimestamp
 	private Timestamp created;
 
@@ -96,5 +113,4 @@ public class RecipeIngredient implements Auditable {
 	@Size(max = 50)
 	@Column(length = 50)
 	private String updatedBy;
-
 }
