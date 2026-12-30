@@ -205,6 +205,9 @@ class RecipeServiceImplTest {
 				Arguments.of("ıspanak kavurma", "Ispanak Kavurma"),
 				Arguments.of("Ice cream", "Ice Cream"),
 				Arguments.of("BBQ sauce", "BBQ Sauce"),
+				Arguments.of("i\u0307rmik helvası (i\u0307kramlık)", "İrmik Helvası (İkramlık)"), // lower case of İ in Java
+				Arguments.of("MI\u0307SI\u0307R c\u0327i\u0307g\u0306i\u0307", "MİSİR Çiği"),
+				Arguments.of("menemen (acılı) 2li", "Menemen (Acılı) 2li"),
 				Arguments.of("c\u0327orba", "Çorba"),
 				Arguments.of("x " + "y".repeat(98), "X Y" + "y".repeat(97)),
 				Arguments.of("x  " + "y".repeat(98), "X Y" + "y".repeat(97)));

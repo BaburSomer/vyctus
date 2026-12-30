@@ -93,6 +93,8 @@ The same recipe must not exist in different spellings. `insert`, `update` and `p
 check and save it:
 - NFC form, no space at the ends, exactly one space between two words (any kind of white space counts);
 - the first letter of every word becomes a capital letter; the other letters stay as typed ("BBQ" stays "BBQ");
+- a word may start with punctuation: "(acılı)" becomes "(Acılı)"; a word that starts with a digit stays as typed;
+- `i` with a combining dot (U+0307), the lower case of `İ` in Java and JavaScript, becomes a plain `i` first;
 - the length limit holds for the normalized name.
 
 Two names are the same without regard to case, and `i`, `ı`, `I`, `İ` count as the same letter. A unique index on this
@@ -137,5 +139,6 @@ Only recipes, not foods.
 
 8. `RED/GREEN test condition for RECIPE unique names in any spelling - #35`: V39, repository query
 9. `RED/GREEN test condition for RECIPE normalized names - #35`: service
+10. From the automated review, run 3: `RED/GREEN test condition for RECIPE names with combining dot and punctuation - #35`
 
 Then the full suite, the automated review and one pull request.
