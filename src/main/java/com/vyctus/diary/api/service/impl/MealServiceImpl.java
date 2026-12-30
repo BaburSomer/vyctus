@@ -321,7 +321,7 @@ public class MealServiceImpl implements MealService {
 		/** true when the DTO has calories that are not the stored ones. */
 		boolean hasNewCalories() {
 			return dto.getCalories() != null
-					&& (stored == null || dto.getCalories().compareTo(stored.getCalories()) != 0);
+					&& (stored == null || rounded(dto.getCalories()).compareTo(stored.getCalories()) != 0);
 		}
 
 		/** Name of a field for an error message. */

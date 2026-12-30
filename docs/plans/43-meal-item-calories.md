@@ -119,5 +119,6 @@ Not in this issue: proteins, carbs, fat and fiber of a meal (only calories have 
    `RED/GREEN test condition for DIARY message of invalid preparation state - #43`, then one `Fix review finding` commit
    (ignored calculated fields are not logged)
 9. From the automated review, run 2: `RED/GREEN test condition for DIARY message of missing calories - #43`
+10. From the automated review, run 3: `RED/GREEN test condition for DIARY rounded calories of the client - #43`
 
 Then the full suite, the automated review and one pull request.
