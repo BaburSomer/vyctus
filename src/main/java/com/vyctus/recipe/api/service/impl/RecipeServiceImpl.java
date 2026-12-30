@@ -61,6 +61,9 @@ public class RecipeServiceImpl implements RecipeService {
 	/** Includes the no-break space, which \s alone does not match. */
 	private static final Pattern WHITE_SPACE = Pattern.compile("[\\s\\p{Z}]+");
 
+	/** The lower case of İ outside a Turkish locale is i with a combining dot; NFC does not remove the dot. */
+	private static final Pattern SECOND_DOT = Pattern.compile("([iİ])\\u0307");
+
 	private static final int NAME_MAX_LENGTH   = 100;
 	private static final int SOURCE_MAX_LENGTH = 255;
 
@@ -349,15 +352,23 @@ public class RecipeServiceImpl implements RecipeService {
 
 	/** One space between the words, and every word starts with a capital letter; the other letters stay as typed. */
 	private static String normalizeName(String name) {
-		return WHITE_SPACE.splitAsStream(Normalizer.normalize(name, Normalizer.Form.NFC)).filter(word -> !word.isEmpty())
+		String composed = SECOND_DOT.matcher(Normalizer.normalize(name, Normalizer.Form.NFC)).replaceAll("$1");
+		return WHITE_SPACE.splitAsStream(composed).filter(word -> !word.isEmpty())
 				.map(RecipeServiceImpl::capitalize).collect(Collectors.joining(" "));
 	}
 
 	/** i becomes İ as in Turkish, because the name does not tell its language (decision D8 of #35). */
 	private static String capitalize(String word) {
-		int first = word.codePointAt(0);
+		int start = 0;
+		while (start < word.length() && !Character.isLetterOrDigit(word.codePointAt(start))) {
+			start += Character.charCount(word.codePointAt(start)); // e.g. an opening bracket
+		}
+		if (start == word.length()) {
+			return word;
+		}
+		int first = word.codePointAt(start);
 		int capital = first == 'i' ? 'İ' : Character.toTitleCase(first);
-		return Character.toString(capital) + word.substring(Character.charCount(first));
+		return word.substring(0, start) + Character.toString(capital) + word.substring(start + Character.charCount(first));
 	}
 
 	/** The stored unit is not checked again: it may have been disabled since. */
