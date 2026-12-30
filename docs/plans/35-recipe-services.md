@@ -111,6 +111,7 @@ loss of nutrients by cooking.
 3. `RED/GREEN test condition for RECIPE repository - #35` (also #19)
 4. `RED/GREEN test condition for RECIPE reading and inserting - #35`
 5. `RED/GREEN test condition for RECIPE updating and disabling - #35`
-6. `Add round trip tests for RECIPE services on PostgreSQL - closes #35`: a RED/GREEN pair only if one of them fails
+6. `Add round trip tests for RECIPE services on PostgreSQL - closes #35`: no RED, because all of them
+   passed on the first run
 
 Then the full suite, the automated review and one pull request.
