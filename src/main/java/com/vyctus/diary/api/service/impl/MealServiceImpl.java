@@ -454,7 +454,8 @@ public class MealServiceImpl implements MealService {
 				throw new UnknownFoodException(dto.getFoodOid());
 			}
 			if (!preparationStateService.isValidPreparationState(dto.getPreparationState())) {
-				throw new InvalidPreparationStateException(dto.getPreparationState());
+				throw new InvalidPreparationStateException(dto.getPreparationState(),
+						item.field("preparationState") + " must be an existing and enabled preparation state");
 			}
 		}
 		if (!unitService.isValidUnit(dto.getUnit())) {
