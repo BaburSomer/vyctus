@@ -318,6 +318,12 @@ public class MealServiceImpl implements MealService {
 			return keepsReferences() && stored.getAmount().compareTo(amount) == 0;
 		}
 
+		/** true when the DTO has calories that are not the stored ones. */
+		boolean hasNewCalories() {
+			return dto.getCalories() != null
+					&& (stored == null || dto.getCalories().compareTo(stored.getCalories()) != 0);
+		}
+
 		/** Name of a field for an error message. */
 		String field(String name) {
 			return "mealItems[" + index + "]." + name;
@@ -380,8 +386,7 @@ public class MealServiceImpl implements MealService {
 				requireReferences(item);
 			}
 			BigDecimal amount = rounded(item.dto.getAmount());
-			BigDecimal calories = item.keepsReferencesAndAmount(amount) ? keepCalories(item)
-					: calculateCalories(item.dto, amount);
+			BigDecimal calories = caloriesOf(item, amount);
 			CALORIES.require(item.field("calories"), calories);
 			calculated.add(new WrittenItem(item.index,
 					item.dto.toBuilder().amount(amount).calories(rounded(calories)).build(), item.stored));
@@ -392,35 +397,25 @@ public class MealServiceImpl implements MealService {
 
 	/**
 	 * An unchanged item keeps its stored calories, so that a later change of the food or recipe does not change an old meal
-	 * (decision D2 of #43). Other calories of the client are a correction, accepted when they cannot be calculated.
+	 * (decision D2 of #43). Every other item is calculated. When that is not possible, the calories of the client are used
+	 * (decision D1). A client that only read them and sent them back did not give new ones: they are scaled to a new amount,
+	 * and rejected for another food, recipe, state or unit.
 	 */
-	private BigDecimal keepCalories(WrittenItem item) {
-		BigDecimal stored = item.stored.getCalories();
-		BigDecimal sent = item.dto.getCalories();
-		if (sent == null || sent.compareTo(stored) == 0) {
-			return stored;
+	private BigDecimal caloriesOf(WrittenItem item, BigDecimal amount) {
+		boolean givenByClient = item.hasNewCalories();
+		if (!givenByClient && item.keepsReferencesAndAmount(amount)) {
+			return item.stored.getCalories();
 		}
-		return isCalculable(item.dto) ? stored : sent;
-	}
-
-	private boolean isCalculable(MealItemDTO dto) {
 		try {
-			calculate(dto, dto.getAmount());
-			return true;
+			return calculate(item.dto, amount);
 		} catch (MissingNutritionProfileException | UnconvertibleUnitException e) {
-			return false;
-		}
-	}
-
-	/** The calories of the client are used only when the calculation is not possible (decision D1 of #43). */
-	private BigDecimal calculateCalories(MealItemDTO dto, BigDecimal amount) {
-		try {
-			return calculate(dto, amount);
-		} catch (MissingNutritionProfileException | UnconvertibleUnitException e) {
-			if (dto.getCalories() == null) {
-				throw e;
+			if (givenByClient) {
+				return item.dto.getCalories();
 			}
-			return dto.getCalories();
+			if (item.keepsReferences()) {
+				return item.stored.getCalories().multiply(amount).divide(item.stored.getAmount(), 2, RoundingMode.HALF_UP);
+			}
+			throw e;
 		}
 	}
 

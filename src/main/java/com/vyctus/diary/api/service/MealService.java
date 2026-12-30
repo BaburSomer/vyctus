@@ -49,8 +49,11 @@ public interface MealService {
 	 * The DTO must carry the current version of the meal, otherwise a StaleVersionException is thrown. The versions of the
 	 * items are not checked: every accepted update raises the version of the meal. Units, amounts and calories are checked like
 	 * in insert, but not those of ignored items. An item that keeps its food or recipe, preparation state and unit is accepted
-	 * also when one of them was disabled since. When its amount is the same too, it keeps its stored calories; other calories of
-	 * the DTO are accepted only when they cannot be calculated.
+	 * also when one of them was disabled since.
+	 *
+	 * An item whose amount is the same as well keeps its stored calories, unless the DTO has other ones: then it is calculated
+	 * again. When a changed item cannot be calculated, new calories of the DTO are used. Without new ones, that is none or the
+	 * stored ones, the stored calories are scaled when only the amount changed; otherwise the exception of insert is thrown.
 	 */
 	Optional<MealDTO> update(UUID oid, MealDTO dto);
 

@@ -51,8 +51,12 @@ before anything is changed. An error names the position of the item where the ex
   An unknown or disabled food, recipe, state or unit is always rejected.
 - Without `calories` in the DTO the exception of nutrition reaches the caller. When the calories can be calculated,
   `calories` of the DTO is ignored.
-- An unchanged item (D2 a) whose `calories` differ from the stored ones is a correction of the client: it is accepted when
-  the calories cannot be calculated, otherwise the stored calories stay.
+- An unchanged item (D2 a) whose `calories` differ from the stored ones is a correction of the client: it is calculated
+  again, and when that is not possible, the new calories are used (review run 1).
+- **D5 (proposed 2026-12-30, implemented as a)** A stored item with a new amount that cannot be calculated, while the client
+  sends the stored calories or none:
+  a) the stored calories are scaled to the new amount (recommended); for another food, recipe, state or unit the item is rejected;
+  b) the item is always rejected; c) the old calories are stored as sent.
 - The exceptions are caught by the diary, so they must not mark its transaction for rollback: the calculation methods of
   nutrition and recipe declare `noRollbackFor` for the two exceptions. A test with a real commit proves it.
 
@@ -110,5 +114,8 @@ Not in this issue: proteins, carbs, fat and fiber of a meal (only calories have 
 7. `Add round trip tests for DIARY calories on PostgreSQL - closes #43`, also CLAUDE.md (module boundaries: the diary
    references are validated). No RED: all of them passed on
    the first run.
+8. From the automated review, run 1: `RED/GREEN test condition for DIARY calories of edited items - #43` (D5) and
+   `RED/GREEN test condition for DIARY message of invalid preparation state - #43`, then one `Fix review finding` commit
+   (ignored calculated fields are not logged)
 
 Then the full suite, the automated review and one pull request.
