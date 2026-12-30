@@ -88,6 +88,22 @@ loss of nutrients by cooking.
   is missing too, then the update is rejected;
   b) stricter than meals: every one of these cases throws.
 
+## Recipe names (owner, 2026-12-30, after review run 2)
+The same recipe must not exist in different spellings. `insert`, `update` and `patchByOid` normalize the name before they
+check and save it:
+- NFC form, no space at the ends, exactly one space between two words (any kind of white space counts);
+- the first letter of every word becomes a capital letter; the other letters stay as typed ("BBQ" stays "BBQ");
+- the length limit holds for the normalized name.
+
+Two names are the same without regard to case, and `i`, `ı`, `I`, `İ` count as the same letter. A unique index on this
+expression (V39, replaces the unique constraint on `name`) enforces it; the query of the service uses the same expression.
+Only recipes, not foods.
+
+**D8 (open)** A word that starts with a small `i`; the name does not tell its language:
+  a) `i` becomes `İ` (recommended, like ipek -> İpek): "irmik helvası" -> "İrmik Helvası", but "ice cream" -> "İce Cream";
+  a typed capital letter is kept, so "Ice Cream" stays;
+  b) `i` becomes `I`: "ice cream" -> "Ice Cream", but "irmik helvası" -> "Irmik Helvası".
+
 ## For #43 (moved from here by D1 b)
 `calculateNutrition(recipeOid, amount, unit)` in the recipe api adds up the ingredients through
 `NutritionCalculationService` and takes the share that was eaten:
@@ -118,5 +134,7 @@ loss of nutrients by cooking.
    logged after the flush), `RECIPE amounts as stored` (rounded to 2 decimals before they are returned),
    `RECIPE messages of rejected input` (no recipe name in the message, a wrong unit names its field); then one
    `Fix review finding` commit (Javadoc: the same name at the same moment).
+
+8. `RED/GREEN test condition for RECIPE normalized names - #35`: V39, repository query, service
 
 Then the full suite, the automated review and one pull request.
