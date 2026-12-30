@@ -36,8 +36,7 @@ public interface MealService {
 	 *
 	 * The calories of an item are calculated by nutrition or recipe from its amount, rounded to 2 decimals; those of the DTO
 	 * are ignored. Only when the calculation is not possible, because a nutrition profile or a unit conversion is missing,
-	 * the calories of the DTO are used; without them the MissingNutritionProfileException or UnconvertibleUnitException is
-	 * thrown.
+	 * the calories of the DTO are used; without them an InvalidValueException is thrown.
 	 */
 	MealDTO insert(MealDTO dto);
 
@@ -53,7 +52,7 @@ public interface MealService {
 	 *
 	 * An item whose amount is the same as well keeps its stored calories, unless the DTO has other ones: then it is calculated
 	 * again. When a changed item cannot be calculated, new calories of the DTO are used. Without new ones, that is none or the
-	 * stored ones, the stored calories are scaled when only the amount changed; otherwise the exception of insert is thrown.
+	 * stored ones, the stored calories are scaled when only the amount changed; otherwise an InvalidValueException is thrown.
 	 */
 	Optional<MealDTO> update(UUID oid, MealDTO dto);
 

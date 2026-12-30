@@ -80,7 +80,7 @@ Spring Data JPA, MapStruct, Lombok, JUnit 5, Mockito, AssertJ, Testcontainers.
   unit and recipe_oid through the nutrition and recipe api services (GitHub issue #43).
 - Calories of a meal item are calculated by the server. Those of the client are used only when
   the calculation is not possible (MissingNutritionProfileException, UnconvertibleUnitException).
-  An unchanged item of an update keeps its stored calories.
+  An unchanged item of an update keeps its stored calories, unless the client sends other ones.
 - A service that catches an exception of another module's service: the called method must declare
   it in `noRollbackFor`, otherwise the commit of the caller fails (UnexpectedRollbackException).
 - Migration tests must assert that no cross-schema foreign key exists, by querying

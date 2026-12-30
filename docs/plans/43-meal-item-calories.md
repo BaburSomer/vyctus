@@ -49,7 +49,8 @@ before anything is changed. An error names the position of the item where the ex
 **Calories that cannot be calculated (D1 b)**
 - Only `MissingNutritionProfileException` and `UnconvertibleUnitException` lead to `calories` of the DTO, also for a recipe.
   An unknown or disabled food, recipe, state or unit is always rejected.
-- Without `calories` in the DTO the exception of nutrition reaches the caller. When the calories can be calculated,
+- Without `calories` in the DTO: `InvalidValueException` for `mealItems[i].calories`, with the reason of nutrition (review
+  run 2; first the exception of nutrition itself). When the calories can be calculated,
   `calories` of the DTO is ignored.
 - An unchanged item (D2 a) whose `calories` differ from the stored ones is a correction of the client: it is calculated
   again, and when that is not possible, the new calories are used (review run 1).
@@ -117,5 +118,6 @@ Not in this issue: proteins, carbs, fat and fiber of a meal (only calories have 
 8. From the automated review, run 1: `RED/GREEN test condition for DIARY calories of edited items - #43` (D5) and
    `RED/GREEN test condition for DIARY message of invalid preparation state - #43`, then one `Fix review finding` commit
    (ignored calculated fields are not logged)
+9. From the automated review, run 2: `RED/GREEN test condition for DIARY message of missing calories - #43`
 
 Then the full suite, the automated review and one pull request.

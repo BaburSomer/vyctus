@@ -415,7 +415,8 @@ public class MealServiceImpl implements MealService {
 			if (item.keepsReferences()) {
 				return item.stored.getCalories().multiply(amount).divide(item.stored.getAmount(), 2, RoundingMode.HALF_UP);
 			}
-			throw e;
+			throw new InvalidValueException(item.field("calories"),
+					"they cannot be calculated (" + e.getMessage() + "), so the item must have new calories");
 		}
 	}
 
